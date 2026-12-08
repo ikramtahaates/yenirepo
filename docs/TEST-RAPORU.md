@@ -1,5 +1,33 @@
 # Test raporu
 
+## v0.3.2 — Doğal Piksel Motoru
+
+**Birim: 143/143 ✓** (12 yeni) · **Uçtan uca: 112/112 ✓** (9 yeni) · **PWA güncelleme: 8/8 ✓**
+(yayındaki v0.3.1 → v0.3.2, kayıtlar korunarak)
+
+> Uçtan uca testler Linux Chromium'da iPhone/iPad **emülasyonuyla** yapıldı; gerçek cihaz,
+> Safari/WebKit ve Apple Pencil testi **yapılmadı**.
+
+### ImageMagick eşdeğerliği
+- Birim testi: iki altın dosya (`tests/fixtures/im-*.png`, ImageMagick 6.9.12 Q16 ile üretildi) —
+  10.800 ve 4.800 hücrenin **hepsi** aynı, renk sayıları aynı.
+- Uçtan uca: tarayıcıda (Worker içinde) üretilip IndexedDB'ye kaydedilen şablon, ImageMagick
+  çıktısıyla **10.800/10.800** hücre aynı.
+- Rapor: 16 görselin 15'inde küçültme ve son çıktı %100 aynı; saydam zeminli 1 çizimde (dağ
+  manzarası) %96 — Doğal Piksel saydam alanı boş bırakır, ImageMagick alfayı renge katar.
+
+### Yeni uçtan uca kontroller
+Üç motor ve varsayılan Doğal Piksel · 90×120 = 10.800 hücre, en fazla 32 renk (27 gerçek renk;
+renkli + monokrom 0,6 sn, en uzun kare aralığı 67 ms) · kaydedilen şablonlarda kaynak bilgisi ·
+ImageMagick ile hücre hücre aynılık · Motorlar karşılaştırması · Hafif temizlik · hazır
+illüstrasyon Sanatsal motorda yeniden işlenmiyor · Doğal Piksel şablonu telefonda boyanıyor ·
+monokrom şablon açılıyor. v0.3.0 ve v0.3.1 testleri yeni motor adlarıyla (Klasik, Sanatsal) geçti.
+
+### Kalite
+[KALITE-RAPORU-v032.md](KALITE-RAPORU-v032.md): 16 görsel × 3 motor (aynı kaynak, 10.800 hücre, aynı
+renk bütçesi). Doğal Piksel ΔE₀₀'da 16/16 en iyi, SSIM'de 15/16 en iyi (sentetik sakallı portrede Klasik
+0,002 önde). Bedeli: daha çok tekil hücre ve bölge (fotoğraf dokusu).
+
 ## v0.3.1 — Akıllı İllüstrasyon Dönüşümü
 
 **Birim: 131/131 ✓** (13 yeni) · **Uçtan uca: 102/103** son koşuda (17 yeni kontrolün hepsi ✓; tek ✗ aşağıda, önceki koşularda 1–2 ✗)

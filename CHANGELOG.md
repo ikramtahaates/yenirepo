@@ -1,5 +1,30 @@
 # Değişiklik günlüğü
 
+## 0.3.2 — Doğal Piksel Motoru
+
+v0.3.1 korunuyor: `claude/surum-v0.3.1` ve deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`.
+Bölümlü boyama, animasyonlar, Apple Pencil, yakınlaştırma, çevrimdışı çalışma, HD çözünürlük ve
+tüm kayıtlar değişmedi.
+
+### Eklendi
+- **Doğal Piksel motoru (Atölye'de önerilen ve varsayılan):** ImageMagick referans zinciri
+  `-filter Box -resize WxH!` + `-quantize Lab +dither -colors N` TypeScript'e taşındı
+  (`src/imaging/natural.ts`). ImageMagick 6.9.12 çıktısıyla **hücre hücre aynı** sonuç (16
+  görselin 15'inde %100; fark yalnız saydam zeminli çizimlerde). Kontrast, doygunluk, keskinlik,
+  ten veya yüz değişikliği, bölge birleştirme yok; titreşim kapalı.
+- **Üç motor:** Doğal Piksel — önerilen · Klasik (v0.3.0 doğrudan motor) · Sanatsal — deneysel
+  (v0.3.1 iki aşamalı motor). **Hazır illüstrasyonlar** algılanır ve Sanatsal motorda yeniden
+  illüstrasyona dönüştürülmez (Doğal Piksel kullanılır, uyarı gösterilir).
+- **Tekil hücre temizliği:** Kapalı (varsayılan) / Hafif — yalnız ΔE₀₀ < 4 olan, gözle neredeyse
+  görünmeyen tekil hücreler komşusuna katılır; göz bebeği ve ışık yansıması gibi ayrıntılar korunur.
+- **Monokrom:** Doğal Piksel'de aynı Box küçültme → algısal parlaklık → gerçek sembol tonları
+  (yerel kontrast, keskinleştirme, benek temizliği yok). Ton 6/8/10 korunur.
+- Öncelikli boyutlar: 60×80 (en fazla 24 renk), **90×120 (en fazla 32)**, 150×200 (en fazla 40).
+- "Motorlar" karşılaştırması: aynı kaynak, çözünürlük ve renk bütçesiyle üç motor yan yana.
+- 16 görsellik lisanslı test koleksiyonu (`scripts/fetch-test-images.sh`; dış görseller depoya
+  eklenmez), kalite raporu `docs/KALITE-RAPORU-v032.md`, ImageMagick altın dosyaları
+  (`tests/fixtures/`).
+
 ## 0.3.1 — Akıllı İllüstrasyon Dönüşümü
 
 v0.3.0 korunuyor: `claude/surum-v0.3.0` dalı. Mevcut görüntü işleme motoru, dört parçalı

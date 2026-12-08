@@ -378,7 +378,7 @@ async function tap(cdp, p) {
   const { ctx, page } = await newCtx(devices['Pixel 7']);
   await page.goto(`${BASE}/#/atolye`);
   await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.click('.segmented button:has-text("Doğrudan fotoğraf")'); // v0.3.1: varsayılan illüstrasyon; bu test v0.3.0 yolunu doğrular
+  await page.click('.segmented button:has-text("Klasik")'); // v0.3.2: varsayılan Doğal Piksel; bu test v0.3.0 (Klasik) motorunu doğrular
   await page.setInputFiles('input[type=file]', 'content-src/raster/balonlar.png');
   // v0.3.0: dönüştürme worker'da; ilerleme bitene ve iki önizleme oluşana kadar bekle
   await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 60000 });
@@ -658,7 +658,7 @@ async function tap(cdp, p) {
   // Atölye: 3:4, Ekstrem, 96 renk, renkli + monokrom
   await page.goto(`${BASE}/#/atolye`);
   await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.click('.segmented button:has-text("Doğrudan fotoğraf")');
+  await page.click('.segmented button:has-text("Klasik")');
   await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
   await page.click('.segmented button:has-text("3:4")');
   await page.click('.chip:has-text("Ekstrem")');
@@ -838,7 +838,8 @@ async function tap(cdp, p) {
 
   await page.goto(`${BASE}/#/atolye`);
   await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  check('v0.3.1 Atölye: varsayılan yöntem illüstrasyon (iki aşamalı)', await page.locator('.segmented button.on:has-text("İllüstrasyon (iki aşamalı)")').count() === 1);
+  await page.click('.segmented button:has-text("Sanatsal — deneysel")');
+  check('v0.3.1 Sanatsal motor (deneysel) seçilebiliyor', await page.locator('.segmented button.on:has-text("Sanatsal — deneysel")').count() === 1);
   check('Beş illüstrasyon tarzı sunuluyor', await page.locator('.profile-grid .profile').count() === 5);
   check('Üç öncelikli boyut sunuluyor (60×80 · 90×120 · 150×200)', await page.locator('.chip:has-text("60×80")').count() === 1 && await page.locator('.chip:has-text("90×120")').count() === 1 && await page.locator('.chip:has-text("150×200")').count() === 1);
   await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
@@ -915,6 +916,97 @@ async function tap(cdp, p) {
   await page.goto(`${BASE}/#/boya/${m.id}`);
   await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 15000 });
   check('Monokrom illüstrasyon şablonu açılıyor', true);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 8) v0.3.2 — Doğal Piksel motoru
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  const done = (n = 2) => page.waitForFunction((n) => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= n, n, { timeout: 90000 });
+  const statsTxt = async () => (await page.locator('.stats').allInnerTexts()).join(' | ');
+  await page.goto(`${BASE}/#/atolye`);
+  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  check('v0.3.2 Atölye: üç motor; varsayılan Doğal Piksel', await page.locator('.segmented button.on:has-text("Doğal Piksel — önerilen")').count() === 1
+    && await page.locator('.segmented button:has-text("Klasik")').count() === 1 && await page.locator('.segmented button:has-text("Sanatsal — deneysel")').count() === 1);
+  await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
+  await page.click('.segmented button:has-text("3:4")');
+  const t0 = Date.now();
+  await done(2);
+  const ms = Date.now() - t0;
+  const gap = Math.round(await page.evaluate(() => { window.__stopGap = true; return window.__gap; }));
+  const st = await statsTxt();
+  const nCol = +(st.match(/(\d+) renk/) || [0, 99])[1];
+  check('Doğal Piksel: 90×120 = 10.800 hücre, en fazla 32 renk', st.includes('90×120') && st.includes('10.800') && nCol <= 32 && nCol >= 20, `${nCol} renk · ${ms} ms (renkli + monokrom, emülasyon) · en uzun kare aralığı ${gap} ms`);
+  // ImageMagick referansıyla aynı sonuç (tarayıcıda, kullanıcı akışı içinde)
+  const saved0 = async () => page.evaluate(async () => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction('custom').objectStore('custom').getAll(); q.onsuccess = () => ok(q.result); }); });
+  await page.click('text=Bu cihaza kaydet');
+  await page.waitForSelector('text=Bu cihaza kaydedildi');
+  const all = await saved0();
+  const c = all.find((t) => t.kind === 'color' && t.source === 'natural'), m = all.find((t) => t.kind === 'monochrome' && t.source === 'natural');
+  check('Kaydedilen renkli ve monokrom şablonlar Doğal Piksel kaynağını taşıyor', !!c && !!m);
+  {
+    const { PNG } = await import('pngjs');
+    const { readFileSync } = await import('node:fs');
+    const ref = PNG.sync.read(readFileSync('tests/fixtures/im-astronaut-90x120-32.png'));
+    // şablon hücrelerini çöz: tarayıcıdaki kod çözücüyle
+    const rgb = await page.evaluate(async (id) => {
+      const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result)));
+      const t = await new Promise((ok) => { const q = db.transaction('custom').objectStore('custom').get(id); q.onsuccess = () => ok(q.result); });
+      const rle = Array.from(atob(t.cells), (ch) => ch.charCodeAt(0)); const bin = [];
+      for (let i = 0; i + 1 < rle.length; i += 2) for (let k = 0; k < rle[i + 1]; k++) bin.push(rle[i]); // (renk, tekrar) çiftleri
+      const hex = t.palette.map((p) => [parseInt(p.hex.slice(1, 3), 16), parseInt(p.hex.slice(3, 5), 16), parseInt(p.hex.slice(5, 7), 16)]);
+      return { bin, hex, w: t.width, h: t.height };
+    }, c.id);
+    let same = -1;
+    if (rgb.bin.length === rgb.w * rgb.h) { same = 0; for (let i = 0; i < rgb.w * rgb.h; i++) { const p = rgb.hex[rgb.bin[i]]; if (p && p[0] === ref.data[i * 4] && p[1] === ref.data[i * 4 + 1] && p[2] === ref.data[i * 4 + 2]) same++; } }
+    check('Tarayıcıda üretilen şablon ImageMagick referansıyla hücre hücre aynı', same === 10800, `${same}/10800`);
+  }
+  // Motorlar karşılaştırması
+  await page.goto(`${BASE}/#/atolye`); await page.reload();
+  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
+  await page.click('.segmented button:has-text("3:4")');
+  await done(2);
+  await page.click('button:has-text("Motorlar")');
+  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.res-grid canvas').length === 3, null, { timeout: 120000 });
+  const lbl = await page.locator('.res-grid').innerText();
+  check('Motorlar karşılaştırması: Doğal Piksel · Klasik · Sanatsal (aynı boyut ve renk bütçesi)', lbl.includes('Doğal Piksel') && lbl.includes('Klasik') && lbl.includes('Sanatsal'));
+  await page.screenshot({ path: `${SHOTS}/v032-atolye-iphone.png`, fullPage: true });
+  // Hafif temizlik ayarı
+  await page.click('.segmented button:has-text("Hafif")');
+  await page.waitForTimeout(1200); // Doğal Piksel çok hızlı: ilerleme kartı görünmeden bitebilir
+  await done(2);
+  check('Tekil hücre temizliği seçeneği (Kapalı / Hafif) çalışıyor', await page.locator('.segmented button.on:has-text("Hafif")').count() === 1);
+  // Hazır illüstrasyon + Sanatsal → yeniden illüstrasyon yok
+  await page.goto(`${BASE}/#/atolye`); await page.reload();
+  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  await page.click('.segmented button:has-text("Sanatsal — deneysel")');
+  await page.setInputFiles('input[type=file]', 'content-src/test-images/anime-portre.png');
+  await done(2);
+  check('Hazır illüstrasyon Sanatsal motorda yeniden illüstrasyona dönüştürülmüyor (uyarı + Doğal Piksel)', await page.locator('text=yeniden illüstrasyona dönüştürülmez').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 0);
+  // Kaydedilen Doğal Piksel şablonunu boya
+  await page.goto(`${BASE}/#/boya/${c.id}`);
+  // Atölye'de "Bölüm Bölüm" kaydedildi: giriş animasyonu bitip oyun başlayınca boyanır
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.currentPhase === 'play', null, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  const target = await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    let best = -1;
+    for (let i = 0; i < b.cells.length && best < 0; i++) { const x = i % b.w, y = Math.floor(i / b.w); if (b.isPaintable(i) && x > 5 && y > 5 && x < b.w - 5 && y < b.h - 5 && b.cells[i - 1] === b.cells[i] && b.cells[i + 1] === b.cells[i]) best = i; }
+    s.select(b.cells[best]);
+    const vp = s.renderer.vp; const t = vp.centerOn(best % b.w, Math.floor(best / b.w), 40); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+    return best;
+  });
+  await tap(cdp, await cellPoint(page, target));
+  await page.waitForTimeout(150);
+  check('Doğal Piksel şablonu telefonda dokunarak boyanıyor (emülasyon)', (await state(page)).painted >= 1);
+  await page.goto(`${BASE}/#/boya/${m.id}`);
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 90, null, { timeout: 15000 });
+  check('Doğal Piksel monokrom şablonu açılıyor (Ton 8)', true);
   await ctx.close();
 }
 

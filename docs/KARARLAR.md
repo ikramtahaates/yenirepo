@@ -168,4 +168,25 @@ aynı ölçüde sadeleşir; güçlü arka plan sadeleştirme yalnız belirgin bi
 %24 kaplayan belirgin koyu renk (çizgi, göz) hücreyi alır. Böylece şablon paleti illüstrasyon
 paletiyle aynıdır.
 
+**K-39 · Doğal Piksel = ImageMagick'in birebir taşınması (v0.3.2).** Gerçek iPhone testinde en
+doğal sonuç ImageMagick zinciriyle alındı. Bağımlılık eklemek yerine ImageMagick 6.9.12 kaynak
+kodundaki algoritmalar (resize.c Box süzgeci, quantize.c renk ağacı, colorspace.c Lab dönüşümü)
+TypeScript'e taşındı; ölçüm: hücre hücre aynı çıktı. Önemli ayrıntılar: küçültme sRGB (gamma)
+değerlerinde ve iki geçişli (ara sonuç 16 bit); Lab nicemleri L/100, a/255+½, b/255+½ (açıklık,
+renk tonuna göre ≈ 2,5 kat ağırlıklı — yüz hatları bu yüzden korunuyor); ağaç renk sayısı aşılınca
+log4(N)+1 derinliğe budanır; düğüm hatası düğüm merkezine uzaklıkların toplamı; budama yalnız
+düğüm sayısı N'den fazlayken; atama en derin düğümün üst düğümü altında en yakın renk;
+gri görüntüde tam derinlik; 16 → 8 bit kesme ile.
+
+**K-40 · Motorlar silinmez, seçilir.** Klasik (v0.3.0) ve Sanatsal (v0.3.1) aynen duruyor; varsayılan
+Doğal Piksel. Hazır illüstrasyonlar (düz renkli, gürültüsüz) Sanatsal motorda yeniden işlenmez.
+
+**K-41 · Tekil hücre temizliği varsayılan kapalı.** Doğal Piksel daha fazla tekil hücre üretir
+(fotoğrafın dokusu); bunları silmek görsel sadakati düşürür. "Hafif" seçeneği yalnız ΔE₀₀ < 4
+farkları birleştirir (ölçülen etki: ΔE değişmiyor, tekil hücre %0–13 azalıyor).
+
+**K-42 · Kişisel fotoğraf yok; dış test görselleri depoda değil.** Test koleksiyonu kamu malı,
+CC0, CC BY 2.0 ve özgün çizimlerden oluşur; gerçek kişi fotoğrafları PyPI paketlerinden betikle
+çıkarılır, depoya eklenmez (raporda yalnız küçük karşılaştırma görüntüleri).
+
 **K-13 · Yayın önerisi: Cloudflare Pages (+ istenirse Cloudflare Access).** Ayrıntı: YAYINLAMA.md.

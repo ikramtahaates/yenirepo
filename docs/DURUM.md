@@ -1,9 +1,23 @@
 # Proje durumu
 
-**Sürüm:** 0.3.1 (dal `claude/v031-illustrasyon`; Cloudflare test yayını hâlâ 0.3.0) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %58
+**Sürüm:** 0.3.2 (dal `claude/v032-dogal-piksel` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %60
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0` dalları
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.3.2 özeti
+Gerçek iPhone testinde illüstrasyon motoru yüzleri bozduğu için ana motor değişti: **Doğal Piksel**
+(ImageMagick Box + Lab renk azaltma zincirinin birebir TypeScript karşılığı) varsayılan; Klasik ve
+Sanatsal seçenek olarak duruyor. Monokrom da doğal yaklaşımla. 16 görsellik lisanslı koleksiyonla
+karşılaştırıldı.
+
+## v0.3.2 bilinen eksikler
+- Doğal Piksel'de tekil hücre ve bölge sayısı fazla (fotoğraf dokusu); "Hafif" temizlik bunu çok az
+  azaltır — bilinçli tercih (sadakat önce).
+- Saydam zeminli görsellerde ImageMagick'ten farklı (saydam alan boş bırakılır).
+- Gerçek çift fotoğrafı ve gerçek sakallı portre yok (birleştirilmiş ve sentetik görsellerle test edildi).
+- ChatGPT'nin yaptığı kırpma bilinmiyor: aynı sonucu almak için aynı kırpma gerekir (N2).
+- Gerçek cihazda test edilmedi.
 
 ## v0.3.1 özeti
 İki aşamalı illüstrasyon dönüşümü (klasik görüntü işleme): beş tarz, üç öncelikli boyut, orijinal /

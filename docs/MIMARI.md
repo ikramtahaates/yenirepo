@@ -95,6 +95,19 @@ Pointer Events ──► InputController ──► darbe akışı (start / move[
 Geri alma kaydı = darbenin dokunduğu her hücrenin darbe öncesi anlık görüntüsü (tamamlandı mı,
 maske, bekleyen çizim, el mürekkebi). Bu yüzden otomatik tamamlamalar da dahil her şey tek adımda geri döner.
 
+## Doğal Piksel motoru (v0.3.2)
+
+- `src/imaging/natural.ts` — ImageMagick 6.9.12 algoritmalarının TypeScript karşılığı:
+  `boxResizeSrgb` (resize.c, Box, iki geçiş, 16 bit ara sonuç), `srgb8ToLabQ` / `labQToSrgb8`
+  (colorspace.c, gem-private.h), `quantizeLabIM` (quantize.c: sınıflandırma, budama, renk haritası,
+  en yakın renk ataması).
+- `src/imaging/naturalPipeline.ts` — `convertNatural(kind, img, opts)` (renkli + monokrom şablon),
+  `lightSingletonCleanup`, `naturalColorsFor`, `looksLikeIllustration`.
+- `worker.ts` `opts.natural` ile çalıştırır. Atölye motor seçimi: `natural` | `photo` (Klasik) |
+  `illustration` (Sanatsal; hazır illüstrasyonda `natural`'a düşer).
+- Doğrulama: `tests/v032.test.ts` (altın dosyalar), `scripts/natural-report.ts` (ImageMagick ile
+  canlı karşılaştırma; `convert` gerekir).
+
 ## İllüstrasyon dönüşümü (v0.3.1)
 
 - `src/imaging/illustrate.ts` — 1. aşama (klasik): `illustrate(img, crop, cw, ch, { style, colors })`

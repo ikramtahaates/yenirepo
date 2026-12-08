@@ -7,3 +7,4 @@ dev-dist
 private/
 *.renkli
 content-src/raster/
+content-src/test-images/ext/

@@ -1,7 +1,8 @@
 /**
- * Atölye v0.3.1: fotoğraftan boyama şablonu üretme paneli.
- *  - İllüstrasyon (varsayılan, iki aşamalı): fotoğraf → sade illüstrasyon → hücreler
- *  - Doğrudan fotoğraf (v0.3.0 HD motoru)
+ * Atölye v0.3.2: fotoğraftan boyama şablonu üretme paneli. Üç motor:
+ *  - Doğal Piksel (önerilen, varsayılan): Box küçültme + Lab renk azaltma (ImageMagick eşdeğeri)
+ *  - Klasik: v0.3.0 doğrudan dönüştürme motoru (profiller, gelişmiş ayarlar)
+ *  - Sanatsal (deneysel): v0.3.1 iki aşamalı illüstrasyon motoru; hazır illüstrasyonlara uygulanmaz
  * Tüm işlem cihazda, ayrı bir iş parçacığında (Web Worker) yapılır; fotoğraf hiçbir
  * sunucuya gönderilmez. İllüstrasyon klasik görüntü işlemedir, yapay zekâ modeli değildir.
  */
@@ -13,6 +14,7 @@ import { LEVELS, MAX_COLORS, MAX_LONG_SIDE, PROFILES, levelFor, sectionsAvailabl
 import { MODERN_SYSTEMS, SYMBOL_SYSTEMS } from '../../modes/mono/symbols';
 import { ConversionWorker, type JobResult } from '../../imaging/workerClient';
 import { ILLUSTRATION_PRESETS, STYLES, illustrationColorsFor, type StyleId } from '../../imaging/illustrate';
+import { looksLikeIllustration, naturalColorsFor } from '../../imaging/naturalPipeline';
 import { cellCounts, renderFinalCanvas, renderFinalRegion } from '../../engine/export';
 import { saveCustomTemplate } from '../../storage/db';
 import { createPack } from '../../storage/pack';
@@ -22,7 +24,12 @@ import { useApp } from '../store';
 import { downloadBlob, slug } from '../util';
 
 type Which = 'color' | 'mono' | 'both';
-type Method = 'illustration' | 'photo';
+type Method = 'natural' | 'photo' | 'illustration';
+const NATURAL_PRESETS = [
+  { id: 'kucuk', label: '60×80', longSide: 80, colors: 24 },
+  { id: 'orta', label: '90×120', longSide: 120, colors: 32 },
+  { id: 'buyuk', label: '150×200', longSide: 200, colors: 40 },
+] as const;
 const ASPECTS: [string, number | null][] = [['Orijinal', null], ['Kare', 1], ['3:4', 3 / 4], ['4:3', 4 / 3], ['9:16', 9 / 16]];
 
 /** Görseli en fazla 2048 px uzun kenara küçültüp RGBA verisini alır (400 hücrede ~5×5 alt piksel/hücre). */
@@ -95,12 +102,14 @@ export function Workshop() {
   const [img, setImg] = useState<RgbaImage | null>(null);
   const [srcUrl, setSrcUrl] = useState('');
   const [which, setWhich] = useState<Which>('both');
-  const [method, setMethod] = useState<Method>('illustration');
+  const [method, setMethod] = useState<Method>('natural');
+  const [isIllus, setIsIllus] = useState(false);
+  const [cleanup, setCleanup] = useState<'off' | 'light'>('off');
   const [style, setStyle] = useState<StyleId>('anime');
   const [profile, setProfile] = useState<ProfileId>('portre');
   const [levelId, setLevelId] = useState<(typeof LEVELS)[number]['id']>('zor');
   const [longSide, setLongSide] = useState(120);
-  const [colors, setColors] = useState(20);
+  const [colors, setColors] = useState(32);
   const [symbolSet, setSymbolSet] = useState('ton8');
   const [adv, setAdv] = useState<{ contrast: number; saturation: number; smooth: number | null; minRegion: number | null; dither: number; mapping: string | null; monoDither: string; invert: boolean; method: string }>(
     { contrast: 0, saturation: 0, smooth: null, minRegion: null, dither: 0, mapping: null, monoDither: 'none', invert: false, method: 'kmeans' });
@@ -131,6 +140,7 @@ export function Workshop() {
     try {
       const im = await loadImage(f);
       setImg(im);
+      setIsIllus(looksLikeIllustration(im));
       setSrcUrl(URL.createObjectURL(f));
       setRes({}); setCompare(null);
       setFocus({ x: 0.5, y: 0.5 }); setZoom(1);
@@ -144,24 +154,29 @@ export function Workshop() {
     const l = LEVELS.find((x) => x.id === id)!;
     setLevelId(id);
     setLongSide(l.longSide);
-    const rc = method === 'illustration' ? illustrationColorsFor(l.longSide) : l.colors;
-    setColors(Math.round((rc[0] + rc[1]) / 2));
+    const rc = method === 'illustration' ? illustrationColorsFor(l.longSide) : method === 'natural' ? naturalColorsFor(l.longSide) : l.colors;
+    setColors(method === 'natural' ? rc[1] - Math.round((rc[1] - rc[0]) / 3) : Math.round((rc[0] + rc[1]) / 2));
     setSymbolSet(l.longSide >= 300 ? 'ton10' : l.longSide >= 80 ? 'ton8' : 'ton6');
   };
-  const choosePreset = (p: (typeof ILLUSTRATION_PRESETS)[number]) => {
+  const choosePreset = (p: { longSide: number; colors: number }) => {
     setLongSide(p.longSide); setLevelId(levelFor(p.longSide).id); setColors(p.colors);
     setSymbolSet(p.longSide >= 80 ? 'ton8' : 'ton6');
   };
   const chooseMethod = (m: Method) => {
     setMethod(m);
-    const rc = m === 'illustration' ? illustrationColorsFor(longSide) : levelFor(longSide).colors;
+    const rc = m === 'illustration' ? illustrationColorsFor(longSide) : m === 'natural' ? naturalColorsFor(longSide) : levelFor(longSide).colors;
     if (colors < rc[0] || colors > rc[1]) setColors(Math.round((rc[0] + rc[1]) / 2));
     setView(m === 'illustration' ? 'uc' : 'sonuc');
   };
-  const recColors = method === 'illustration' ? illustrationColorsFor(longSide) : LEVELS.find((l) => l.id === levelId)!.colors;
+  const recColors = method === 'illustration' ? illustrationColorsFor(longSide) : method === 'natural' ? naturalColorsFor(longSide) : LEVELS.find((l) => l.id === levelId)!.colors;
+  // Hazır illüstrasyon yeniden illüstrasyona dönüştürülmez: Sanatsal seçiliyse Doğal Piksel çalışır
+  const effective = (m: Method): Method => (m === 'illustration' && isIllus ? 'natural' : m);
 
-  const optsFor = (kind: 'color' | 'monochrome', ls: number, id: string, m: Method = method, nColors = colors) => {
+  const optsFor = (kind: 'color' | 'monochrome', ls: number, id: string, m0: Method = method, nColors = colors) => {
+    const m = effective(m0);
     const collection = kind === 'color' ? (personalCol ? 'bize-ozel' : 'sanat') : personalCol ? 'm-bize-ozel' : 'm-sanat';
+    if (m === 'natural')
+      return { id, title: title || 'Anı', collection, crop: crop!, longSide: ls, colors: nColors, cleanup, symbolSet, natural: true };
     if (m === 'illustration')
       return { id, title: title || 'Anı', collection, crop: crop!, longSide: ls, colors: nColors, style, symbolSet, illustration: true };
     const base = { id, title: title || 'Anı', collection, crop: crop!, longSide: ls, profile };
@@ -204,7 +219,7 @@ export function Workshop() {
     if (!img) return;
     const h = setTimeout(() => void run(), 450);
     return () => clearTimeout(h);
-  }, [img, which, method, style, profile, longSide, colors, symbolSet, adv, crop, title, personalCol]); // eslint-disable-line
+  }, [img, which, method, style, profile, longSide, colors, symbolSet, adv, crop, title, personalCol, cleanup, isIllus]); // eslint-disable-line
 
   const runCompare = async (jobs: { ls: number; m: Method; colors: number; label: string }[]) => {
     if (!img || !crop || !worker.current) return;
@@ -224,7 +239,15 @@ export function Workshop() {
   };
   const compareResolutions = () => runCompare(method === 'illustration'
     ? ILLUSTRATION_PRESETS.map((p) => ({ ls: p.longSide, m: 'illustration' as Method, colors: p.colors, label: `${p.label} · ${p.colors} renk` }))
-    : [120, 200, 300, 400].map((ls) => ({ ls, m: 'photo' as Method, colors, label: `${ls} hücre` })));
+    : method === 'natural'
+      ? NATURAL_PRESETS.map((p) => ({ ls: p.longSide, m: 'natural' as Method, colors: p.colors, label: `${p.label} · en fazla ${p.colors} renk` }))
+      : [120, 200, 300, 400].map((ls) => ({ ls, m: 'photo' as Method, colors, label: `${ls} hücre` })));
+  // Aynı kaynak, çözünürlük ve renk bütçesiyle üç motor yan yana
+  const compareEngines = () => runCompare([
+    { ls: longSide, m: 'natural', colors, label: `Doğal Piksel · en fazla ${colors} renk` },
+    { ls: longSide, m: 'photo', colors, label: `Klasik · ${colors} renk` },
+    { ls: longSide, m: 'illustration', colors, label: isIllus ? 'Sanatsal (hazır illüstrasyon: uygulanmadı)' : `Sanatsal · ${colors} renk` },
+  ]);
   // Başarı ölçütü: aynı fotoğraf, iki yöntem — illüstrasyon (seçili boyut) ↔ doğrudan (aynı boyut) ↔ doğrudan 120.000 hücre
   const compareMethods = () => runCompare([
     { ls: longSide, m: 'illustration', colors, label: `İllüstrasyon · ${colors} renk` },
@@ -311,9 +334,9 @@ export function Workshop() {
     <div className="page">
       <div className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title"><h1>Atölye</h1><div className="sub">Fotoğraftan illüstrasyon ve gizemli boyama üret</div></div>
+        <div className="title"><h1>Atölye</h1><div className="sub">Fotoğraftan gizemli boyama üret</div></div>
       </div>
-      <div className="notice"><Icon name="lock" className="" /> Fotoğraflar yalnızca bu cihazda, ayrı bir iş parçacığında işlenir; hiçbir yere yüklenmez. İllüstrasyon dönüşümü kurallı (klasik) görüntü işlemedir; yapay zekâ stil aktarımı değildir.</div>
+      <div className="notice"><Icon name="lock" className="" /> Fotoğraflar yalnızca bu cihazda, ayrı bir iş parçacığında işlenir; hiçbir yere yüklenmez. Motorların hiçbiri yapay zekâ kullanmaz.</div>
 
       <div className="two-col section">
         <div className="card" style={{ padding: 18 }}>
@@ -346,19 +369,34 @@ export function Workshop() {
           </div>
 
           <div className="field">
-            <label>Dönüşüm yöntemi</label>
+            <label>Dönüştürme motoru</label>
             <div className="segmented">
-              <button className={method === 'illustration' ? 'on' : ''} onClick={() => chooseMethod('illustration')}>İllüstrasyon (iki aşamalı)</button>
-              <button className={method === 'photo' ? 'on' : ''} onClick={() => chooseMethod('photo')}>Doğrudan fotoğraf</button>
+              <button className={method === 'natural' ? 'on' : ''} onClick={() => chooseMethod('natural')}>Doğal Piksel — önerilen</button>
+              <button className={method === 'photo' ? 'on' : ''} onClick={() => chooseMethod('photo')}>Klasik</button>
+              <button className={method === 'illustration' ? 'on' : ''} onClick={() => chooseMethod('illustration')}>Sanatsal — deneysel</button>
             </div>
             <p className="tiny muted" style={{ margin: '6px 0 0' }}>
-              {method === 'illustration'
-                ? 'Önce fotoğraf sade bir illüstrasyona çevrilir (geniş renk alanları, temiz gölge, korunan yüz hatları), sonra boyama şablonu üretilir. Düşük çözünürlükte daha estetik ve boyaması keyifli. Klasik görüntü işlemedir, yapay zekâ modeli değildir.'
-                : 'Fotoğraf doğrudan hücrelere dönüştürülür (v0.3.0 HD motoru). Yüksek çözünürlükte fotoğrafa en yakın sonuç.'}
+              {method === 'natural'
+                ? 'Kaynağa sadık: alan ortalamasıyla küçültme ve Lab renk uzayında renk azaltma. Kontrast, doygunluk, keskinlik, ten veya yüz değişikliği yapılmaz; göz, kaş, dudak ve gözlük gibi ayrıntılar kaynaktaki gibi kalır.'
+                : method === 'photo'
+                  ? 'Önceki doğrudan dönüştürme motoru (v0.3.0): profiller ve gelişmiş ayarlarla.'
+                  : 'Deneysel iki aşamalı illüstrasyon motoru (v0.3.1): önce sade bir illüstrasyon, sonra şablon. Yüz hatlarını değiştirebilir. Klasik görüntü işlemedir, yapay zekâ değildir.'}
             </p>
+            {method === 'illustration' && isIllus && (
+              <p className="tiny" style={{ margin: '6px 0 0' }}>Bu görsel zaten bir illüstrasyon gibi görünüyor: yeniden illüstrasyona dönüştürülmez, Doğal Piksel motoru kullanılır.</p>
+            )}
           </div>
 
-          {method === 'illustration' ? (
+          {method === 'natural' ? (
+            <div className="field">
+              <label>Tekil hücre temizliği</label>
+              <div className="segmented">
+                <button className={cleanup === 'off' ? 'on' : ''} onClick={() => setCleanup('off')}>Kapalı (önerilen)</button>
+                <button className={cleanup === 'light' ? 'on' : ''} onClick={() => setCleanup('light')}>Hafif</button>
+              </div>
+              <p className="tiny muted" style={{ margin: '6px 0 0' }}>Hafif: yalnız gözle neredeyse ayırt edilemeyen (ΔE₀₀ &lt; 4) tekil hücreler komşusuna katılır; göz bebeği, ışık yansıması gibi belirgin ayrıntılar korunur.</p>
+            </div>
+          ) : method === 'illustration' ? (
             <div className="field">
               <label>İllüstrasyon tarzı</label>
               <div className="profile-grid">
@@ -382,6 +420,17 @@ export function Workshop() {
             </div>
           )}
 
+          {method === 'natural' && (
+            <div className="field">
+              <label>Önerilen boyutlar</label>
+              <div className="chips">
+                {NATURAL_PRESETS.map((p) => (
+                  <button key={p.id} className={'chip' + (longSide === p.longSide && colors === p.colors ? ' on' : '')} onClick={() => choosePreset(p)}>{p.label}<small>en fazla {p.colors} renk</small></button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {method === 'illustration' && (
             <div className="field">
               <label>Önerilen boyutlar</label>
@@ -400,7 +449,7 @@ export function Workshop() {
             </div>
           </div>
           <Slider label="Çözünürlük (uzun kenar)" value={longSide} min={16} max={MAX_LONG_SIDE} step={4} onChange={(v) => { setLongSide(v); setLevelId(levelFor(v).id); }} fmt={(v) => `${v} hücre`} />
-          {which !== 'mono' && <Slider label="Renk sayısı" value={colors} min={4} max={MAX_COLORS} onChange={setColors} fmt={(v) => `${v} (öneri ${recColors.join('–')})`} />}
+          {which !== 'mono' && <Slider label={method === 'natural' ? 'Renk sayısı (en fazla)' : 'Renk sayısı'} value={colors} min={4} max={MAX_COLORS} onChange={setColors} fmt={(v) => `${v} (öneri ${recColors.join('–')})`} />}
           {which !== 'color' && (
             <div className="field"><label>Sembol sistemi</label>
               <select value={symbolSet} onChange={(e) => setSymbolSet(e.target.value)}>
@@ -534,7 +583,8 @@ export function Workshop() {
                 <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <b className="serif">Karşılaştır</b>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button className="btn small" onClick={compareResolutions} disabled={!!progress}>{method === 'illustration' ? '60×80 · 90×120 · 150×200' : '120 · 200 · 300 · 400'}</button>
+                    <button className="btn small" onClick={compareResolutions} disabled={!!progress}>{method === 'photo' ? '120 · 200 · 300 · 400' : '60×80 · 90×120 · 150×200'}</button>
+                    <button className="btn small" onClick={compareEngines} disabled={!!progress}>Motorlar</button>
                     {method === 'illustration' && <button className="btn small" onClick={compareMethods} disabled={!!progress}>Yöntemler</button>}
                   </div>
                 </div>

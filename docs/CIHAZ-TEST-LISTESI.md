@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.3.1 (test yayını)
+# Gerçek cihaz test listesi — v0.3.2 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -159,3 +159,19 @@ Kısa bir liste yeterli, örneğin:
 - [ ] M11. Kaydet → boyamaya başla: illüstrasyon şablonu normal boyanıyor; kapatıp açınca ilerleme duruyor.
 - [ ] M12. Monokrom illüstrasyon şablonu: arka plan açık, yüz ve gözlük semboller ile okunuyor.
 - [ ] M13. Bir hayvan, bir manzara ve bir nesne fotoğrafı: illüstrasyon mu doğrudan mı daha iyi?
+
+
+## N. v0.3.2 — Doğal Piksel (kendi fotoğraflarınla; hiçbir yere yüklenmez)
+- [ ] N1. Atölye açılınca motor "Doğal Piksel — önerilen" seçili; Klasik ve Sanatsal da seçilebiliyor.
+- [ ] N2. ChatGPT ile pikselleştirdiğin aynı illüstrasyonu 90×120, "en fazla 32 renk" ile dönüştür:
+      sonuç ChatGPT çıktısıyla aynı mı? (Aynı kırpma gerekir: görsel 3:4 değilse "Orijinal" yerine 3:4 seç.)
+- [ ] N3. Göz bebekleri ve ışık yansımaları, bakış yönü, kaşlar, burun gölgesi, dudaklar ve gülümseme
+      kaynaktaki gibi mi?
+- [ ] N4. Saç ve sakal tonları, gözlük çerçeveleri, ten rengi doğal mı (hiçbir renk "düzeltilmemiş" olmalı)?
+- [ ] N5. Hazır bir illüstrasyonu Sanatsal motorla aç: "zaten bir illüstrasyon" uyarısı çıkıyor ve yüz bozulmuyor.
+- [ ] N6. 24 / 28 / 32 / 36 renk dene: hangisi en güzel? (öneri 24–36)
+- [ ] N7. Tekil hücre temizliği "Hafif": görüntü değişmeden biraz daha az tekil hücre mi? Yüz ayrıntısı kayboluyor mu?
+- [ ] N8. "Motorlar" karşılaştırması: Doğal Piksel, Klasik ve Sanatsal arasında fark açık mı?
+- [ ] N9. Monokrom (İkisi): ton geçişleri doğal, yüz okunuyor, semboller ayırt ediliyor mu? Ton 6 / 8 / 10 dene.
+- [ ] N10. Kaydet → Bölüm Bölüm boya: boyama, yakınlaştırma, kalem ve geçişler eskisi gibi çalışıyor.
+- [ ] N11. v0.3.1'de kaydettiğin şablonlar ve yarım kalmış boyamalar güncellemeden sonra yerinde.

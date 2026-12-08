@@ -61,8 +61,9 @@ export interface TemplateBase {
   playMode?: 'sections' | 'whole';
   /** Atölye'de kullanılan dönüştürme profili (bilgi amaçlı). */
   profile?: string;
-  /** v0.3.1: 'illustration' = iki aşamalı illüstrasyon dönüşümü; style = illüstrasyon tarzı. */
-  source?: 'photo' | 'illustration';
+  /** v0.3.1: 'illustration' = iki aşamalı illüstrasyon dönüşümü; style = illüstrasyon tarzı.
+   *  v0.3.2: 'natural' = Doğal Piksel motoru. */
+  source?: 'photo' | 'illustration' | 'natural';
   style?: string;
 }
 

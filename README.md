@@ -10,13 +10,12 @@ Tek bir PWA içinde iki oyun modu vardır:
 | Sonuç | Canlı piksel illüstrasyon | Uzaktan gri ton, yakından gerçek mürekkep sembolleri |
 
 Fotoğraflar **Atölye**'de cihaz üzerinde (Web Worker'da) otomatik olarak her iki türe de
-dönüştürülür. Varsayılan **iki aşamalı illüstrasyon dönüşümü** önce fotoğrafı sade bir
-illüstrasyona çevirir (beş tarz), sonra boyama şablonu üretir; düşük çözünürlükte daha estetik
-sonuç verir (klasik görüntü işleme, yapay zekâ değil). "Doğrudan fotoğraf" yöntemi: altı profil,
-40'tan 400 hücreye yedi seviye, 96 renge kadar. Zor ve üstü seviyelerde resim **dört bölüm
-halinde** sırayla boyanabilir.
+dönüştürülür. Üç motor: **Doğal Piksel** (önerilen; alan ortalamasıyla küçültme + Lab renk
+azaltma, ImageMagick ile hücre hücre aynı sonuç), **Klasik** (altı profil, 40'tan 400 hücreye,
+96 renge kadar) ve **Sanatsal — deneysel** (iki aşamalı illüstrasyon). Hiçbiri yapay zekâ
+kullanmaz. Zor ve üstü seviyelerde resim **dört bölüm halinde** sırayla boyanabilir.
 
-**Sürüm:** 0.3.1 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
+**Sürüm:** 0.3.2 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
 
 ## Hızlı başlangıç
 
@@ -36,6 +35,7 @@ npm run content      # content-src/svg/*.svg → PNG → src/content/generated/t
 npx tsx scripts/compare-algorithms.ts   # algoritma karşılaştırma raporu
 npx tsx scripts/quality-report.ts       # v0.3.0 kalite raporu (docs/KALITE-RAPORU-v030.md)
 npx tsx scripts/illustration-report.ts  # v0.3.1 illüstrasyon raporu
+./scripts/fetch-test-images.sh && npx tsx scripts/natural-report.ts  # v0.3.2 kalite raporu (ImageMagick gerekir)
 node scripts/update-test.mjs <eski-ref> # PWA güncelleme + kayıt koruma testi
 npm run icons        # uygulama simgeleri
 ```
@@ -53,6 +53,7 @@ npm run icons        # uygulama simgeleri
 - [docs/MIMARI.md](docs/MIMARI.md) — yazılım mimarisi ve klasör yapısı
 - [docs/KARARLAR.md](docs/KARARLAR.md) — teknik karar kaydı (sohbetler arası devamlılık için)
 - [docs/ALGORITMA-KARSILASTIRMA.md](docs/ALGORITMA-KARSILASTIRMA.md) — görüntü işleme ölçümleri
+- [docs/KALITE-RAPORU-v032.md](docs/KALITE-RAPORU-v032.md) — Doğal Piksel ↔ Klasik ↔ Sanatsal, 16 görsel
 - [docs/ILLUSTRASYON-RAPORU-v031.md](docs/ILLUSTRASYON-RAPORU-v031.md) — illüstrasyon ↔ doğrudan dönüşüm karşılaştırması
 - [docs/ILLUSTRASYON-ARASTIRMA.md](docs/ILLUSTRASYON-ARASTIRMA.md) — klasik yöntemler, yerel model ve API seçenekleri
 - [docs/KALITE-RAPORU-v030.md](docs/KALITE-RAPORU-v030.md) — v0.2.1 ↔ v0.3.0 görüntü kalitesi
