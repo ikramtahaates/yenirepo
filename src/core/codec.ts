@@ -102,4 +102,6 @@ export const DIFFICULTY_LABEL: Record<string, string> = {
   orta: 'Orta',
   zor: 'Zor',
   uzman: 'Uzman',
+  usta: 'Usta',
+  ekstrem: 'Ekstrem',
 };

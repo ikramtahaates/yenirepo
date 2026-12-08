@@ -8,7 +8,7 @@
 import { useEffect, useRef } from 'react';
 import { decodeBits, decodeTemplate, hexToRgb } from '../../core/codec';
 import { BLANK, type Progress, type Template } from '../../core/types';
-import { inkToGray } from '../../modes/mono/symbols';
+import { inkToGraySrgb } from '../../modes/mono/symbols';
 
 const cache = new Map<string, string>();
 
@@ -33,7 +33,7 @@ export function thumbUrl(t: Template, p: Progress | undefined, size = 200): stri
     let rgb: [number, number, number] = [251, 248, 241];
     if (v !== BLANK && (done || (painted && painted[i]))) {
       if (t.kind === 'color') rgb = hexToRgb(t.palette[v].hex);
-      else { const gg = inkToGray(t.palette[v].ink); rgb = [gg, gg, gg]; }
+      else { const gg = inkToGraySrgb(t.palette[v].ink); rgb = [gg, gg, gg]; }
     } else if (v !== BLANK && !reveal) {
       // Başlanmamış: hafif ızgara dokusu
       const x = i % t.width, y = (i / t.width) | 0;

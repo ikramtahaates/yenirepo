@@ -103,4 +103,44 @@ e2e'deki “hedef öğe” kontrolü (elementFromPoint) bu kuralı doğrular.
 genelinde `gesturestart` engellenir. Erişilebilirlik bedeli: metin sayfalarında da iOS sayfa
 yakınlaştırması kapalıdır (uygulamanın kendi yazı boyutları büyük tutulmuştur).
 
+**K-24 · Yerleşik içerik için eski dönüştürücü dondurulur (v0.3.0).** `colorPipelineV1.ts` /
+`monoPipelineV1.ts` v0.2.1'in birebir kopyasıdır ve yalnızca `scripts/build-content.ts` kullanır.
+Yeni motor yerleşik şablonları değiştirseydi kayıtlı hücre ilerlemesi yanlış hücrelere düşerdi.
+
+**K-25 · Renk motoru Oklab + ten bölmesi.** Kümeleme ve atama Oklab'da; ten/yüz hücreleri kendi
+palet payını alır. Ölçüm: bölme olmadan 36 renkte yüz griye kayıyordu. Yüz bölgesi bir
+**sezgiseldir** (ten rengi + konum), makine öğrenmesi değildir; ten rengine yakın turuncu/bej
+nesneler yanılabilir (sınırlar daraltıldı).
+
+**K-26 · Monokrom tonu ekrandaki sRGB karışımına göre.** Tarayıcı/ekran sembol mürekkebini sRGB'de
+karıştırır: hücrenin görünen grisi `248·(1−ink)+31·ink`. Tüm ton eşlemesi ve önizleme bu modeli
+kullanır (`inkToGraySrgb`). Doğrusal ışık modeli görüntüyü belirgin biçimde koyulaştırıyordu.
+
+**K-27 · Ton 6/8/10 sistemleri.** Tutarlı, çizilebilir ilerleme: ince nokta → nokta → / → // → × →
+çift × → ✳ → kalın ✳ → ⊠ → ■. Izgara (⊠) %78 mürekkepte tutulur; %87'de dolgudan ayırt edilmiyordu.
+Eski sistemler ve kayıtlar korunur.
+
+**K-28 · Tanıyıcı kuralları.** İskelet kesinlik/duyarlılık (G=24, tolerans 2) + çizgi başına
+duyarlılık + iç boşluk kontrolü (⊠'yi ■ ve ✳'dan ayırır) + göreli karalama reddi (beklenenden
+%22'den fazla kaplama → karalama). Mutlak karalama eşiği ⊠'nin kendisini reddettiği için bırakıldı.
+
+**K-29 · Bölümler: bir kez dönüştür, sonra böl.** Bölümler sadece görüntüleme/boyama sınırıdır;
+şablon tektir, galeri tek eser saklar. Bölme `floor(w/2)`, `floor(h/2)` ile; tek boyutlarda sağ/alt
+bölüm bir sıra fazla alır. Bölüm geçişinde **önce kayıt, sonra animasyon**; uygulama animasyonda
+kapanırsa sonraki bölümden devam edilir. Tamamlanan bölüm geri alınamaz (geri alma yığını mühürlenir).
+Bölümlü mod uzun kenar ≥ 120 olduğunda sunulur.
+
+**K-30 · Bellek sınırları (120.000 hücre).** Hücre + boyandı dizileri ≈ 120 KB'şar; kısmi maske
+yalnızca kısmi hücrelerde (128 B/hücre, 32×32 bit); geri alma ≤ 300 adım ve ≤ 16 MB; monokrom LOD
+karoları ≤ 10 MP (≈ 40 MB); renkli kısmi boya: 1 px/hücre genel katman (≈ 0,5 MB) + en fazla 160
+karo × 256 KB (≈ 40 MB). Önceki sınırsız karo düzeni en kötü durumda ≈ 480 MB'a çıkabiliyordu.
+
+**K-31 · iOS tuval alanı sınırı.** iOS Safari ≈ 16,7 MP üstü tuvalleri sessizce boş çizer. Dışa
+aktarım ve galeri `safeCellPx` ile ≤ 16 MP'de kalır (120k mono dışa aktarım 32 px/hücre yerine
+otomatik daha küçük).
+
+**K-32 · Performans ölçüm yöntemi.** Yazılımsal Chromium tuvali çizimi erteler; `drawImage`
+süresi yalnızca komut kaydını ölçer. v0.3.0'dan itibaren kare süresi `getImageData(1×1)` ile
+çizim zorlanarak ölçülür. v0.2.x raporlarındaki < 1,5 ms gibi değerler bu nedenle iyimserdi.
+
 **K-13 · Yayın önerisi: Cloudflare Pages (+ istenirse Cloudflare Access).** Ayrıntı: YAYINLAMA.md.

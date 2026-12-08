@@ -41,6 +41,8 @@ export interface InputHandlers {
   fingersPanOnly(penSeen: boolean): boolean;
   /** El (kaydırma) modu: tek işaretçi her zaman kaydırır. */
   panMode(): boolean;
+  /** Kamera animasyonu vb. sırasında tüm giriş kilitli (yanlışlıkla boyama/kaydırma olmaz). */
+  locked?(): boolean;
 }
 
 interface Ptr { id: number; type: string; x: number; y: number; sx: number; sy: number; t0: number; palm: boolean }
@@ -141,6 +143,7 @@ export class InputController {
   };
 
   private down = (e: PointerEvent) => {
+    if (this.h.locked?.()) return;
     const now = performance.now();
     const { x, y } = this.local(e);
 
@@ -218,6 +221,7 @@ export class InputController {
   }
 
   private move = (e: PointerEvent) => {
+    if (this.h.locked?.()) { if (this.ptrs.size) this.reset(); return; }
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
       if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) this.h.hover(this.local(e), e.pointerType);
@@ -287,6 +291,7 @@ export class InputController {
 
   private wheel = (e: WheelEvent) => {
     e.preventDefault();
+    if (this.h.locked?.()) return;
     const { x, y } = this.local(e);
     if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
       const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022));

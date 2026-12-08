@@ -377,10 +377,11 @@ async function tap(cdp, p) {
 {
   const { ctx, page } = await newCtx(devices['Pixel 7']);
   await page.goto(`${BASE}/#/atolye`);
-  await page.waitForSelector('text=Fotoğraf seç');
+  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
   await page.setInputFiles('input[type=file]', 'content-src/raster/balonlar.png');
-  await page.waitForSelector('.preview-box canvas', { timeout: 8000 });
-  await page.waitForTimeout(900);
+  // v0.3.0: dönüştürme worker'da; ilerleme bitene ve iki önizleme oluşana kadar bekle
+  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 60000 });
+  await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/android-atolye.png`, fullPage: true });
   check('Atölye: fotoğraftan iki şablon üretiyor', (await page.locator('.preview-box canvas').count()) === 2);
   await page.click('text=Bu cihaza kaydet');
@@ -560,7 +561,7 @@ async function tap(cdp, p) {
   // Monokrom: tek darbede üç bitişik '/' hücresine çapraz çizgi
   await page.setViewportSize({ width: 834, height: 1194 });
   await page.goto(`${BASE}/#/boya/m-gul`);
-  await page.waitForFunction(() => window.__paintSession);
+  await page.waitForFunction(() => window.__paintSession?.template.id === 'm-gul');
   const run = await S(page, () => {
     const s = window.__paintSession, b = s.board, W = b.w;
     const sl = s.template.palette.findIndex((p) => p.symbol === 'slash');
@@ -604,14 +605,18 @@ async function tap(cdp, p) {
   await page.waitForSelector('text=Performans testi');
   for (const id of ['test-buyuk-renkli', 'test-buyuk-mono']) {
     await page.goto(`${BASE}/#/boya/${id}`);
-    await page.waitForFunction(() => window.__paintSession, null, { timeout: 15000 });
+    // v0.3.0: büyük görsel ilk kez açılınca oyun biçimi sorulur
+    await page.waitForSelector('text=Nasıl boyamak istersin?', { timeout: 10000 });
+    if (id === 'test-buyuk-renkli') { await page.screenshot({ path: `${SHOTS}/v030-oyun-bicimi-secimi.png` }); check('Büyük görselde oyun biçimi soruluyor (Bölüm Bölüm önerilen)', await page.locator('.choice.on:has-text("Bölüm Bölüm Boya")').count() === 1); }
+    await page.click('text=Tüm Resmi Boya');
+    await page.waitForFunction(() => window.__paintSession && !window.__paintSession.board.sections, null, { timeout: 15000 });
     const r = await S(page, () => {
       const s = window.__paintSession, r = s.renderer, vp = r.vp, b = s.board;
       const out = { cells: b.total, frame: {}, stamp: 0 };
       for (const zoom of [1, 3, 8, 20]) {
         const t = vp.centerOn(b.w / 2, b.h / 2, vp.fitScale() * zoom); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty });
-        r.draw(); r.draw();
-        const t0 = performance.now(); for (let k = 0; k < 20; k++) r.draw(); out.frame[zoom + 'x'] = +((performance.now() - t0) / 20).toFixed(2);
+        for (let k = 0; k < 20; k++) { r.draw(); r.ctx.getImageData(0, 0, 1, 1); }
+        const t0 = performance.now(); for (let k = 0; k < 10; k++) { r.draw(); r.ctx.getImageData(0, 0, 1, 1); } out.frame[zoom + 'x'] = +((performance.now() - t0) / 10).toFixed(2);
       }
       // Fırça: 200 ardışık segment (tipik bir darbe) — yalnızca etkilenen hücreler güncellenir
       if (s.template.kind === 'color') {
@@ -626,10 +631,190 @@ async function tap(cdp, p) {
       return out;
     });
     const worst = Math.max(...Object.values(r.frame));
-    check(`Büyük görsel (${id}, ${r.cells} hücre) kare süresi`, worst < 16.7, Object.entries(r.frame).map(([k, v]) => `${k}: ${v} ms`).join(', '));
+    check(`Büyük görsel (${id}, ${r.cells} hücre) gerçek kare süresi < 33 ms`, worst < 33, Object.entries(r.frame).map(([k, v]) => `${k}: ${v} ms`).join(', '));
     if (r.stamp) check('Fırça segmenti başına işlem süresi', r.stamp < 1, `${r.stamp} ms/segment`);
   }
   await page.screenshot({ path: `${SHOTS}/ipad-buyuk-gorsel-mono.png` });
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 6) v0.3.0 — HD görsel (120.000 hücre, 96 renk) ve dört parçalı bölüm bölüm boyama
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPad Pro 11']);
+  const cdp = await ctx.newCDPSession(page);
+  const pen = (type, x, y) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen', force: 0.5 });
+  const sess = (fn, arg) => S(page, fn, arg);
+  const setRange = (label, v) => page.evaluate(([label, v]) => {
+    const f = [...document.querySelectorAll('.field')].find((x) => x.querySelector('label')?.textContent.startsWith(label));
+    const el = f.querySelector('input[type=range]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [label, v]);
+  const idbGet = (store, key) => page.evaluate(async ([store, key]) => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction(store).objectStore(store).get(key); q.onsuccess = () => ok(q.result); }); }, [store, key]);
+
+  // Atölye: 3:4, Ekstrem, 96 renk, renkli + monokrom
+  await page.goto(`${BASE}/#/atolye`);
+  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
+  await page.click('.segmented button:has-text("3:4")');
+  await page.click('.chip:has-text("Ekstrem")');
+  // Dönüştürme sürerken ana iş parçacığının en uzun kare aralığı ölçülür (donma yok mu?)
+  await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  await setRange('Renk sayısı', 96);
+  const t0 = Date.now();
+  await page.waitForSelector('.progress-card', { timeout: 10000 });
+  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 120000 });
+  const convMs = Date.now() - t0;
+  const uiLatency = Math.round(await page.evaluate(() => { window.__stopGap = true; return window.__gap; }));
+  const statsTxt = (await page.locator('.stats').allInnerTexts()).join(' | ');
+  check('Atölye: 300×400 = 120.000 hücre (Ekstrem, en-boy oranı korunuyor)', statsTxt.includes('300×400') && statsTxt.includes('120.000'), statsTxt.slice(0, 120));
+  const nColors = +(statsTxt.match(/(\d+) renk/) || [0, 0])[1];
+  check('Atölye: 96 renge kadar (renk sayısı ≤ 96, > 64)', nColors > 64 && nColors <= 96, `${nColors} renk`);
+  check('Dönüştürme ayrı iş parçacığında: arayüz donmuyor (en uzun kare aralığı < 300 ms)', uiLatency < 300, `en uzun kare aralığı ${uiLatency} ms · iki şablon toplam ${convMs} ms`);
+  await page.screenshot({ path: `${SHOTS}/v030-atolye-ekstrem.png`, fullPage: true });
+  // İptal: yeni bir ayar değişikliği başlat, sonra iptal et
+  await setRange('Renk sayısı', 80);
+  await page.waitForSelector('.progress-card', { timeout: 10000 });
+  await page.click('.progress-card button:has-text("İptal")');
+  check('Dönüştürme iptal edilebiliyor', await page.locator('text=İptal edildi.').count() === 1);
+  await setRange('Renk sayısı', 96);
+  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 120000 });
+  await page.click('text=Bu cihaza kaydet');
+  await page.waitForSelector('text=Bu cihaza kaydedildi');
+  const ids = await page.evaluate(async () => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction('custom').objectStore('custom').getAllKeys(); q.onsuccess = () => ok(q.result); }); });
+  const cid = ids.find((x) => x.endsWith('-c')), mid = ids.find((x) => x.endsWith('-m'));
+
+  // 120.000 hücreli görseli aç: giriş → kamera 1. bölüme yakınlaşır
+  const o0 = Date.now();
+  await page.goto(`${BASE}/#/boya/${cid}`);
+  await page.waitForFunction((cid) => window.__paintSession?.template.id === cid && window.__paintSession.currentPhase === 'intro', cid, { timeout: 20000 });
+  const openMs = Date.now() - o0;
+  const introScale = await sess(() => window.__paintSession.renderer.vp.scale);
+  await page.screenshot({ path: `${SHOTS}/v030-bolum-giris.png` });
+  check('120.000 hücreli görsel açılıyor (dört parçalı genel görünüm)', (await sess(() => window.__paintSession.board.total)) === 120000, `${openMs} ms`);
+  await page.waitForFunction(() => window.__paintSession.currentPhase === 'play', null, { timeout: 8000 });
+  const play = await sess(() => { const s = window.__paintSession; return { scale: s.renderer.vp.scale, b: s.renderer.vp.bounds, st: s.getState() }; });
+  check('Kamera 1. bölüme yakınlaşıyor (bölüm ekranı kaplıyor)', play.scale > introScale * 1.7 && play.b.x0 === 0 && play.b.y0 === 0 && play.b.x1 === 150 && play.b.y1 === 200, `${introScale.toFixed(1)} → ${play.scale.toFixed(1)} px/hücre`);
+  check('Bölüm bilgisi: Bölüm 1/4', (await page.locator('.paint-top .title span').innerText()).startsWith('Bölüm 1/4'));
+  const palVisible = await page.locator('.palette .swatch').count();
+  check('Palette yalnızca 1. bölümde kullanılan renkler (numaralar global)', palVisible > 0 && palVisible <= play.st.paletteVisible.length && palVisible === play.st.paletteVisible.filter(Boolean).length, `${palVisible}/${play.st.paletteVisible.length}`);
+  await page.screenshot({ path: `${SHOTS}/v030-bolum1-boyama.png` });
+
+  // Büyük görselde boyama, yakınlaştırma ve kaydırma (gerçek kalem + parmak olayları)
+  await sess(() => { const s = window.__paintSession, vp = s.renderer.vp, b = s.board; const sel = s.renderer.selected; const i = b.cells.findIndex((v, k) => v === sel && b.isPaintable(k) && (k % b.w) > 40 && (k % b.w) < 140 && Math.floor(k / b.w) > 40 && Math.floor(k / b.w) < 190); const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 60); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved(); window.__i = i; });
+  const ci = await sess(() => window.__i);
+  const cp = await cellPoint(page, ci);
+  const sz = (await state(page)).scale;
+  await pen('mousePressed', cp.x - sz * 0.45, cp.y - sz * 0.3);
+  for (let k = 0; k <= 6; k++) { await pen('mouseMoved', cp.x + sz * 0.45, cp.y - sz * 0.3 + k * sz * 0.1); await pen('mouseMoved', cp.x - sz * 0.45, cp.y - sz * 0.25 + k * sz * 0.1); }
+  await pen('mouseReleased', cp.x, cp.y);
+  check('Büyük görselde kalemle boyama (alan bazlı doluluk)', (await sess((i) => window.__paintSession.board.coverageOf(i), ci)) > 0.3);
+  const vpS = page.viewportSize(), mx = vpS.width / 2, my = vpS.height / 2.4;
+  const before = await sess(() => ({ s: window.__paintSession.renderer.vp.scale, tx: window.__paintSession.renderer.vp.tx, n: window.__paintSession.board.masks.size }));
+  await touch(cdp, 'touchStart', [{ x: mx - 60, y: my }, { x: mx + 60, y: my }]);
+  for (let k = 1; k <= 8; k++) await touch(cdp, 'touchMove', [{ x: mx - 60 + k * 5 + k * 6, y: my + k * 4 }, { x: mx + 60 - k * 5 + k * 6, y: my + k * 4 }]);
+  await touch(cdp, 'touchEnd', []);
+  const after = await sess(() => ({ s: window.__paintSession.renderer.vp.scale, tx: window.__paintSession.renderer.vp.tx, n: window.__paintSession.board.masks.size }));
+  check('Büyük görselde iki parmakla yakınlaştırma + kaydırma, boya bırakmadan', after.s < before.s * 0.85 && after.tx !== before.tx && after.n === before.n, `${before.s.toFixed(0)} → ${after.s.toFixed(0)} px/hücre`);
+
+  // Bölüm sınırına taşma: 1. bölümün sağ kenarından 2. bölüme uzanan kalem darbesi
+  await sess(() => { const s = window.__paintSession, vp = s.renderer.vp, b = s.board; const y = 100; const t = vp.centerOn(149, y, 40); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); vp.clamp(); s.renderer.viewMoved(); s.select(b.cells[y * b.w + 149]); });
+  const e0 = await cellPoint(page, 100 * 300 + 147), e1 = await cellPoint(page, 100 * 300 + 152);
+  await pen('mousePressed', e0.x, e0.y);
+  for (let k = 1; k <= 10; k++) await pen('mouseMoved', e0.x + ((e1.x - e0.x) * k) / 10, e0.y);
+  await pen('mouseReleased', e1.x, e1.y);
+  const spill = await sess(() => { const b = window.__paintSession.board; let n = 0; for (const i of b.masks.keys()) if (b.sectionOf(i) !== 0) n++; for (let i = 0; i < b.cells.length; i++) if (b.painted[i] && b.sectionOf(i) !== 0) n++; return n; });
+  check('Boyama sırasında diğer bölümlere taşma yok', spill === 0);
+
+  // 1. bölümü bir hücre hariç tamamla; son hücreyi kalemle dokunarak (Dokun modu) bitir
+  await sess(() => { const s = window.__paintSession, b = s.board; b.beginStroke(); let last = -1; for (let i = 0; i < b.cells.length; i++) { if (!b.isPaintable(i)) continue; if (last < 0) { last = i; continue; } b.tryPaint(i, b.cells[i]); } b.endStroke(); window.__last = last; s.select(b.cells[last]); s.setInputMode('tap'); const vp = s.renderer.vp; const t = vp.centerOn(last % b.w, Math.floor(last / b.w), 30); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); vp.clamp(); s.renderer.viewMoved(); });
+  const lp = await cellPoint(page, await sess(() => window.__last));
+  await pen('mousePressed', lp.x, lp.y); await pen('mouseReleased', lp.x, lp.y);
+  await page.waitForTimeout(150);
+  const tr = await sess(() => ({ phase: window.__paintSession.currentPhase, active: window.__paintSession.board.activeSection, canUndo: window.__paintSession.board.canUndo() }));
+  check('Son hücre kaydedildi: bölüm geçişi başladı, aktif bölüm 2', tr.phase === 'transition' && tr.active === 1);
+  check('Tamamlanan bölüm geri alınamaz (veri tutarlılığı)', tr.canUndo === false);
+  const saved = await idbGet('progress', cid);
+  check('Geçiş animasyonundan ÖNCE kayıt: aktif bölüm = 2', saved?.sections?.active === 1, JSON.stringify(saved?.sections));
+  check('“1. bölüm tamamlandı!” mesajı', await page.locator('.section-banner', { hasText: '1. bölüm tamamlandı!' }).count() === 1);
+  await page.screenshot({ path: `${SHOTS}/v030-bolum-tamamlandi.png` });
+  // Animasyon sırasında giriş kilitli: kalem darbesi ve kıstırma etkisiz
+  const lockState = await sess(() => ({ n: window.__paintSession.board.paintedCount, s: window.__paintSession.renderer.vp.scale }));
+  await pen('mousePressed', mx, my); await pen('mouseMoved', mx + 40, my + 20); await pen('mouseReleased', mx + 40, my + 20);
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: `${SHOTS}/v030-bolum-genel-gorunum.png` });
+  check('Kamera geçişinde yanlışlıkla boyama yapılmıyor', (await sess(() => window.__paintSession.board.paintedCount)) === lockState.n);
+  check('Uzaklaşma: dört parçalı genel görünüm', (await sess(() => window.__paintSession.renderer.sectionView?.mode)) === 'overview');
+  await page.waitForFunction(() => window.__paintSession.currentPhase === 'play', null, { timeout: 8000 });
+  const p2 = await sess(() => ({ b: window.__paintSession.renderer.vp.bounds, sec: window.__paintSession.getState().sections }));
+  check('Kamera 2. bölüme (sağ üst) yakınlaştı', p2.b.x0 === 150 && p2.b.y0 === 0 && p2.sec.active === 1 && p2.sec.done[0]);
+  check('Genel ilerleme gerçek hücre sayısından: %25', (await page.locator('.paint-top .title span').innerText()).includes('genel %25'));
+  await page.screenshot({ path: `${SHOTS}/v030-bolum2.png` });
+
+  // 2. bölümü tamamla ve animasyon sırasında uygulamayı yeniden yükle → 3. bölümden devam
+  await sess(() => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
+  await page.waitForTimeout(120);
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession?.currentPhase === 'play', null, { timeout: 20000 });
+  const rs = await sess(() => ({ active: window.__paintSession.board.activeSection, done: window.__paintSession.getState().sections.done, b: window.__paintSession.renderer.vp.bounds, n: window.__paintSession.board.paintedCount }));
+  check('Animasyon yarıda kesilse de ilerleme kaybolmuyor: 3. bölümden (sol alt) devam', rs.active === 2 && rs.done[0] && rs.done[1] && rs.b.x0 === 0 && rs.b.y0 === 200 && rs.n === 60000, JSON.stringify(rs.done));
+
+  // Uygulama yeniden açılınca kısmi boyama, seçili renk ve yakınlaştırma korunur
+  await sess(() => { const s = window.__paintSession, b = s.board; s.setInputMode('brush'); const i = b.cells.findIndex((v, k) => b.isPaintable(k)); s.select(b.cells[i]); b.beginStroke(); b.stampSegment(i % b.w + 0.2, Math.floor(i / b.w) + 0.3, 0.2, i % b.w + 0.6, Math.floor(i / b.w) + 0.3, 0.2, b.cells[i]); b.endStroke(); window.__pi = i; const vp = s.renderer.vp; vp.zoomAt(3, vp.viewW / 2, vp.viewH / 2); s.renderer.viewMoved(); });
+  const keep = await sess(() => { const s = window.__paintSession; return { c: s.board.coverageOf(window.__pi), sel: s.renderer.selected, z: s.renderer.vp.scale / s.renderer.vp.fitScale(), i: window.__pi }; });
+  await sess(() => window.__paintSession.flush());
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession?.currentPhase === 'play', null, { timeout: 20000 });
+  const keep2 = await sess((i) => { const s = window.__paintSession; return { c: s.board.coverageOf(i), sel: s.renderer.selected, z: s.renderer.vp.scale / s.renderer.vp.fitScale() }; }, keep.i);
+  check('Yeniden açılışta: aktif bölüm, kısmi boyama, seçili renk, zoom korunuyor', Math.abs(keep2.c - keep.c) < 1e-9 && keep2.sel === keep.sel && Math.abs(keep2.z - keep.z) / keep.z < 0.03, `zoom ${keep.z.toFixed(2)}→${keep2.z.toFixed(2)}`);
+
+  // 3. ve 4. bölümü bitir → final
+  await sess(() => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
+  await page.waitForFunction(() => window.__paintSession.currentPhase === 'play' && window.__paintSession.board.activeSection === 3, null, { timeout: 10000 });
+  check('Bölüm sırası 1 → 2 → 3 → 4', (await sess(() => window.__paintSession.renderer.vp.bounds)).x0 === 150);
+  await sess(() => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
+  await page.waitForSelector('.modal', { timeout: 15000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/v030-final.png` });
+  const fin = await sess(() => ({ sv: window.__paintSession.renderer.sectionView, complete: window.__paintSession.board.complete }));
+  check('Final: dört parça birleşti (bölüm sınırları kalktı), kutlama', fin.sv === null && fin.complete && (await page.locator('.confetti').count()) === 1);
+  await page.click('text=Seyret');
+  await page.goto(`${BASE}/#/galeri`);
+  await page.waitForSelector('.tcard');
+  const galleryItems = await page.locator('.tcard').count();
+  const prog = await idbGet('progress', cid);
+  check('Galeride tek eser olarak kayıtlı (4 ayrı eser değil)', galleryItems === 1 && !!prog.completedAt && prog.sections.active === 4, `${galleryItems} eser`);
+
+  // Monokrom: bölümlü + kalemle Ton 10 sembolü
+  await page.goto(`${BASE}/#/boya/${mid}`);
+  await page.waitForFunction((mid) => window.__paintSession?.template.id === mid && window.__paintSession.currentPhase === 'play', mid, { timeout: 20000 });
+  const monoInfo = await sess(() => { const s = window.__paintSession, b = s.board; const sl = s.template.palette.findIndex((p) => p.symbol === 'slash'); s.select(sl); const i = b.cells.findIndex((v, k) => v === sl && b.isPaintable(k) && (k % b.w) > 20 && (k % b.w) < 130 && Math.floor(k / b.w) > 20 && Math.floor(k / b.w) < 180); const vp = s.renderer.vp; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 80); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); vp.clamp(); s.renderer.viewMoved(); return { i, sys: s.template.symbolSet, inMode: s.getState().inputMode, sec: !!s.board.sections }; });
+  check('Monokrom büyük görsel bölümlü açılıyor (Ton 10)', monoInfo.sec && monoInfo.sys === 'ton10');
+  const mc = await cellPoint(page, monoInfo.i);
+  const ms = (await state(page)).scale;
+  await pen('mousePressed', mc.x - ms * 0.3, mc.y + ms * 0.3);
+  for (let k = 1; k <= 8; k++) await pen('mouseMoved', mc.x - ms * 0.3 + (ms * 0.6 * k) / 8, mc.y + ms * 0.3 - (ms * 0.6 * k) / 8);
+  await pen('mouseReleased', mc.x + ms * 0.3, mc.y - ms * 0.3);
+  await page.waitForTimeout(900);
+  check('Monokrom sembol tanıma (Ton 10 “/” kalemle)', (await sess((i) => window.__paintSession.board.painted[i], monoInfo.i)) === 1);
+  await page.screenshot({ path: `${SHOTS}/v030-mono-bolum.png` });
+
+  // Render performansı (sıcak kareler, 120.000 hücre)
+  const perf = await sess(() => {
+    const s = window.__paintSession, r = s.renderer, vp = r.vp, out = {};
+    for (const z of [1, 2, 4, 8, 20]) {
+      const t = vp.centerOn(75, 100, vp.fitScale() * z); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty });
+      // getImageData çizimi o anda bitirmeye zorlar: yalnızca komut kaydı değil gerçek raster süresi
+      for (let k = 0; k < 30; k++) { r.draw(); r.ctx.getImageData(0, 0, 1, 1); }
+      const t0 = performance.now(); for (let k = 0; k < 10; k++) { r.draw(); r.ctx.getImageData(0, 0, 1, 1); } out[z + '×'] = +((performance.now() - t0) / 10).toFixed(2);
+    }
+    out.karoMP = +(r.lodStats.pixels / 1e6).toFixed(1);
+    return out;
+  });
+  const worst = Math.max(...Object.entries(perf).filter(([k]) => k.endsWith('×')).map(([, v]) => v));
+  check('120.000 hücre monokrom: gerçek kare süresi < 33 ms (GPU\'suz yazılımsal canvas)', worst < 33, JSON.stringify(perf));
   await ctx.close();
 }
 

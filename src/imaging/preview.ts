@@ -4,7 +4,7 @@
  */
 import { decodeTemplate, hexToRgb } from '../core/codec';
 import { BLANK, type Template } from '../core/types';
-import { calibrate, inkToGray, primsContain } from '../modes/mono/symbols';
+import { calibrate, inkToGraySrgb, primsContain } from '../modes/mono/symbols';
 import type { RgbaImage } from './image';
 
 const PAPER: [number, number, number] = [251, 248, 241];
@@ -39,7 +39,7 @@ export function renderPreview(t: Template, cellPx: number, mode: 'final' | 'gray
           let rgb: [number, number, number] = PAPER;
           if (v !== BLANK) {
             if (t.kind === 'color') rgb = hexToRgb(t.palette[v].hex);
-            else if (mode === 'gray') { const g = inkToGray(t.palette[v].ink); rgb = [g, g, g]; }
+            else if (mode === 'gray') { const g = inkToGraySrgb(t.palette[v].ink); rgb = [g, g, g]; }
             else {
               const a = tiles[v][y * cellPx + x];
               rgb = [0, 1, 2].map((c) => Math.round(PAPER[c] * (1 - a) + INK[c] * a)) as [number, number, number];

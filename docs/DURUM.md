@@ -1,8 +1,28 @@
 # Proje durumu
 
-**Sürüm:** 0.2.1 (dal `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %45
+**Sürüm:** 0.3.0 (dal `claude/v030-hd-bolumlu` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %55
 
-v0.1.0 korunuyor: `claude/surum-v0.1.0` dalı (etiket bu oturumdan GitHub'a gönderilemedi; yerel `v0.1.0` etiketi mevcut).
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1` dalları
+(etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.3.0 özeti
+HD dönüştürme (400 hücre, 96 renk, 6 profil, Oklab, ten/yüz koruması), monokrom v2 (Ton 6/8/10,
+ekranda ölçülmüş ton), dört bölümlü boyama (kamera geçişleri, bölüm içi palet/HUD/mini harita),
+Worker'da Atölye, 120.000 hücre için LOD ve bellek sınırları. Testler: birim 118/118, e2e 86/86,
+güncelleme 8/8 (emülasyon; gerçek cihazda test edilmedi).
+
+## v0.3.0 bilinen eksikler
+- **Gerçek iPhone/iPad, WebKit ve Apple Pencil testi yapılmadı**; tüm ölçümler yazılımsal Chromium.
+- 120.000 hücre monokromda orta zoom (2–4×) yazılımsal tuvalde 27–33 ms/kare (33 ms sınırına yakın).
+- Yüz bölgesi sezgisel (ten rengi + konum), makine öğrenmesi değil; ten rengine yakın nesneler yanılabilir.
+- Profiller parametre setleridir, yapay zekâ stil aktarımı değildir.
+- Monokromda yüksek çözünürlükte “uzak SSIM” ölçüsü hafif düşüyor (0,77 → 0,70) ama görsel olarak yüz
+  ayrıntısı belirgin artıyor; ölçü sembol dokusunu gürültü sayıyor.
+- Renkli çıktıda tekil hücre sayısı v0.2.1'den fazla (ayrıntı koruma bedeli; ör. portre 42 → 294).
+- Tarama 8 eksik çizime hâlâ fazla toleranslı; Ton sistemleri gerçek el yazısıyla ayarlanmadı.
+- Kalem ekrandayken iki parmak zoom Safari'de doğrulanmadı (K-17).
+- Gerçek cihaz bellek kullanımı ölçülmedi.
+- Yerleşik boyamalar v0.3.0 motoruyla yeniden üretilmedi (ilerlemeyi korumak için, K-24).
 
 ## Teknik fizibilite değerlendirmesi
 

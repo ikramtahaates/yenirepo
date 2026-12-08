@@ -3,8 +3,8 @@
  * Ayrıca docs/previews/ altına kalite kontrol önizlemeleri yazar.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { convertToColor } from '../src/imaging/colorPipeline';
-import { convertToMono } from '../src/imaging/monoPipeline';
+import { convertToColorV1 as convertToColor } from '../src/imaging/colorPipelineV1';
+import { convertToMonoV1 as convertToMono } from '../src/imaging/monoPipelineV1';
 import { renderPreview } from '../src/imaging/preview';
 import type { Template } from '../src/core/types';
 import { readPng, writePng } from './lib/png';

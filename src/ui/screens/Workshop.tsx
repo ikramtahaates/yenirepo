@@ -1,37 +1,37 @@
 /**
- * Atölye: fotoğraftan boyama şablonu üretme paneli (yönetici paneli çekirdeği).
- * Tüm işlem cihazda yapılır; fotoğraf hiçbir sunucuya gönderilmez.
+ * Atölye v0.3.0: fotoğraftan HD boyama şablonu üretme paneli.
+ * Tüm işlem cihazda, ayrı bir iş parçacığında (Web Worker) yapılır; fotoğraf hiçbir
+ * sunucuya gönderilmez. Önizlemeler oyun motorunun kendi çiziciyle üretilir.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { COLLECTIONS } from '../../content/collections';
 import type { Template } from '../../core/types';
-import { convertToColor, DEFAULT_COLOR_OPTIONS, type ColorOptions } from '../../imaging/colorPipeline';
-import { coverCrop, type RgbaImage } from '../../imaging/image';
-import { convertToMono, DEFAULT_MONO_OPTIONS, type MonoOptions } from '../../imaging/monoPipeline';
-import { SYMBOL_SYSTEMS } from '../../modes/mono/symbols';
-import { renderFinalCanvas } from '../../engine/export';
+import { DIFFICULTY_LABEL } from '../../core/codec';
+import { coverCrop, type CropRect, type RgbaImage } from '../../imaging/image';
+import { LEVELS, MAX_COLORS, MAX_LONG_SIDE, PROFILES, levelFor, sectionsAvailable, type ProfileId } from '../../imaging/profiles';
+import { MODERN_SYSTEMS, SYMBOL_SYSTEMS } from '../../modes/mono/symbols';
+import { ConversionWorker, type JobResult } from '../../imaging/workerClient';
+import { cellCounts, renderFinalCanvas, renderFinalRegion } from '../../engine/export';
 import { saveCustomTemplate } from '../../storage/db';
 import { createPack } from '../../storage/pack';
 import { Icon } from '../components/Icon';
 import { back, go } from '../router';
 import { useApp } from '../store';
 import { downloadBlob, slug } from '../util';
-import { DIFFICULTY_LABEL } from '../../core/codec';
 
 type Which = 'color' | 'mono' | 'both';
 const ASPECTS: [string, number | null][] = [['Orijinal', null], ['Kare', 1], ['3:4', 3 / 4], ['4:3', 4 / 3], ['9:16', 9 / 16]];
 
-/** Fotoğrafı en fazla 1024 px uzun kenara küçültüp RGBA verisini alır (tarayıcının yüksek kaliteli ölçekleyicisiyle). */
+/** Görseli en fazla 2048 px uzun kenara küçültüp RGBA verisini alır (400 hücrede ~5×5 alt piksel/hücre). */
 async function loadImage(file: File): Promise<RgbaImage> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions).catch(async () => {
-    const img = new Image();
-    img.src = URL.createObjectURL(file);
-    await img.decode();
-    return img;
+    const im = new Image();
+    im.src = URL.createObjectURL(file);
+    await im.decode();
+    return im;
   });
   const w0 = 'naturalWidth' in bmp ? bmp.naturalWidth : bmp.width;
   const h0 = 'naturalHeight' in bmp ? bmp.naturalHeight : bmp.height;
-  const k = Math.min(1, 1024 / Math.max(w0, h0));
+  const k = Math.min(1, 2048 / Math.max(w0, h0));
   const c = document.createElement('canvas');
   c.width = Math.round(w0 * k);
   c.height = Math.round(h0 * k);
@@ -40,6 +40,14 @@ async function loadImage(file: File): Promise<RgbaImage> {
   g.drawImage(bmp, 0, 0, c.width, c.height);
   const d = g.getImageData(0, 0, c.width, c.height);
   return { width: c.width, height: c.height, data: d.data };
+}
+
+function computeCrop(img: RgbaImage, aspect: number | null, zoom: number, fx: number, fy: number): CropRect {
+  const base = coverCrop(img.width, img.height, aspect ?? img.width / img.height);
+  const w = Math.round(base.w / zoom), h = Math.round(base.h / zoom);
+  const x = Math.round(Math.max(0, Math.min(img.width - w, fx * img.width - w / 2)));
+  const y = Math.round(Math.max(0, Math.min(img.height - h, fy * img.height - h / 2)));
+  return { x, y, w, h };
 }
 
 function Slider({ label, value, min, max, step = 1, onChange, fmt }: { label: string; value: number; min: number; max: number; step?: number; onChange(v: number): void; fmt?: (v: number) => string }) {
@@ -51,73 +59,153 @@ function Slider({ label, value, min, max, step = 1, onChange, fmt }: { label: st
   );
 }
 
+function CanvasBox({ canvas, label }: { canvas: HTMLCanvasElement | null; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !canvas) return;
+    canvas.style.width = '100%';
+    canvas.style.height = 'auto';
+    el.replaceChildren(canvas);
+  }, [canvas]);
+  return (
+    <div>
+      {label && <div className="tiny muted" style={{ marginBottom: 4 }}>{label}</div>}
+      <div className="preview-box" ref={ref} />
+    </div>
+  );
+}
+
 export function Workshop() {
   const { refreshCustom } = useApp();
   const [img, setImg] = useState<RgbaImage | null>(null);
   const [srcUrl, setSrcUrl] = useState('');
   const [which, setWhich] = useState<Which>('both');
+  const [profile, setProfile] = useState<ProfileId>('portre');
+  const [levelId, setLevelId] = useState<(typeof LEVELS)[number]['id']>('zor');
+  const [longSide, setLongSide] = useState(120);
+  const [colors, setColors] = useState(30);
+  const [symbolSet, setSymbolSet] = useState('ton8');
+  const [adv, setAdv] = useState<{ contrast: number; saturation: number; smooth: number | null; minRegion: number | null; dither: number; mapping: string | null; monoDither: string; invert: boolean; method: string }>(
+    { contrast: 0, saturation: 0, smooth: null, minRegion: null, dither: 0, mapping: null, monoDither: 'none', invert: false, method: 'kmeans' });
   const [aspect, setAspect] = useState<number | null>(null);
-  const [co, setCo] = useState<ColorOptions>({ ...DEFAULT_COLOR_OPTIONS, longSide: 48, colors: 18 });
-  const [mo, setMo] = useState<MonoOptions>({ ...DEFAULT_MONO_OPTIONS, longSide: 56 });
+  const [zoom, setZoom] = useState(1);
+  const [focus, setFocus] = useState({ x: 0.5, y: 0.5 });
+  const [playMode, setPlayMode] = useState<'sections' | 'whole'>('sections');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [unlock, setUnlock] = useState('');
   const [hidden, setHidden] = useState(true);
   const [personalCol, setPersonalCol] = useState(true);
-  const [result, setResult] = useState<{ color?: ReturnType<typeof convertToColor>; mono?: ReturnType<typeof convertToMono> } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ color?: JobResult; mono?: JobResult }>({});
+  const [progress, setProgress] = useState<{ f: number; stage: string } | null>(null);
+  const [view, setView] = useState<'sonuc' | 'yan'>('sonuc');
+  const [monoView, setMonoView] = useState<'uzak' | 'yakin'>('uzak');
+  const [compare, setCompare] = useState<{ ls: number; r: JobResult; c: HTMLCanvasElement }[] | null>(null);
   const [status, setStatus] = useState('');
+  const worker = useRef<ConversionWorker | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const runId = useRef(0);
+
+  useEffect(() => { worker.current = new ConversionWorker(); return () => worker.current?.destroy(); }, []);
+
+  const crop = useMemo(() => (img ? computeCrop(img, aspect, zoom, focus.x, focus.y) : null), [img, aspect, zoom, focus]);
 
   const onFile = async (f: File) => {
-    setBusy(true);
     try {
       const im = await loadImage(f);
       setImg(im);
       setSrcUrl(URL.createObjectURL(f));
-      setResult(null);
+      setRes({}); setCompare(null);
+      setFocus({ x: 0.5, y: 0.5 }); setZoom(1);
       if (!title) setTitle(f.name.replace(/\.[^.]+$/, '').slice(0, 40));
     } catch {
-      setStatus('Bu görsel açılamadı. JPG, PNG veya WebP deneyin (iPhone HEIC fotoğrafları Safari\'de genelde otomatik dönüşür).');
+      setStatus('Bu görsel açılamadı. JPG, PNG veya WebP deneyin.');
     }
-    setBusy(false);
   };
 
-  const run = () => {
-    if (!img) return;
-    setBusy(true);
-    setTimeout(() => {
-      const id = 'u-' + Date.now().toString(36);
-      const crop = aspect ? coverCrop(img.width, img.height, aspect) : undefined;
-      const base = { title: title || 'Anı', crop };
-      const r: typeof result = {};
-      if (which !== 'mono') r.color = convertToColor(img, { ...co, ...base, id: id + '-c', collection: personalCol ? 'bize-ozel' : 'sanat' });
-      if (which !== 'color') r.mono = convertToMono(img, { ...mo, ...base, id: id + '-m', collection: personalCol ? 'm-bize-ozel' : 'm-sanat' });
-      setResult(r);
-      setBusy(false);
+  const chooseLevel = (id: (typeof LEVELS)[number]['id']) => {
+    const l = LEVELS.find((x) => x.id === id)!;
+    setLevelId(id);
+    setLongSide(l.longSide);
+    setColors(Math.round((l.colors[0] + l.colors[1]) / 2));
+    setSymbolSet(l.longSide >= 300 ? 'ton10' : l.longSide >= 80 ? 'ton8' : 'ton6');
+  };
+
+  const optsFor = (kind: 'color' | 'monochrome', ls: number, id: string) => {
+    const base = { id, title: title || 'Anı', collection: kind === 'color' ? (personalCol ? 'bize-ozel' : 'sanat') : personalCol ? 'm-bize-ozel' : 'm-sanat', crop: crop!, longSide: ls, profile };
+    if (kind === 'color')
+      return { ...base, colors, method: adv.method, contrast: PROFILES[profile].color.contrast + adv.contrast, saturation: PROFILES[profile].color.saturation + adv.saturation, dither: adv.dither,
+        ...(adv.smooth !== null ? { smooth: adv.smooth } : {}), ...(adv.minRegion !== null ? { minRegion: adv.minRegion } : {}) };
+    return { ...base, symbolSet, contrast: adv.contrast, dither: adv.monoDither, invert: adv.invert, ...(adv.mapping ? { mapping: adv.mapping } : {}), ...(adv.smooth !== null ? { smooth: adv.smooth } : {}) };
+  };
+
+  const run = async () => {
+    if (!img || !crop || !worker.current) return;
+    const my = ++runId.current;
+    worker.current.cancel();
+    setCompare(null);
+    const id = 'u-' + Date.now().toString(36);
+    const out: typeof res = {};
+    const kinds: ('color' | 'monochrome')[] = which === 'both' ? ['color', 'monochrome'] : which === 'color' ? ['color'] : ['monochrome'];
+    try {
+      for (let k = 0; k < kinds.length; k++) {
+        const kind = kinds[k];
+        setProgress({ f: k / kinds.length, stage: 'Başlıyor' });
+        const r = await worker.current.run(kind, img, optsFor(kind, longSide, id + (kind === 'color' ? '-c' : '-m')), (f, stage) => {
+          if (runId.current === my) setProgress({ f: (k + f) / kinds.length, stage: `${kind === 'color' ? 'Renkli' : 'Monokrom'}: ${stage}` });
+        });
+        if (runId.current !== my) return;
+        out[kind === 'color' ? 'color' : 'mono'] = r;
+        setRes({ ...out });
+      }
+      setProgress(null);
       setStatus('');
-    }, 30);
+    } catch (e) {
+      if (runId.current === my) { setProgress(null); setStatus((e as Error).message === 'İptal edildi' ? 'İptal edildi.' : 'Hata: ' + (e as Error).message); }
+    }
   };
 
-  // Ayar değişince otomatik önizleme (kısa gecikmeyle)
+  const cancel = () => { runId.current++; worker.current?.cancel(); setProgress(null); setStatus('İptal edildi.'); };
+
+  // Ayar değişince (gecikmeli) yeniden dönüştür — önceki iş iptal edilir
   useEffect(() => {
     if (!img) return;
-    const h = setTimeout(run, 250);
+    const h = setTimeout(() => void run(), 450);
     return () => clearTimeout(h);
-  }, [img, which, aspect, co, mo]); // eslint-disable-line
+  }, [img, which, profile, longSide, colors, symbolSet, adv, crop, title, personalCol]); // eslint-disable-line
+
+  const compareResolutions = async () => {
+    if (!img || !crop || !worker.current) return;
+    const kind: 'color' | 'monochrome' = which === 'mono' ? 'monochrome' : 'color';
+    const my = ++runId.current;
+    worker.current.cancel();
+    const out: NonNullable<typeof compare> = [];
+    try {
+      for (const [k, ls] of [120, 200, 300, 400].entries()) {
+        const r = await worker.current.run(kind, img, optsFor(kind, ls, 'cmp-' + ls), (f, stage) => runId.current === my && setProgress({ f: (k + f) / 4, stage: `${ls} hücre: ${stage}` }));
+        if (runId.current !== my) return;
+        out.push({ ls, r, c: renderFinalCanvas(r.template, undefined, kind === 'color' ? 400 : 2 * Math.max(r.template.width, r.template.height), false, kind === 'color' ? 1 : 2) });
+        setCompare([...out]);
+      }
+      setProgress(null);
+    } catch { setProgress(null); }
+  };
 
   const finished = (): Template[] => {
-    if (!result) return [];
+    const ts: Template[] = [];
     const extra = {
       ...(message ? { revealMessage: message } : {}),
       ...(unlock ? { unlockDate: unlock } : {}),
-      ...(hidden ? { hidden: true } : {}),
-      mysteryTitle: hidden ? 'Bize Özel Bir Anı' : undefined,
+      ...(hidden ? { hidden: true, mysteryTitle: 'Bize Özel Bir Anı' } : {}),
       custom: true,
+      profile,
     };
-    const ts: Template[] = [];
-    if (result.color) ts.push({ ...result.color.template, ...extra, title: title || 'Anı', ...(result.mono ? { twinId: result.mono.template.id } : {}) });
-    if (result.mono) ts.push({ ...result.mono.template, ...extra, title: title || 'Anı', ...(result.color ? { twinId: result.color.template.id } : {}) });
+    const lvl = levelFor(longSide).id;
+    const c = res.color?.template, m = res.mono?.template;
+    const pm = (t: Template) => (sectionsAvailable(t.width, t.height) ? { playMode: playMode } : {});
+    if (c) ts.push({ ...c, ...extra, ...pm(c), difficulty: lvl, title: title || 'Anı', ...(m ? { twinId: m.id } : {}) });
+    if (m) ts.push({ ...m, ...extra, ...pm(m), difficulty: lvl, title: title || 'Anı', ...(c ? { twinId: c.id } : {}) });
     return ts;
   };
 
@@ -126,7 +214,6 @@ export function Workshop() {
     await refreshCustom();
     setStatus('Bu cihaza kaydedildi. Sürprizler ve ilgili dünyada görünür.');
   };
-
   const exportPack = async () => {
     const pass = prompt('Paketi parola ile korumak ister misin? (Boş bırakırsan şifresiz olur)') || undefined;
     const text = await createPack({ name: title || 'Anılarımız', templates: finished() }, pass);
@@ -134,101 +221,231 @@ export function Workshop() {
     setStatus(pass ? 'Şifreli paket indirildi. Parolayı ayrı bir kanaldan ilet.' : 'Paket indirildi.');
   };
 
+  // Önizleme tuvalleri (oyun motorunun çiziciyle)
+  const colorCanvas = useMemo(() => (res.color ? renderFinalCanvas(res.color.template, undefined, 900, false, 1) : null), [res.color]);
+  const monoFar = useMemo(() => {
+    const t = res.mono?.template;
+    if (!t) return null;
+    // Uzak görünüm = oyun motorunun genel görünümü: hücre ekranda 5 px'ten küçükse motor
+    // sembollerin gerçek ekran tonunu (sRGB karışımı) çizer, büyükse gerçek sembolleri.
+    // Önizleme kutusu ~720 px: aynı kuralla çizilir (ana iş parçacığını kilitlemez).
+    const px = Math.floor(720 / Math.max(t.width, t.height));
+    return px >= 5 ? renderFinalCanvas(t, undefined, px * Math.max(t.width, t.height), false, px) : renderFinalCanvas(t, undefined, Math.max(t.width, t.height), false, 1);
+  }, [res.mono]);
+  const monoNear = useMemo(() => {
+    const t = res.mono?.template;
+    if (!t) return null;
+    const n = Math.min(24, t.width, t.height);
+    return renderFinalRegion(t, Math.max(0, Math.round(t.width * focus.x - n / 2)), Math.max(0, Math.round(t.height * 0.4 - n / 2)), n, n, 28);
+  }, [res.mono, focus.x]);
+  const srcCanvas = useMemo(() => {
+    if (!img || !crop) return null;
+    const c = document.createElement('canvas');
+    const k = Math.min(1, 900 / Math.max(crop.w, crop.h));
+    c.width = Math.round(crop.w * k); c.height = Math.round(crop.h * k);
+    const tmp = document.createElement('canvas'); tmp.width = img.width; tmp.height = img.height;
+    tmp.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
+    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
+    g.drawImage(tmp, crop.x, crop.y, crop.w, crop.h, 0, 0, c.width, c.height);
+    return c;
+  }, [img, crop]);
+
+  // Kırpma alanını sürükleme
+  const dragRef = useRef<{ x: number; y: number; fx: number; fy: number } | null>(null);
+  const onCropDown = (e: React.PointerEvent<HTMLDivElement>) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, fx: focus.x, fy: focus.y }; };
+  const onCropMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setFocus({ x: Math.max(0, Math.min(1, d.fx + (e.clientX - d.x) / r.width)), y: Math.max(0, Math.min(1, d.fy + (e.clientY - d.y) / r.height)) });
+  };
+
+  const counts = (t?: Template) => (t ? cellCounts(t) : null);
+  const cc = counts(res.color?.template ?? res.mono?.template);
+  const big = res.color?.template ? sectionsAvailable(res.color.template.width, res.color.template.height) : res.mono?.template ? sectionsAvailable(res.mono.template.width, res.mono.template.height) : longSide >= 120;
+
   return (
     <div className="page">
       <div className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title"><h1>Atölye</h1><div className="sub">Fotoğraftan gizemli boyama üret</div></div>
+        <div className="title"><h1>Atölye</h1><div className="sub">Fotoğraftan HD gizemli boyama üret</div></div>
       </div>
-      <div className="notice"><Icon name="lock" className="" /> Fotoğraflar yalnızca bu cihazda işlenir; hiçbir yere yüklenmez.</div>
+      <div className="notice"><Icon name="lock" className="" /> Fotoğraflar yalnızca bu cihazda, ayrı bir iş parçacığında işlenir; hiçbir yere yüklenmez. Bu bir yapay zekâ stil dönüştürmesi değildir.</div>
 
       <div className="two-col section">
         <div className="card" style={{ padding: 18 }}>
-          <button className="btn primary" style={{ width: '100%' }} onClick={() => file.current?.click()} disabled={busy}>
-            <Icon name="image" /> {img ? 'Başka fotoğraf seç' : 'Fotoğraf seç'}
+          <button className="btn primary" style={{ width: '100%' }} onClick={() => file.current?.click()}>
+            <Icon name="image" /> {img ? 'Başka görsel seç' : 'Fotoğraf veya illüstrasyon seç'}
           </button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,image/*" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-          {srcUrl && <img src={srcUrl} alt="" style={{ marginTop: 12, borderRadius: 12, maxHeight: 180, objectFit: 'contain', width: '100%' }} />}
 
-          <div className="section" style={{ marginTop: 16 }}>
-            <div className="segmented" style={{ marginBottom: 14 }}>
+          {img && crop && (
+            <>
+              <div className="crop-box section" style={{ marginTop: 14 }} onPointerDown={onCropDown} onPointerMove={onCropMove} onPointerUp={() => (dragRef.current = null)}>
+                <img src={srcUrl} alt="" draggable={false} />
+                <div className="crop-rect" style={{ left: `${(crop.x / img.width) * 100}%`, top: `${(crop.y / img.height) * 100}%`, width: `${(crop.w / img.width) * 100}%`, height: `${(crop.h / img.height) * 100}%` }} />
+              </div>
+              <div className="field" style={{ marginTop: 10 }}>
+                <label>Kırpma oranı</label>
+                <div className="segmented">{ASPECTS.map(([l, a]) => <button key={l} className={aspect === a ? 'on' : ''} onClick={() => setAspect(a)}>{l}</button>)}</div>
+              </div>
+              <Slider label="Kırpma yakınlaştırma (sürükleyerek taşı)" value={zoom} min={1} max={4} step={0.05} onChange={setZoom} fmt={(v) => v.toFixed(2) + '×'} />
+            </>
+          )}
+
+          <div className="field section">
+            <label>Mod</label>
+            <div className="segmented">
               {([['color', 'Renkli'], ['mono', 'Monokrom'], ['both', 'İkisi']] as [Which, string][]).map(([k, l]) => (
                 <button key={k} className={which === k ? 'on' : ''} onClick={() => setWhich(k)}>{l}</button>
               ))}
             </div>
-            <div className="field">
-              <label>Kırpma</label>
-              <div className="segmented">{ASPECTS.map(([l, a]) => <button key={l} className={aspect === a ? 'on' : ''} onClick={() => setAspect(a)}>{l}</button>)}</div>
+          </div>
+
+          <div className="field">
+            <label>Dönüştürme profili</label>
+            <div className="profile-grid">
+              {Object.values(PROFILES).map((p) => (
+                <button key={p.id} className={'profile' + (profile === p.id ? ' on' : '')} onClick={() => setProfile(p.id)} title={p.description}>
+                  <b>{p.name}</b><small>{p.description}</small>
+                </button>
+              ))}
             </div>
+          </div>
+
+          <div className="field">
+            <label>Zorluk seviyesi</label>
+            <div className="chips">
+              {LEVELS.map((l) => <button key={l.id} className={'chip' + (levelId === l.id ? ' on' : '')} onClick={() => chooseLevel(l.id)}>{l.name}<small>{l.longSide}</small></button>)}
+            </div>
+          </div>
+          <Slider label="Çözünürlük (uzun kenar)" value={longSide} min={16} max={MAX_LONG_SIDE} step={4} onChange={(v) => { setLongSide(v); setLevelId(levelFor(v).id); }} fmt={(v) => `${v} hücre`} />
+          {which !== 'mono' && <Slider label="Renk sayısı" value={colors} min={4} max={MAX_COLORS} onChange={setColors} fmt={(v) => `${v} (öneri ${LEVELS.find((l) => l.id === levelId)!.colors.join('–')})`} />}
+          {which !== 'color' && (
+            <div className="field"><label>Sembol sistemi</label>
+              <select value={symbolSet} onChange={(e) => setSymbolSet(e.target.value)}>
+                {[...MODERN_SYSTEMS, ...Object.keys(SYMBOL_SYSTEMS).filter((k) => !MODERN_SYSTEMS.includes(k))].map((k) => (
+                  <option key={k} value={k}>{SYMBOL_SYSTEMS[k].name} — {SYMBOL_SYSTEMS[k].description}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {big && (
+            <div className="field"><label>Oyun biçimi</label>
+              <div className="segmented">
+                <button className={playMode === 'sections' ? 'on' : ''} onClick={() => setPlayMode('sections')}>Bölüm Bölüm (önerilen)</button>
+                <button className={playMode === 'whole' ? 'on' : ''} onClick={() => setPlayMode('whole')}>Tüm Resim</button>
+              </div>
+            </div>
+          )}
+
+          <details className="adv">
+            <summary>Gelişmiş ayarlar</summary>
+            <Slider label="Kontrast" value={adv.contrast} min={-0.4} max={0.5} step={0.02} onChange={(v) => setAdv({ ...adv, contrast: v })} fmt={(v) => v.toFixed(2)} />
+            {which !== 'mono' && <Slider label="Canlılık" value={adv.saturation} min={-0.4} max={0.4} step={0.02} onChange={(v) => setAdv({ ...adv, saturation: v })} fmt={(v) => v.toFixed(2)} />}
+            <Slider label="Kenar koruyan yumuşatma" value={adv.smooth ?? PROFILES[profile].color.smooth} min={0} max={1} step={0.05} onChange={(v) => setAdv({ ...adv, smooth: v })} fmt={(v) => v.toFixed(2)} />
             {which !== 'mono' && (
               <>
-                <h3 className="serif" style={{ margin: '8px 0 10px' }}>Renkli şablon</h3>
-                <Slider label="Çözünürlük (uzun kenar)" value={co.longSide} min={16} max={120} onChange={(v) => setCo({ ...co, longSide: v })} fmt={(v) => `${v} hücre`} />
-                <Slider label="Renk sayısı" value={co.colors} min={4} max={36} onChange={(v) => setCo({ ...co, colors: v })} />
-                <div className="field"><label>Yöntem</label>
-                  <select value={co.method} onChange={(e) => setCo({ ...co, method: e.target.value as ColorOptions['method'] })}>
-                    <option value="kmeans">K-Means (Lab) — önerilen</option>
-                    <option value="mediancut">Median Cut (Lab)</option>
+                <Slider label="Küçük alan temizliği" value={adv.minRegion ?? PROFILES[profile].color.minRegion} min={1} max={8} onChange={(v) => setAdv({ ...adv, minRegion: v })} fmt={(v) => (v === 1 ? 'kapalı' : `< ${v} hücre`)} />
+                <Slider label="Titreşim (dither)" value={adv.dither} min={0} max={1} step={0.1} onChange={(v) => setAdv({ ...adv, dither: v })} fmt={(v) => (v ? v.toFixed(1) : 'kapalı')} />
+                <div className="field"><label>Renk azaltma</label>
+                  <select value={adv.method} onChange={(e) => setAdv({ ...adv, method: e.target.value })}>
+                    <option value="kmeans">K-Means++ (Oklab) — önerilen</option><option value="mediancut">Median Cut (Oklab)</option>
                   </select>
                 </div>
-                <Slider label="Kontrast" value={co.contrast} min={-0.5} max={0.8} step={0.05} onChange={(v) => setCo({ ...co, contrast: v })} fmt={(v) => v.toFixed(2)} />
-                <Slider label="Canlılık" value={co.saturation} min={-0.5} max={0.8} step={0.05} onChange={(v) => setCo({ ...co, saturation: v })} fmt={(v) => v.toFixed(2)} />
-                <Slider label="Küçük alan temizliği" value={co.minRegion} min={1} max={8} onChange={(v) => setCo({ ...co, minRegion: v })} fmt={(v) => (v === 1 ? 'kapalı' : `< ${v} hücre`)} />
-                <Slider label="Titreşim (dither)" value={co.dither} min={0} max={1} step={0.1} onChange={(v) => setCo({ ...co, dither: v })} fmt={(v) => (v ? v.toFixed(1) : 'kapalı')} />
-                <label className="item" style={{ display: 'flex', justifyContent: 'space-between', margin: '6px 0 14px' }}>
-                  <span>Yüz/ten tonlarını koru</span>
-                  <input type="checkbox" className="switch" checked={co.skinBoost} onChange={(e) => setCo({ ...co, skinBoost: e.target.checked })} />
-                </label>
               </>
             )}
             {which !== 'color' && (
               <>
-                <h3 className="serif" style={{ margin: '8px 0 10px' }}>Monokrom şablon</h3>
-                <Slider label="Çözünürlük (uzun kenar)" value={mo.longSide} min={20} max={120} onChange={(v) => setMo({ ...mo, longSide: v })} fmt={(v) => `${v} hücre`} />
-                <div className="field"><label>Sembol sistemi</label>
-                  <select value={mo.symbolSet} onChange={(e) => setMo({ ...mo, symbolSet: e.target.value })}>
-                    {Object.values(SYMBOL_SYSTEMS).map((s) => <option key={s.id} value={s.id}>{s.name} — {s.description}</option>)}
-                  </select>
-                </div>
                 <div className="field"><label>Ton eşleme</label>
-                  <select value={mo.mapping} onChange={(e) => setMo({ ...mo, mapping: e.target.value as MonoOptions['mapping'] })}>
-                    <option value="equalize">Histogram eşitleme (önerilen)</option>
-                    <option value="uniform">Doğrusal (yumuşak, açık)</option>
-                    <option value="tone">Gerçek ton (açık, fotometrik)</option>
+                  <select value={adv.mapping ?? PROFILES[profile].mono.mapping} onChange={(e) => setAdv({ ...adv, mapping: e.target.value })}>
+                    <option value="tone">Gerçek sembol tonu (önerilen)</option><option value="equalize">Histogram eşitleme</option><option value="uniform">Doğrusal</option>
                   </select>
                 </div>
                 <div className="field"><label>Titreşim</label>
-                  <select value={mo.dither} onChange={(e) => setMo({ ...mo, dither: e.target.value as MonoOptions['dither'] })}>
-                    <option value="none">Kapalı (temiz alanlar)</option>
-                    <option value="ordered">Sıralı (Bayer)</option>
-                    <option value="diffusion">Hata dağıtma (Floyd–Steinberg)</option>
+                  <select value={adv.monoDither} onChange={(e) => setAdv({ ...adv, monoDither: e.target.value })}>
+                    <option value="none">Kapalı (temiz alanlar)</option><option value="ordered">Sıralı (Bayer)</option><option value="diffusion">Hata dağıtma</option>
                   </select>
                 </div>
-                {mo.dither !== 'none' && <Slider label="Titreşim gücü" value={mo.ditherStrength} min={0.1} max={1} step={0.1} onChange={(v) => setMo({ ...mo, ditherStrength: v })} fmt={(v) => v.toFixed(1)} />}
-                <Slider label="Kontrast" value={mo.contrast} min={-0.5} max={0.8} step={0.05} onChange={(v) => setMo({ ...mo, contrast: v })} fmt={(v) => v.toFixed(2)} />
-                <Slider label="Parlaklık" value={mo.brightness} min={-0.6} max={0.6} step={0.05} onChange={(v) => setMo({ ...mo, brightness: v })} fmt={(v) => v.toFixed(2)} />
-                <Slider label="Yerel kontrast (CLAHE)" value={mo.clahe} min={0} max={1} step={0.05} onChange={(v) => setMo({ ...mo, clahe: v })} fmt={(v) => v.toFixed(2)} />
-                <Slider label="Keskinlik" value={mo.sharpen} min={0} max={1} step={0.05} onChange={(v) => setMo({ ...mo, sharpen: v })} fmt={(v) => v.toFixed(2)} />
-                <label className="item" style={{ display: 'flex', justifyContent: 'space-between', margin: '6px 0 14px' }}>
-                  <span>Negatif</span>
-                  <input type="checkbox" className="switch" checked={mo.invert} onChange={(e) => setMo({ ...mo, invert: e.target.checked })} />
-                </label>
+                <label className="item" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Negatif</span>
+                  <input type="checkbox" className="switch" checked={adv.invert} onChange={(e) => setAdv({ ...adv, invert: e.target.checked })} /></label>
               </>
             )}
-          </div>
+          </details>
         </div>
 
         <div>
           {!img ? (
-            <div className="card empty"><Icon name="image" /><p>Bir fotoğraf seç; renkli ve siyah-beyaz boyama önizlemeleri burada belirecek.</p></div>
+            <div className="card empty"><Icon name="image" /><p>Bir görsel seç; renkli ve siyah-beyaz önizlemeler burada belirecek.</p></div>
           ) : (
             <>
-              <div className="grid-cards" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-                {result?.color && <ResultCard t={result.color.template} stats={[`${result.color.stats.colors} renk`, `ΔE₀₀ ${result.color.stats.meanDeltaE.toFixed(1)}`, `${result.color.stats.singletons} tekil hücre`]} />}
-                {result?.mono && <ResultCard t={result.mono.template} stats={[`${result.mono.template.palette.length} sembol`, `dağılım ${result.mono.stats.distribution.join('/')}`, `${result.mono.stats.singletons} tekil`]} />}
-                {busy && <div className="card empty">Hazırlanıyor…</div>}
+              {progress && (
+                <div className="card progress-card">
+                  <div className="bar"><i style={{ width: `${Math.round(progress.f * 100)}%` }} /></div>
+                  <div className="row"><span className="tiny muted">{progress.stage} · %{Math.round(progress.f * 100)}</span><button className="btn small" onClick={cancel}>İptal</button></div>
+                </div>
+              )}
+              {cc && (
+                <div className="stats">
+                  <span>{(res.color?.template ?? res.mono?.template)!.width}×{(res.color?.template ?? res.mono?.template)!.height}</span>
+                  <span>Toplam {cc.total.toLocaleString('tr-TR')} hücre</span>
+                  {big && <span>Bölümler {cc.sections.map((n) => n.toLocaleString('tr-TR')).join(' · ')}</span>}
+                  <span>{DIFFICULTY_LABEL[levelFor(longSide).id]}</span>
+                </div>
+              )}
+              {res.color && (
+                <div className="card" style={{ padding: 14, marginBottom: 14 }}>
+                  <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <b className="serif">Renkli Dünya</b>
+                    <div className="segmented"><button className={view === 'sonuc' ? 'on' : ''} onClick={() => setView('sonuc')}>Sonuç</button><button className={view === 'yan' ? 'on' : ''} onClick={() => setView('yan')}>Orijinal ile</button></div>
+                  </div>
+                  <div className={view === 'yan' ? 'side-by-side' : ''} style={{ marginTop: 8 }}>
+                    {view === 'yan' && <CanvasBox canvas={srcCanvas} label="Orijinal" />}
+                    <CanvasBox canvas={colorCanvas} label={view === 'yan' ? 'Dönüştürülmüş' : undefined} />
+                  </div>
+                  <div className="stats">
+                    <span>{String(res.color.stats.colors)} renk</span>
+                    <span>ΔE₀₀ {(res.color.stats.meanDeltaE as number).toFixed(1)}</span>
+                    <span>{String(res.color.stats.singletons)} tekil hücre</span>
+                    <span>{res.color.stats.ms} ms</span>
+                  </div>
+                </div>
+              )}
+              {res.mono && (
+                <div className="card" style={{ padding: 14, marginBottom: 14 }}>
+                  <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <b className="serif">Siyah Beyaz Dünya</b>
+                    <div className="segmented"><button className={monoView === 'uzak' ? 'on' : ''} onClick={() => setMonoView('uzak')}>Uzak görünüm</button><button className={monoView === 'yakin' ? 'on' : ''} onClick={() => setMonoView('yakin')}>Yakın görünüm</button></div>
+                  </div>
+                  <div style={{ marginTop: 8 }}>
+                    {monoView === 'uzak' ? <CanvasBox canvas={monoFar} label="Tamamlanınca, uzaktan (oyun motorunun genel görünümüyle aynı çizim)" /> : <CanvasBox canvas={monoNear} label="Boyama görünümü: gerçek semboller (yaklaşık 24×24 hücre)" />}
+                  </div>
+                  <div className="stats">
+                    <span>{SYMBOL_SYSTEMS[res.mono.template.kind === 'monochrome' ? res.mono.template.symbolSet : 'ton8'].name}</span>
+                    <span>dağılım {(res.mono.stats.distribution as number[]).join('/')}</span>
+                    <span>{String(res.mono.stats.singletons)} tekil</span>
+                    <span>{res.mono.stats.ms} ms</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="card" style={{ padding: 14, marginBottom: 14 }}>
+                <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <b className="serif">Çözünürlükleri karşılaştır</b>
+                  <button className="btn small" onClick={compareResolutions} disabled={!!progress}>120 · 200 · 300 · 400</button>
+                </div>
+                {compare && (
+                  <div className="res-grid">
+                    {compare.map((x) => (
+                      <div key={x.ls}>
+                        <CanvasBox canvas={x.c} label={`${x.ls} hücre · ${x.r.template.width * x.r.template.height} · ${x.r.stats.ms} ms`} />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div className="card section" style={{ padding: 18 }}>
+
+              <div className="card" style={{ padding: 18 }}>
                 <div className="field"><label>Başlık (tamamlanınca görünür)</label><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
                 <div className="field"><label>Tamamlanınca açılacak not</label><textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="ör. O gün yağmur yağıyordu ama hiç ıslanmadık…" /></div>
                 <div className="field"><label>Şu tarihte açılsın (isteğe bağlı)</label><input type="date" value={unlock} onChange={(e) => setUnlock(e.target.value)} /></div>
@@ -241,39 +458,15 @@ export function Workshop() {
                   <input type="checkbox" className="switch" checked={personalCol} onChange={(e) => setPersonalCol(e.target.checked)} />
                 </label>
                 <div className="row" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <button className="btn primary" disabled={!result || busy} onClick={save}><Icon name="check" /> Bu cihaza kaydet</button>
-                  <button className="btn" disabled={!result || busy} onClick={exportPack}><Icon name="gift" /> Paket olarak indir</button>
+                  <button className="btn primary" disabled={!(res.color || res.mono) || !!progress} onClick={save}><Icon name="check" /> Bu cihaza kaydet</button>
+                  <button className="btn" disabled={!(res.color || res.mono) || !!progress} onClick={exportPack}><Icon name="gift" /> Paket olarak indir</button>
                   <button className="btn soft" onClick={() => go('surprizler')}>Sürprizler</button>
                 </div>
                 {status && <p className="muted tiny">{status}</p>}
               </div>
-              <p className="muted tiny">Koleksiyonlar: {COLLECTIONS.filter((c) => c.private).map((c) => c.name).join(', ')} — tamamlanana kadar önizlemesiz görünür.</p>
             </>
           )}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function ResultCard({ t, stats }: { t: Template; stats: string[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const canvas = useMemo(() => renderFinalCanvas(t, undefined, 720), [t]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    canvas.style.width = '100%';
-    canvas.style.height = 'auto';
-    el.replaceChildren(canvas);
-  }, [canvas]);
-  return (
-    <div className="card" style={{ padding: 14 }}>
-      <b className="serif">{t.kind === 'color' ? 'Renkli Dünya' : 'Siyah Beyaz Dünya'}</b>
-      <div className="preview-box" ref={ref} style={{ marginTop: 8 }} />
-      <div className="stats">
-        <span>{t.width}×{t.height}</span>
-        {t.difficulty && <span>{DIFFICULTY_LABEL[t.difficulty]}</span>}
-        {stats.map((s) => <span key={s}>{s}</span>)}
       </div>
     </div>
   );

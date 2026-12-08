@@ -1,5 +1,68 @@
 # Test raporu
 
+## v0.3.0 — HD Görüntü İşleme ve Bölümlü Boyama
+
+**Birim: 118/118 ✓** (27 yeni) · **Uçtan uca: 86/86 ✓** (27 yeni, v0.3.0 kabul paketi) ·
+**PWA güncelleme: 8/8 ✓** (yayındaki v0.2.1 → v0.3.0, eski kayıtlar korunarak)
+
+> **Önemli:** Tüm uçtan uca testler Linux'ta **Chromium** ile, iPhone/iPad **emülasyonunda**
+> (dokunma/kalem olayları CDP ile üretilerek) yapıldı. Bunlar gerçek iPhone/iPad testi **değildir**.
+> WebKit/Safari motoru, gerçek Apple Pencil verisi ve gerçek GPU ile hiçbir test yapılmadı.
+> Gerçek cihaz kontrolleri: [CIHAZ-TEST-LISTESI.md](CIHAZ-TEST-LISTESI.md) bölüm H–L.
+
+### Kabul testleri
+
+| Kabul ölçütü | Sonuç | Nasıl doğrulandı |
+|---|---|---|
+| 400 hücreye kadar dönüştürme | ✓ | birim (400×400 renk + 4 mono sistem), e2e Atölye 300×400 |
+| 96 renge kadar | ✓ | birim (96 renk), e2e Atölye 84 renk (> 64) |
+| 120.000 hücreli görseli açma | ✓ | e2e: 159–226 ms |
+| Büyük görselde boyama, zoom, kaydırma | ✓ | e2e: kalemle alan bazlı boyama; iki parmak 60 → 20 px/hücre, boya bırakmadan |
+| Telefonda dokunma | ✓ (emülasyon) | v0.2.1 gerçekçi parmak boyutlu testleri (25/35 px temas) tekrar geçti |
+| Tablette kalem | ✓ (emülasyon) | basınç, gri hücreye taşmama, otomatik tamamlama, sembol tanıma |
+| Dört bölüm sırayla | ✓ | e2e + birim: 1 → 2 → 3 → 4, sol üst → sağ üst → sol alt → sağ alt |
+| Bölümler arası taşma yok | ✓ | birim (sınır hücreleri) + e2e (diğer bölümlerde boyanan = 0) |
+| Kamera geçişleri | ✓ | yakınlaşma 2,4 → 4,7 px/hücre, uzaklaşma genel görünüm, sonraki bölüme yakınlaşma |
+| Geçişte yanlışlıkla boyama yok | ✓ | animasyon sırasında dokunuş/kalem → boyanan = 0 |
+| Son hücre kaydı | ✓ | geçiş animasyonundan **önce** IndexedDB'de aktif bölüm = 2 |
+| Yeniden açılışta doğru bölüm | ✓ | animasyon yarıda kesilip sayfa yenilendi → 3. bölümden devam; kısmi maske, renk, zoom korunuyor |
+| Geri alma tutarlılığı | ✓ | tamamlanan bölüm geri alınamaz; 300 adım / 16 MB sınırı (birim) |
+| Monokrom sembol tanıma | ✓ | Ton 10 “/” kalemle (e2e); Ton 6 kabul/ret matrisi (birim) |
+| Kusursuz birleşme | ✓ | final: bölüm sınırları kalkıyor, tam resim |
+| Final + galeri | ✓ | kutlama; galeride **1 eser** |
+| Eski kayıtlar | ✓ | v0.2.1 kayıtları (boyanan hücre, %33 kısmi maske, tema) güncellemeden sonra aynen |
+| Çevrimdışı | ✓ | ağ kapalı açılış + boyama; güncelleme sonrası da |
+| PWA güncelleme | ✓ | “Güncelle” bildirimi, yeni sürüm, eski önbellek temizlendi |
+
+### Performans (yazılımsal Chromium, GPU yok, emülasyon)
+
+Ölçüm yöntemi değişti (K-32): çizim `getImageData` ile zorlanarak ölçüldü. Eski raporlardaki
+< 1,5 ms değerleri yalnızca komut kaydını ölçüyordu.
+
+| Senaryo | 1× | 2–3× | 4× | 8× | 20× |
+|---|---|---|---|---|---|
+| 14.650 hücre renkli | 5,4 ms | 9,3 ms | — | 8,5 ms | 8,9 ms |
+| 14.655 hücre monokrom | 18,3 ms | 17,3 ms | — | 26,5 ms | 8,8 ms |
+| **120.000 hücre monokrom** | 9,4 ms | 30,7 ms | 32,3 ms | 19,5 ms | 7,5 ms |
+
+- 120.000 hücre monokrom farklı koşularda 4×'te 27–33 ms arasında değişti; 33 ms sınırına yakın
+  (yazılımsal tuval). Gerçek cihazda GPU ile daha hızlı olması beklenir ama **ölçülmedi**.
+- 120.000 hücre renkli için ayrı kare süresi ölçülmedi (1 px/hücre önbellek + karolar; monokromdan
+  hafif). Boyama/zoom testleri sorunsuz geçti.
+- Fırça segmenti başına işlem: 0,05 ms.
+- Dönüştürme (Worker, 300×400, iki şablon): 1,6–2,7 s; bu sırada en uzun arayüz kare aralığı 133 ms.
+- Görsel açılış: 120.000 hücre 159–226 ms.
+
+### Bellek analizi (120.000 hücre)
+Bkz. K-30: hücre/boyandı dizileri ≈ 240 KB; kısmi maskeler 128 B × kısmi hücre sayısı (10.000 kısmi
+hücre ≈ 1,3 MB); geri alma ≤ 16 MB; mono LOD karoları ≤ 10 MP (≈ 40 MB); renkli kısmi boya ≤ 160 karo
+(≈ 40 MB) + 0,5 MB genel katman. Gerçek iPhone bellek kullanımı **ölçülmedi** (Safari Web
+Inspector ile kontrol: cihaz listesi L2).
+
+### Görüntü kalitesi
+[KALITE-RAPORU-v030.md](KALITE-RAPORU-v030.md): 6 görselli test koleksiyonu (portre, anime, hayvan,
+karmaşık arka plan, nesne, manzara), ΔE₀₀, SSIM, kenar korelasyonu, tekil hücre, süre, görsellerle.
+
 ## v0.2.1 — Gerçek iPhone dokunma hataları
 
 **Birim: 91/91 ✓** (16 yeni giriş testi) · **Uçtan uca: 59/59 ✓** (gerçekçi parmak boyutlarıyla)

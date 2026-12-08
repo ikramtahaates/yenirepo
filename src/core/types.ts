@@ -12,7 +12,7 @@ export type GameKind = 'color' | 'monochrome';
 /** Hücre geometrisi. MVP: yalnızca 'square'. Mimari diğerlerine hazır. */
 export type Geometry = 'square' | 'dot' | 'hex' | 'triangle';
 
-export type Difficulty = 'cok-kolay' | 'kolay' | 'orta' | 'zor' | 'uzman';
+export type Difficulty = 'cok-kolay' | 'kolay' | 'orta' | 'zor' | 'uzman' | 'usta' | 'ekstrem';
 
 /** Boyanmayacak (kağıt rengi, numarasız) hücre değeri. */
 export const BLANK = 255;
@@ -57,6 +57,10 @@ export interface TemplateBase {
   credit?: string;
   /** Kullanıcı tarafından cihazda eklendiyse true. */
   custom?: boolean;
+  /** Büyük şablonlar için varsayılan oyun biçimi (Atölye'de seçilir). */
+  playMode?: 'sections' | 'whole';
+  /** Atölye'de kullanılan dönüştürme profili (bilgi amaçlı). */
+  profile?: string;
 }
 
 export interface ColorTemplate extends TemplateBase {
@@ -98,8 +102,12 @@ export interface Progress {
   /** Saniye cinsinden toplam aktif boyama süresi. */
   seconds: number;
   mystery: boolean;
-  /** Kısmen boyanmış hücrelerin alt piksel maskeleri (renkli manuel boyama), base64. */
+  /** v0.2.x: kısmen boyanmış hücre maskeleri (hücre başına base64). Okunur, yazılmaz. */
   masks?: Record<number, string>;
+  /** v0.3.0: kısmi maskelerin kompakt ikili paketi. */
+  maskPack?: { idx: string; bits: string; n: number };
+  /** Bölüm bölüm boyama: etkin bölüm (0..3); tamamlanınca 4. */
+  sections?: { enabled: boolean; active: number };
   /** Henüz tanınmamış el çizimleri (monokrom manuel çizim). */
   pending?: Record<number, InkStroke[]>;
   /** Son seçili palet girdisi. */

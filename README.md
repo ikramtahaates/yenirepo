@@ -9,7 +9,11 @@ Tek bir PWA içinde iki oyun modu vardır:
 | Giriş | **Akıllı manuel boyama** (kalem izi gerçekten boyar, %85'te otomatik tamamlanır) veya dokunarak doldurma | Kalemle **sembolü kendin çiz** (geometrik eşleştirme) veya dokunarak yerleştir |
 | Sonuç | Canlı piksel illüstrasyon | Uzaktan gri ton, yakından gerçek mürekkep sembolleri |
 
-Fotoğraflar **Atölye**'de cihaz üzerinde otomatik olarak her iki türe de dönüştürülür.
+Fotoğraflar **Atölye**'de cihaz üzerinde (Web Worker'da) otomatik olarak her iki türe de
+dönüştürülür: altı profil, 40'tan 400 hücreye yedi seviye, 96 renge kadar. Zor ve üstü
+seviyelerde resim **dört bölüm halinde** sırayla boyanabilir.
+
+**Sürüm:** 0.3.0 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
 
 ## Hızlı başlangıç
 
@@ -27,6 +31,8 @@ npm run e2e          # uçtan uca testler + ekran görüntüleri (önce build + 
 ```bash
 npm run content      # content-src/svg/*.svg → PNG → src/content/generated/templates.json
 npx tsx scripts/compare-algorithms.ts   # algoritma karşılaştırma raporu
+npx tsx scripts/quality-report.ts       # v0.3.0 kalite raporu (docs/KALITE-RAPORU-v030.md)
+node scripts/update-test.mjs <eski-ref> # PWA güncelleme + kayıt koruma testi
 npm run icons        # uygulama simgeleri
 ```
 
@@ -43,6 +49,8 @@ npm run icons        # uygulama simgeleri
 - [docs/MIMARI.md](docs/MIMARI.md) — yazılım mimarisi ve klasör yapısı
 - [docs/KARARLAR.md](docs/KARARLAR.md) — teknik karar kaydı (sohbetler arası devamlılık için)
 - [docs/ALGORITMA-KARSILASTIRMA.md](docs/ALGORITMA-KARSILASTIRMA.md) — görüntü işleme ölçümleri
+- [docs/KALITE-RAPORU-v030.md](docs/KALITE-RAPORU-v030.md) — v0.2.1 ↔ v0.3.0 görüntü kalitesi
+- [docs/CIHAZ-TEST-LISTESI.md](docs/CIHAZ-TEST-LISTESI.md) — gerçek iPhone/iPad test listesi
 - [docs/TEST-RAPORU.md](docs/TEST-RAPORU.md) — yapılan ve **yapılamayan** testler
 - [docs/YAYINLAMA.md](docs/YAYINLAMA.md) — ücretsiz yayınlama ve telefona kurulum
 - [docs/GIZLILIK.md](docs/GIZLILIK.md) — kişisel veriler ve fotoğraflar

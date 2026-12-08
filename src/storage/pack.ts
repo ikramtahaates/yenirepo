@@ -66,7 +66,7 @@ function validate(p: PackPayload): PackPayload {
   for (const t of p.templates) {
     if (!t.id || !t.cells || !t.palette || !(t.width > 0) || !(t.height > 0) || (t.kind !== 'color' && t.kind !== 'monochrome'))
       throw new Error('Pakette geçersiz bir boyama var.');
-    if (t.width * t.height > 40000) throw new Error('Pakette çok büyük bir boyama var.');
+    if (t.width > 400 || t.height > 400 || t.palette.length > 96) throw new Error('Pakette desteklenmeyen boyutta bir boyama var.');
   }
   return p;
 }

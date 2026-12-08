@@ -95,6 +95,33 @@ Pointer Events ──► InputController ──► darbe akışı (start / move[
 Geri alma kaydı = darbenin dokunduğu her hücrenin darbe öncesi anlık görüntüsü (tamamlandı mı,
 maske, bekleyen çizim, el mürekkebi). Bu yüzden otomatik tamamlamalar da dahil her şey tek adımda geri döner.
 
+## HD dönüştürme ve bölümlü boyama (v0.3.0)
+
+**Görüntü işleme (`src/imaging/`)**
+- `worker.ts` / `workerClient.ts` — dönüştürme Web Worker'da; ilerleme mesajları, iptal = `terminate()`.
+- `oklab.ts`, `prefilter.ts` (bilateral), `downscale.ts` (alan / ayrıntı / mod), `profiles.ts`
+  (6 profil × renk + mono parametreleri, seviyeler, sınırlar 400 / 96).
+- `colorPipeline.ts` v2: süzgeç → ayrıntı korumalı küçültme → ton ayarı → ten/yüz/koruma maskesi →
+  ten ve diğer hücreler için ayrı K-Means++ → ΔE2000 birleştirme → atama → korumalı temizlik.
+- `monoPipeline.ts` v2: parlaklık → CLAHE → diz/gamma → ekranda ölçülmüş sembol tonlarına eşleme →
+  gürültü ve dalgalanma temizliği.
+- `colorPipelineV1.ts`, `monoPipelineV1.ts` — yalnızca yerleşik içerik üretimi için dondurulmuş v0.2.1.
+- `metrics.ts` — ΔE, SSIM, kenar korelasyonu (kalite raporu ve testler).
+
+**Motor (`src/engine/`)**
+- `Board` — bölümler: `enableSections`, `sectionOf`, `sectionDone`, `remainingIn`, `usedInView`;
+  boyanabilirlik etkin bölümle sınırlanır; `onSectionDone` olayı; `sealUndo`; maske paketi.
+- `Viewport` — sınırlar (`setBounds`) ve `fitTarget` ile kamera bölüme kilitlenir.
+- `Renderer` — bölüm katmanları (gizem örtüsü, numara rozetleri, parıltı), Promise tabanlı kamera
+  animasyonu, mono LOD karoları, renkli kısmi boya için iki katmanlı sınırlı önbellek.
+- `PaintSession` — evreler `intro → play → transition → … → final`; geçişte önce kayıt
+  (`flush`), sonra animasyon; giriş denetleyicisi geçişte kilitlidir (`locked()`).
+- `export.ts` — `safeCellPx` ile iOS tuval sınırı.
+
+**Veri:** `Template.playMode` (`sections` | `whole`), `Template.profile`; `Progress.maskPack`
+(kısmi hücre maskeleri, sıkıştırılmış) ve `Progress.sections` (etkin bölüm + bitenler). Eski
+`masks` alanı okunmaya devam eder.
+
 ## Yeni bir oyun türü eklemek
 
 1. `core/types.ts` → `GameKind`/`Geometry`'ye ekle.

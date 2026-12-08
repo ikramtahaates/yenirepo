@@ -51,6 +51,9 @@ export function regionStats(cells: Uint8Array, w: number, h: number): RegionStat
  */
 export function removeSmallRegions(
   cells: Uint8Array, w: number, h: number, minSize: number, palette?: Lab[], protectDelta = Infinity, passes = 3,
+  /** v0.3.0: detay hücreleri (göz, kaş…) — bu hücreleri içeren küçük bölge, komşusundan
+   *  protect.delta'dan fazla farklıysa korunur (genel protectDelta'dan daha düşük eşik). */
+  protect?: { mask: Uint8Array; delta: number },
 ): Uint8Array {
   const out = cells.slice();
   for (let pass = 0; pass < passes; pass++) {
@@ -87,6 +90,7 @@ export function removeSmallRegions(
         if (score > bestScore) { bestScore = score; best = c; }
       }
       if (palette && deltaE2000(palette[own], palette[best]) > protectDelta) continue;
+      if (protect && palette && protect.delta > 0 && members.some((j) => protect.mask[j]) && deltaE2000(palette[own], palette[best]) > protect.delta) continue;
       for (const j of members) out[j] = best;
       changed++;
     }

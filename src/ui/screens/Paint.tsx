@@ -10,6 +10,7 @@ import { Celebration } from '../components/Celebration';
 import { back, go } from '../router';
 import { useApp } from '../store';
 import { formatDuration, shareOrDownload, slug } from '../util';
+import { sectionsAvailable } from '../../imaging/profiles';
 
 export function Paint({ id }: { id: string }) {
   const t = templateById(id);
@@ -19,7 +20,7 @@ export function Paint({ id }: { id: string }) {
   return <PaintInner key={id} t={t} />;
 }
 
-const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false };
+const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };
 
 function PaintInner({ t }: { t: Template }) {
   const { settings, setSettings, refreshProgress, toggleFavorite, favorites } = useApp();
@@ -28,6 +29,9 @@ function PaintInner({ t }: { t: Template }) {
   const [session, setSession] = useState<PaintSession | null>(null);
   const [toast, setToast] = useState<{ text: string; k: number } | null>(null);
   const [finalUrl, setFinalUrl] = useState<string | null>(null);
+  /** Büyük görsel ilk kez açılıyorsa oyun biçimi sorulur. */
+  const [askMode, setAskMode] = useState(false);
+  const [mode, setMode] = useState<null | { sections: boolean }>(null);
 
   useEffect(() => {
     let s: PaintSession | null = null;
@@ -36,7 +40,9 @@ function PaintInner({ t }: { t: Template }) {
     void requestPersistence();
     getProgress(t.id).then((p) => {
       if (cancelled || !canvas.current || !wrap.current) return;
-      s = new PaintSession(canvas.current, t, p, settings);
+      const big = sectionsAvailable(t.width, t.height);
+      if (big && !p && !t.playMode && !mode) { setAskMode(true); return; }
+      s = new PaintSession(canvas.current, t, p, settings, { sections: mode?.sections });
       const el = wrap.current;
       s.renderer.resize(el.clientWidth, el.clientHeight, true);
       s.restoreView();
@@ -50,7 +56,7 @@ function PaintInner({ t }: { t: Template }) {
       s?.destroy();
       void refreshProgress();
     };
-  }, [t.id]);
+  }, [t.id, mode]);
 
   useEffect(() => { session?.updateSettings(settings); }, [session, settings]);
   useEffect(() => {
@@ -101,9 +107,20 @@ function PaintInner({ t }: { t: Template }) {
         <button className="icon-btn" onClick={() => back(t.kind === 'color' ? 'dunya/color' : 'dunya/monochrome')} aria-label="Geri"><Icon name="back" /></button>
         <div className="title">
           <b>{title}</b>
-          <span>{st.complete ? 'Tamamlandı ♡' : `%${pct} · ${st.total - st.painted} hücre kaldı`}</span>
+          {st.sections && !st.complete ? (
+            <span>Bölüm {Math.max(1, st.sections.active + 1)}/4 · bölüm %{st.sections.activePct} · genel %{st.totalPct} · {st.sections.activeLeft} hücre</span>
+          ) : (
+            <span>{st.complete ? 'Tamamlandı ♡' : `%${pct} · ${st.total - st.painted} hücre kaldı`}</span>
+          )}
         </div>
         <div className="actions">
+          {st.sections && !st.complete && (
+            <div className="minimap" aria-label={`Bölüm ${st.sections.active + 1} / 4`} title="Bölümler">
+              {[0, 1, 2, 3].map((k) => (
+                <i key={k} className={(st.sections!.done[k] ? 'done' : '') + (k === st.sections!.active ? ' active' : '')}>{st.sections!.done[k] ? '✓' : k + 1}</i>
+              ))}
+            </div>
+          )}
           {!st.complete ? (
             <>
               <button className={'icon-btn' + (st.mystery ? '' : ' on')} onClick={() => session?.toggleMystery()} aria-label={st.mystery ? 'Gizemli mod açık' : 'Normal mod'} title={st.mystery ? 'Gizemli mod: resim gizli' : 'Normal mod: soluk önizleme'}>
@@ -123,6 +140,7 @@ function PaintInner({ t }: { t: Template }) {
         <canvas ref={canvas} aria-label="Boyama alanı" className={st.panMode ? 'pan-mode' : ''} />
         {st.panMode && <div className="pan-hint">Kaydırma modu · tek parmakla resmi taşı</div>}
         {toast && <div className="toast" key={toast.k}>{toast.text}</div>}
+        {st.sections?.message && <div className="section-banner" key={st.sections.message}>{st.sections.message}</div>}
         <div className="float-ctrl">
           {!st.complete && (
             <button className={'icon-btn' + (st.panMode ? ' on' : '')} onClick={() => session?.setPanMode(!st.panMode)}
@@ -162,7 +180,9 @@ function PaintInner({ t }: { t: Template }) {
           </div>
           <div className="palette" role="listbox" aria-label="Palet">
             {t.palette.map((entry, i) => {
-              const left = st.remaining[i] ?? 0;
+              // Bölümlü modda yalnızca etkin bölümde kullanılan renk/semboller; numaralar global
+              if (st.paletteVisible.length && !st.paletteVisible[i]) return null;
+              const left = st.remainingInView[i] ?? st.remaining[i] ?? 0;
               const cls = 'swatch' + (isMono ? ' mono' : '') + (i === st.selected ? ' sel' : '') + (left === 0 ? ' done' : '');
               return (
                 <button key={i} className={cls} onClick={() => session?.select(i)} role="option" aria-selected={i === st.selected} aria-label={`${isMono ? i : i + 1} numara, ${left} kaldı`}>
@@ -175,6 +195,25 @@ function PaintInner({ t }: { t: Template }) {
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {askMode && (
+        <div className="overlay">
+          <div className="modal">
+            <h2>Nasıl boyamak istersin?</h2>
+            <p className="muted">Bu büyük bir resim ({t.width}×{t.height} = {(t.width * t.height).toLocaleString('tr-TR')} hücre).</p>
+            <div className="choice-list">
+              <button className="choice on" onClick={() => { setAskMode(false); setMode({ sections: true }); }}>
+                <span className="mini4"><i /><i /><i /><i /></span>
+                <span><b>Bölüm Bölüm Boya</b><small>Önerilen · resim dört parçaya ayrılır; sırayla tamamlarsın</small></span>
+              </button>
+              <button className="choice" onClick={() => { setAskMode(false); setMode({ sections: false }); }}>
+                <span className="mini1" />
+                <span><b>Tüm Resmi Boya</b><small>Bütün resim tek seferde açık</small></span>
+              </button>
+            </div>
           </div>
         </div>
       )}

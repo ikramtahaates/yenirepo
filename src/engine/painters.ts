@@ -4,12 +4,14 @@
  */
 import { hexToRgb } from '../core/codec';
 import { BLANK, type InkStroke, type Template } from '../core/types';
-import { calibrate, drawPrims, INK, inkToGray, PAPER, type CalibratedSymbol } from '../modes/mono/symbols';
+import { calibrate, drawPrims, INK, inkToGraySrgb, PAPER, type CalibratedSymbol } from '../modes/mono/symbols';
 import type { Board } from './Board';
 
 export interface CellPainter {
   /** Önbellek katmanında hücre başına piksel. */
   readonly cacheRes: number;
+  /** Yakın planda çözünürlüğe bağlı karo önbelleği (LOD) kullanılsın mı (monokrom). */
+  readonly lod: boolean;
   /** Bu ölçeğin (CSS px/hücre) üstünde görünen hücreler tek tek vektörel çizilir. */
   readonly vectorAbove: number;
   /** Hücreyi (x, y, s) kutusuna çizer. */
@@ -35,6 +37,7 @@ function mix(hex: string, toward: [number, number, number], t: number): string {
 
 export class ColorPainter implements CellPainter {
   readonly cacheRes = 1;
+  readonly lod = false;
   readonly vectorAbove = Infinity;
   private hint: string[];
   constructor(private tpl: Extract<Template, { kind: 'color' }>) {
@@ -59,32 +62,46 @@ export class ColorPainter implements CellPainter {
 }
 
 export class MonoPainter implements CellPainter {
-  readonly cacheRes: number;
-  readonly vectorAbove: number;
+  /**
+   * v0.3.0: uzak katman hücre başına 1 piksel (gerçek görünen ton); yakında
+   * Renderer çözünürlüğe bağlı sembol karoları üretir (lod). 400×300 bir
+   * şablonda eski tam çözünürlüklü sembol önbelleği ~30 MB tutuyordu.
+   */
+  readonly cacheRes = 1;
+  readonly lod = true;
+  readonly vectorAbove = Infinity;
   readonly symbols: CalibratedSymbol[];
-  constructor(private tpl: Extract<Template, { kind: 'monochrome' }>) {
+  private toneCss: string[];
+  private hintCss: string[];
+  private lineW: number[];
+  constructor(tpl: Extract<Template, { kind: 'monochrome' }>) {
     const all = calibrate(tpl.symbolSet);
     this.symbols = tpl.palette.map((p) => all.find((s) => s.id === p.symbol)!);
-    const maxDim = Math.max(tpl.width, tpl.height);
-    this.cacheRes = Math.max(8, Math.min(24, Math.floor(2048 / maxDim)));
-    this.vectorAbove = this.cacheRes * 1.25;
+    this.toneCss = tpl.palette.map((p) => { const g = inkToGraySrgb(p.ink); return `rgb(${g},${g},${g})`; });
+    this.hintCss = tpl.palette.map((p) => { const g = Math.round(248 - (248 - inkToGraySrgb(p.ink)) * 0.16); return `rgb(${g},${g},${g})`; });
+    this.lineW = this.symbols.map((sy) => Math.max(0.08, ...sy.prims.map((q) => (q.t === 'line' ? q.w : 0))));
   }
   drawCell(ctx: CanvasRenderingContext2D, board: Board, i: number, x: number, y: number, s: number, o: DrawOpts) {
     const v = board.cells[i];
+    if (s <= 2.5) {
+      // Uzak görünüm: sembolün ekranda (sRGB karışımı) oluşturduğu gerçek gri
+      ctx.fillStyle = v === BLANK ? PAPER : board.painted[i] ? this.toneCss[v] : o.mystery ? PAPER : this.hintCss[v];
+      ctx.fillRect(x, y, s, s);
+      return;
+    }
     ctx.fillStyle = PAPER;
     ctx.fillRect(x, y, s, s);
     if (v === BLANK) return;
     if (board.painted[i]) {
       if (o.gray) {
-        const g = inkToGray(this.tpl.palette[v].ink);
-        ctx.fillStyle = `rgb(${g},${g},${g})`;
+        ctx.fillStyle = this.toneCss[v];
         ctx.fillRect(x, y, s, s);
         return;
       }
       const ink = board.ink.get(i);
       ctx.fillStyle = INK;
       ctx.strokeStyle = INK;
-      if (ink && this.symbols[v].id !== 'fill') drawInk(ctx, ink, x, y, s);
+      if (ink && this.symbols[v].id !== 'fill') drawInk(ctx, ink, x, y, s, this.lineW[v]);
       else drawPrims(ctx, this.symbols[v].prims, x, y, s);
     } else if (!o.mystery) {
       ctx.globalAlpha = 0.16;
@@ -95,16 +112,16 @@ export class MonoPainter implements CellPainter {
     }
   }
   swatchCss(index: number) {
-    const g = inkToGray(this.tpl.palette[index].ink);
-    return `rgb(${g},${g},${g})`;
+    return this.toneCss[index];
   }
 }
 
 /** Elle çizilmiş mürekkebi hücreye ölçekleyerek çizer. */
-export function drawInk(ctx: CanvasRenderingContext2D, strokes: InkStroke[], x: number, y: number, s: number) {
+export function drawInk(ctx: CanvasRenderingContext2D, strokes: InkStroke[], x: number, y: number, s: number, width = 0.12) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(0.8, s * 0.12);
+  // v0.3.0: el çizimi, sembolün kalibre edilmiş çizgi kalınlığıyla çizilir → uzaktan ton korunur
+  ctx.lineWidth = Math.max(0.8, s * width);
   for (const st of strokes) {
     ctx.beginPath();
     if (st.length <= 4) {

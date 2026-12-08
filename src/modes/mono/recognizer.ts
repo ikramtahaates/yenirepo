@@ -216,8 +216,18 @@ export function matchSymbol(strokes: Stroke[], expectedId: string, prims: Prim[]
   }
   const precision = u ? uIn / u : 0;
   const recall = s ? sHit / s : 0;
-  const score = Math.min(precision, recall);
-  let accepted = precision >= tol[0] && recall >= tol[1];
+  // Darbe bazlı kapsama: beklenen sembolün HER çizgisi ayrı ayrı yeterince çizilmiş olmalı
+  // (ör. ⊠ için çerçevenin dört kenarı; toplam oran tek başına yanıltıcıdır)
+  let minPart = 1;
+  for (const p of prims) {
+    if (p.t !== 'line') continue;
+    const part = skeleton([p], 0.7);
+    let ps = 0, ph = 0;
+    for (let k = 0; k < G * G; k++) if (part[k]) { ps++; if (userNear[k]) ph++; }
+    if (ps) minPart = Math.min(minPart, ph / ps);
+  }
+  const score = Math.min(precision, recall, minPart + 0.25);
+  let accepted = precision >= tol[0] && recall >= tol[1] && minPart >= tol[1] - 0.02;
   let detail = `isabet=${precision.toFixed(2)} kapsama=${recall.toFixed(2)}`;
   // Dolu kare: iskelet yakınlığı yetmez, gerçek mürekkep kapsaması da gerekir
   if (isFill) {
@@ -225,11 +235,29 @@ export function matchSymbol(strokes: Stroke[], expectedId: string, prims: Prim[]
     detail += ` mürekkep=${cov.toFixed(2)}`;
     if (cov < 0.3 + (tol[1] - 0.72) * 0.6) accepted = false;
   }
-  if (CLASSIC_IDS.has(expectedId)) {
-    // Kural tabanlı sınıflandırıcı kesin olarak BAŞKA bir sembol görüyorsa reddet
-    const cls = recognize(valid);
-    detail += ` sınıf=${cls.symbol ?? '?'}`;
-    if (cls.symbol && cls.symbol !== expectedId && cls.confidence >= 0.8) accepted = false;
+  // Kural tabanlı sınıflandırıcı
+  const cls = recognize(valid);
+  detail += ` sınıf=${cls.symbol ?? '?'} parça=${minPart.toFixed(2)}`;
+  // Klasik kimliklerde kesin farklı sembol → ret
+  if (CLASSIC_IDS.has(expectedId) && cls.symbol && cls.symbol !== expectedId && cls.confidence >= 0.8) accepted = false;
+  // Tüm sistemlerde: beklenen sembolün kendi çiziminden belirgin şekilde yoğun karalama
+  // (karalayarak doldurma) yalnızca ■ yerine geçer
+  if (!isFill) {
+    // Boşluk kontrolü: sembolün İÇ bölgesinde boş kalması gereken yerler (ör. ⊠'nın dört
+    // üçgeni) mürekkeplenmemeli — karalama ile ⊠'yı ayıran tek güvenilir ölçü budur
+    const nearLines = dilate(skeleton(prims, 1), 1);
+    let hN = 0, hInk = 0;
+    for (let gy = 0; gy < G; gy++)
+      for (let gx = 0; gx < G; gx++) {
+        const cx = (gx + 0.5) / G, cy = (gy + 0.5) / G, k = gy * G + gx;
+        if (cx < 0.2 || cx > 0.8 || cy < 0.2 || cy > 0.8 || nearLines[k]) continue;
+        hN++;
+        if (user[k]) hInk++;
+      }
+    detail += ` iç-boşluk=${hInk}/${hN}`;
+    if (hN >= 4 && hInk / hN > 0.25) accepted = false;
+    const own = inkCoverage(prims.flatMap((p): Stroke[] => (p.t === 'line' ? [[{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }]] : p.t === 'disk' ? [[{ x: p.cx, y: p.cy }]] : [])));
+    if (inkCoverage(valid) > own + 0.22) accepted = false;
   }
   return { score, precision, recall, accepted, detail };
 }

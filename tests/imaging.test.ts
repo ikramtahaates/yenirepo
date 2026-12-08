@@ -132,8 +132,8 @@ describe('monokrom dönüştürme hattı', () => {
       }
   });
   it('hata dağıtma tek hücreli benekleri artırır; despeckle azaltır', () => {
-    const a = convertToMono(synth(), { id: 'a', title: '', collection: '', longSide: 40, dither: 'diffusion', ditherStrength: 1, despeckle: false });
-    const b = convertToMono(synth(), { id: 'b', title: '', collection: '', longSide: 40, dither: 'none', despeckle: true });
+    const a = convertToMono(synth(), { id: 'a', title: '', collection: '', longSide: 40, dither: 'diffusion', ditherStrength: 1, despeckle: 0 });
+    const b = convertToMono(synth(), { id: 'b', title: '', collection: '', longSide: 40, dither: 'none', despeckle: 1 });
     expect(a.stats.singletons).toBeGreaterThan(b.stats.singletons);
   });
 });

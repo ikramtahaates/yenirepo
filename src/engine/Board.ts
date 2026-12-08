@@ -29,6 +29,8 @@ export interface UndoEntry {
 }
 
 export interface BoardEvents {
+  /** Bölüm bölüm boyamada etkin bölüm tamamlandı. */
+  onSectionDone?(section: number): void;
   onCellsChanged?(cells: number[]): void;
   onCellsCompleted?(cells: number[], auto: boolean): void;
   onPaletteDone?(paletteIndex: number): void;
@@ -61,8 +63,23 @@ export class Board {
   /** Otomatik tamamlama eşiği (0..1). 1 = tamamen manuel. */
   threshold = 0.85;
   private undoStack: UndoEntry[] = [];
+  private undoBytes = 0;
   private stroke: (UndoEntry & { seen: Set<number> }) | null = null;
   events: BoardEvents = {};
+
+  // ---- bölüm bölüm boyama (v0.3.0) --------------------------------------------
+  /** Dört bölüm sınırı: sol üst, sağ üst, sol alt, sağ alt (x1/y1 hariç). */
+  sections: { x0: number; y0: number; x1: number; y1: number }[] | null = null;
+  /** Etkin bölüm; -1 = bölüm sınırı yok (tüm resim). */
+  activeSection = -1;
+  private midX = 0;
+  private midY = 0;
+  secTotal = new Uint32Array(4);
+  secPainted = new Uint32Array(4);
+  /** [bölüm × palet] kalan hücre sayıları; numaralar global kalır. */
+  secRemaining = new Uint32Array(0);
+  /** [bölüm × palet] bölümde bu renk/sembol hiç var mı (palet süzgeci). */
+  secHas = new Uint8Array(0);
 
   constructor(public readonly tpl: DecodedTemplate, painted?: Uint8Array) {
     this.w = tpl.meta.width;
@@ -81,8 +98,66 @@ export class Board {
     return this.paintedCount >= this.total;
   }
 
+  /**
+   * Bölümleri kurar. Bölme noktası ceil(w/2), ceil(h/2): tek sayılı boyutlarda
+   * hiçbir hücre kaybolmaz ve hiçbir hücre iki bölüme girmez.
+   */
+  enableSections() {
+    const mx = Math.ceil(this.w / 2), my = Math.ceil(this.h / 2);
+    this.midX = mx; this.midY = my;
+    this.sections = [
+      { x0: 0, y0: 0, x1: mx, y1: my }, { x0: mx, y0: 0, x1: this.w, y1: my },
+      { x0: 0, y0: my, x1: mx, y1: this.h }, { x0: mx, y0: my, x1: this.w, y1: this.h },
+    ];
+    const P = this.remaining.length;
+    this.secTotal = new Uint32Array(4);
+    this.secPainted = new Uint32Array(4);
+    this.secRemaining = new Uint32Array(4 * P);
+    this.secHas = new Uint8Array(4 * P);
+    for (let i = 0; i < this.cells.length; i++) {
+      const v = this.cells[i];
+      if (v === BLANK) continue;
+      const s = this.sectionOf(i);
+      this.secHas[s * P + v] = 1;
+      this.secTotal[s]++;
+      if (this.painted[i]) this.secPainted[s]++;
+      else this.secRemaining[s * P + v]++;
+    }
+    // Sıra her zaman 1 → 2 → 3 → 4: ilk tamamlanmamış bölüm
+    if (this.activeSection < 0 || this.activeSection > 3 || this.sectionDone(this.activeSection)) this.activeSection = this.firstUnfinishedSection(0);
+  }
+
+  /** Etkin bölümde (bölüm yoksa tümünde) bu palet girdisi kullanılıyor mu. */
+  usedInView(p: number): boolean {
+    if (!this.sections || this.activeSection < 0) return true;
+    return this.secHas[this.activeSection * this.remaining.length + p] === 1;
+  }
+
+  sectionOf(i: number): number {
+    const x = i % this.w, y = (i / this.w) | 0;
+    return (y < this.midY ? 0 : 2) + (x < this.midX ? 0 : 1);
+  }
+
+  sectionDone(s: number) {
+    return this.secPainted[s] >= this.secTotal[s];
+  }
+
+  firstUnfinishedSection(from = 0): number {
+    for (let k = 0; k < 4; k++) { const s = (from + k) % 4; if (!this.sectionDone(s)) return s; }
+    return -1;
+  }
+
+  /** Etkin bölümde (bölüm yoksa tüm resimde) palet girdisinin kalan hücresi. */
+  remainingIn(p: number): number {
+    if (!this.sections || this.activeSection < 0) return this.remaining[p];
+    return this.secRemaining[this.activeSection * this.remaining.length + p];
+  }
+
   isPaintable(i: number) {
-    return i >= 0 && i < this.cells.length && this.cells[i] !== BLANK && !this.painted[i];
+    if (i < 0 || i >= this.cells.length || this.cells[i] === BLANK || this.painted[i]) return false;
+    // Bölüm bölüm boyamada yalnızca etkin bölüm boyanabilir (diğerlerine taşma olmaz)
+    if (this.sections && this.activeSection >= 0 && this.sectionOf(i) !== this.activeSection) return false;
+    return true;
   }
 
   /** Hücre seçili numaraya göre boyanabilir mi (gri hücreler kapalıdır). */
@@ -115,9 +190,21 @@ export class Board {
     if (this.stroke && this.stroke.cells.length) {
       const { cells, prev } = this.stroke;
       this.undoStack.push({ cells, prev });
-      if (this.undoStack.length > 300) this.undoStack.shift();
+      this.undoBytes += entryBytes(prev);
+      // Bellek sınırı: en fazla 300 adım ve ~16 MB anlık görüntü
+      while (this.undoStack.length > 300 || (this.undoBytes > 16 * 1024 * 1024 && this.undoStack.length > 1)) {
+        this.undoBytes -= entryBytes(this.undoStack.shift()!.prev);
+      }
     }
     this.stroke = null;
+  }
+
+  /** Geri alma geçmişini mühürle (ör. bölüm tamamlandı: tamamlanan bölüm geri alınamaz). */
+  sealUndo() {
+    this.undoStack = [];
+    this.undoBytes = 0;
+    // Süren darbe de mühürlenir: tamamlanan bölümün son hücresi geri alınamaz
+    if (this.stroke) this.stroke = { cells: [], prev: [], seen: new Set() };
   }
 
   /** Henüz onaylanmamış darbeyi geri alır (ör. iki parmak hareketi başladı). */
@@ -142,6 +229,7 @@ export class Board {
   undo(): number[] {
     const e = this.undoStack.pop();
     if (!e) return [];
+    this.undoBytes -= entryBytes(e.prev);
     this.restore(e.prev);
     return e.cells;
   }
@@ -154,6 +242,7 @@ export class Board {
         this.painted[i] = 0;
         this.paintedCount--;
         this.remaining[this.cells[i]]++;
+        if (this.sections) { const sec = this.sectionOf(i); this.secPainted[sec]--; this.secRemaining[sec * this.remaining.length + this.cells[i]]++; }
       }
       if (s.ink) this.ink.set(i, s.ink); else this.ink.delete(i);
       if (s.mask) { this.masks.set(i, s.mask.slice()); this.maskBits.set(i, countBits(s.mask)); }
@@ -175,6 +264,7 @@ export class Board {
     this.maskBits.delete(i);
     this.pending.delete(i);
     if (ink) this.ink.set(i, ink);
+    if (this.sections) { const sec = this.sectionOf(i); this.secPainted[sec]++; this.secRemaining[sec * this.remaining.length + this.cells[i]]--; }
     return --this.remaining[this.cells[i]];
   }
 
@@ -184,8 +274,9 @@ export class Board {
     this.events.onCellsCompleted?.(cells, auto);
     this.events.onProgress?.(this.paintedCount, this.total);
     const done = new Set<number>();
-    for (const i of cells) if (this.remaining[this.cells[i]] === 0) done.add(this.cells[i]);
+    for (const i of cells) if (this.remainingIn(this.cells[i]) === 0) done.add(this.cells[i]);
     for (const p of done) this.events.onPaletteDone?.(p);
+    if (this.sections && this.activeSection >= 0 && this.sectionDone(this.activeSection)) this.events.onSectionDone?.(this.activeSection);
     if (this.complete) this.events.onComplete?.();
   }
 
@@ -284,7 +375,7 @@ export class Board {
   findNearest(paletteIndex: number, fromX: number, fromY: number): number {
     let best = -1, bd = Infinity;
     for (let i = 0; i < this.cells.length; i++) {
-      if (this.cells[i] !== paletteIndex || this.painted[i]) continue;
+      if (this.cells[i] !== paletteIndex || !this.isPaintable(i)) continue;
       const x = i % this.w, y = (i / this.w) | 0;
       const d = (x - fromX) ** 2 + (y - fromY) ** 2;
       if (d < bd) { bd = d; best = i; }
@@ -296,7 +387,7 @@ export class Board {
     const n = this.remaining.length;
     for (let k = 1; k <= n; k++) {
       const j = (after + k) % n;
-      if (this.remaining[j] > 0) return j;
+      if (this.remainingIn(j) > 0) return j;
     }
     return -1;
   }
@@ -309,11 +400,40 @@ export class Board {
     return o;
   }
 
+  /**
+   * v0.3.0 kompakt kayıt: tüm kısmi maskeler tek bir ikili blokta
+   * (indeksler Uint32 + maske bitleri), base64. Hücre başına nesne/anahtar yükü yok.
+   */
+  exportMaskPack(): { idx: string; bits: string; n: number } | undefined {
+    if (!this.masks.size) return undefined;
+    const n = this.masks.size;
+    const idx = new Uint32Array(n), bits = new Uint32Array(n * 32);
+    let k = 0;
+    for (const [i, m] of this.masks) { idx[k] = i; bits.set(m, k * 32); k++; }
+    return { idx: u8ToB64(new Uint8Array(idx.buffer)), bits: u8ToB64(new Uint8Array(bits.buffer)), n };
+  }
+
+  importMaskPack(p: { idx: string; bits: string; n: number } | undefined) {
+    if (!p) return;
+    const idx = new Uint32Array(b64ToU8(p.idx).buffer), bits = new Uint32Array(b64ToU8(p.bits).buffer);
+    for (let k = 0; k < p.n; k++) {
+      const i = idx[k];
+      if (!this.isPaintableIgnoringSection(i)) continue;
+      const m = bits.slice(k * 32, k * 32 + 32);
+      this.masks.set(i, m);
+      this.maskBits.set(i, countBits(m));
+    }
+  }
+
+  private isPaintableIgnoringSection(i: number) {
+    return i >= 0 && i < this.cells.length && this.cells[i] !== BLANK && !this.painted[i];
+  }
+
   importMasks(o: Record<string, string> | undefined) {
     if (!o) return;
     for (const [k, v] of Object.entries(o)) {
       const i = Number(k);
-      if (!this.isPaintable(i)) continue;
+      if (!this.isPaintableIgnoringSection(i)) continue;
       const m = maskFromBase64(v);
       this.masks.set(i, m);
       this.maskBits.set(i, countBits(m));
@@ -326,7 +446,7 @@ export class Board {
 
   importPending(o: Record<string, InkStroke[]> | undefined) {
     if (!o) return;
-    for (const [k, v] of Object.entries(o)) if (this.isPaintable(Number(k))) this.pending.set(Number(k), v);
+    for (const [k, v] of Object.entries(o)) if (this.isPaintableIgnoringSection(Number(k))) this.pending.set(Number(k), v);
   }
 
   /** Testler için: bir hücreye doğrudan maske yerleştirir. */
@@ -334,4 +454,21 @@ export class Board {
     this.masks.set(i, m);
     this.maskBits.set(i, countBits(m));
   }
+}
+
+function entryBytes(prev: Snapshot[]): number {
+  let b = 0;
+  for (const s of prev) b += 48 + (s.mask ? s.mask.byteLength : 0) + (s.pending ? s.pending.reduce((a, x) => a + x.length * 8, 0) : 0);
+  return b;
+}
+
+function u8ToB64(u: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(u.subarray(i, i + 0x8000)));
+  return btoa(s);
+}
+function b64ToU8(b64: string): Uint8Array {
+  const s = atob(b64), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u;
 }

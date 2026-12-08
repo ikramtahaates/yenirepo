@@ -99,7 +99,50 @@ const stipple6: SymbolSystem = {
   ],
 };
 
-export const SYMBOL_SYSTEMS: Record<string, SymbolSystem> = { classic6, hatch8, stipple6 };
+// ---------------------------------------------------------------------------
+// v0.3.0 — "Ton" ailesi: algısal olarak daha dengeli ve tutarlı yoğunluk ilerlemesi.
+// Klasik 6'da tonlar açık uçta sıkışıyordu (L* ≈ 95, 91, 85, 77, 66 → 10): orta-koyu
+// tonlar yoktu. Ton ailesinde sembol yoğunluğu koyu tarafa genişletildi (çerçeveli
+// çapraz ⊠ ≈ %80+ mürekkep), tüm çizgiler aynı yönde ilerler (/ → // → × → ✳ → ⊠ → ■):
+// uzaktan bakıldığında düzensiz desen yerine tutarlı bir gravür dokusu oluşur.
+// Her yeni sembol kolay çizilir ve bir öncekine çizgi EKLENEREK elde edilir.
+const frame = (w: number): Prim[] => [line(A, A, B, A, w), line(B, A, B, B, w), line(B, B, A, B, w), line(A, B, A, A, w)];
+const tdot: SymbolDef = { id: 'tdot', name: 'Küçük nokta', target: 0.04, range: [0.02, 0.3], build: (r) => [{ t: 'disk', cx: 0.5, cy: 0.5, r }] };
+const sym = (id: string, name: string, target: number, range: [number, number], build: (p: number) => Prim[]): SymbolDef => ({ id, name, target, range, build });
+const S = {
+  tdot,
+  dot: (t: number) => sym('dot', 'Nokta', t, [0.02, 0.32], (r) => [{ t: 'disk', cx: 0.5, cy: 0.5, r }]),
+  slash: (t: number) => sym('slash', 'Çizgi', t, [0.02, 0.5], (w) => [slash(w)]),
+  dslash: (t: number) => sym('dslash', 'Çift çizgi', t, [0.02, 0.32], (w) => [slash(w, -0.14), slash(w, 0.14)]),
+  cross: (t: number) => sym('cross', 'Çapraz', t, [0.02, 0.5], (w) => [slash(w), back(w)]),
+  dcross: (t: number) => sym('dcross', 'Çift çapraz', t, [0.02, 0.32], (w) => [slash(w, -0.13), slash(w, 0.13), back(w, -0.13), back(w, 0.13)]),
+  star: (t: number) => sym('star', 'Yıldız', t, [0.02, 0.5], (w) => [slash(w), back(w), line(0.5, A, 0.5, B, w), line(A, 0.5, B, 0.5, w)]),
+  // Kalın yıldız: yıldızla aynı darbeler, daha kalın çizgi (aynı şekilde çizilir, daha koyu ton)
+  dstar: (t: number) => sym('dstar', 'Kalın yıldız', t, [0.02, 0.6], (w) => [slash(w), back(w), line(0.5, A, 0.5, B, w), line(A, 0.5, B, 0.5, w)]),
+  grid: (t: number) => sym('grid', 'Çerçeveli çapraz', t, [0.02, 0.5], (w) => [...frame(w), slash(w), back(w)]),
+  fill: () => sym('fill', 'Tam dolu', 1, [1, 1], () => [{ t: 'rect', x: 0, y: 0, w: 1, h: 1 }]),
+};
+
+const ton6: SymbolSystem = {
+  id: 'ton6', name: 'Ton 6', drawable: true,
+  description: '6 ton, dengeli aralıklar: • / × ✳ ⊠ ■ — kolay çizilir, portre ve illüstrasyon için.',
+  symbols: [S.dot(0.08), S.slash(0.24), S.cross(0.44), S.star(0.62), S.grid(0.78), S.fill()],
+};
+const ton8: SymbolSystem = {
+  id: 'ton8', name: 'Ton 8', drawable: true,
+  description: '8 ton gravür ilerlemesi: · • / // × ✳ ⊠ ■ — fotoğraflar için önerilen.',
+  symbols: [S.tdot, S.dot(0.11), S.slash(0.2), S.dslash(0.31), S.cross(0.44), S.star(0.6), S.grid(0.78), S.fill()],
+};
+const ton10: SymbolSystem = {
+  id: 'ton10', name: 'Ton 10', drawable: true,
+  description: '10 ton, en yumuşak geçişler: · • / // × ⨯⨯ ✳ ✱ ⊠ ■ — büyük (Usta/Ekstrem) portreler için.',
+  symbols: [S.tdot, S.dot(0.09), S.slash(0.16), S.dslash(0.25), S.cross(0.35), S.dcross(0.46), S.star(0.57), S.dstar(0.68), S.grid(0.79), S.fill()],
+};
+
+export const SYMBOL_SYSTEMS: Record<string, SymbolSystem> = { classic6, hatch8, stipple6, ton6, ton8, ton10 };
+
+/** Yeni şablonlar için önerilen sistemler (eskiler kayıt uyumluluğu için korunur). */
+export const MODERN_SYSTEMS = ['ton6', 'ton8', 'ton10'];
 
 // ---------------------------------------------------------------------------
 // Kapsama hesabı ve kalibrasyon
@@ -217,4 +260,16 @@ export function inkToGray(ink: number): number {
   const lin = paperL * (1 - ink) + inkL * ink;
   const s = lin <= 0.0031308 ? lin * 12.92 : 1.055 * Math.pow(lin, 1 / 2.4) - 0.055;
   return Math.round(Math.max(0, Math.min(1, s)) * 255);
+}
+
+/**
+ * v0.3.0: EKRANDA GERÇEKTE görünen ton. Tarayıcı tuvali (drawImage küçültme), görüntü
+ * görüntüleyiciler ve galeri önizlemeleri pikselleri sRGB değerleri üzerinden ortalar;
+ * bu yüzden uzaktan görünen gri, doğrusal ışık karışımından (inkToGray) belirgin şekilde
+ * daha koyudur. Ton eşleme, gri önizleme ve uzak görünüm bu fonksiyonu kullanır; böylece
+ * hesaplanan ton = oyun motorunun ekranda ürettiği ton.
+ * (Kağıt #fbf8f1 ≈ 248, mürekkep #211d24 ≈ 31 gri düzeyi.)
+ */
+export function inkToGraySrgb(ink: number): number {
+  return Math.round(248 * (1 - ink) + 31 * ink);
 }

@@ -1,5 +1,57 @@
 # Değişiklik günlüğü
 
+## 0.3.0 — HD Görüntü İşleme ve Bölümlü Boyama
+
+v0.2.1 korunuyor: `claude/surum-v0.2.1` dalı (+ yerel `v0.2.1` etiketi).
+
+### Eklendi
+- **Yeni seviyeler (uzun kenara göre):** Çok Kolay 40 · Kolay 60 · Orta 80 · Zor 120 · Uzman 200 ·
+  **Usta 300 · Ekstrem 400**. En-boy oranı korunur (ör. 300×400 = 120.000 hücre). Çözünürlük ve renk
+  sayısı birbirinden bağımsız ayarlanır; **en fazla 96 renk**, her seviyede önerilen aralık gösterilir.
+- **Renk motoru v2:** Oklab algısal renk uzayı; kenar koruyan (bilateral) ön süzgeç; ayrıntı
+  korumalı küçültme (hücrede azınlıkta kalan koyu/kenar ayrıntısı — göz, kaş, dudak, saç teli —
+  ortalamada kaybolmaz); ten/yüz bölgesi için ayrı palet payı ve ince ton koruması; ΔE2000 ile
+  birleştirme; korunan bölgeleri silmeyen küçük bölge temizliği; aşırı kontrast yok.
+- **Altı gerçekten farklı profil:** Gerçekçi Portre, Animasyon İllüstrasyonu, Pastel İllüstrasyon,
+  Retro Piksel Sanatı, Manzara, Genel Fotoğraf. Her biri farklı süzgeç, küçültme yöntemi, ton
+  eğrisi, doygunluk ve temizlik değerleri kullanır (yapay zekâ stil aktarımı değildir).
+- **Monokrom motor v2:** 400 hücreye kadar; yeni **Ton 6 / Ton 8 / Ton 10** sembol sistemleri
+  (• / // × ✳ ⊠ ■ tutarlı ilerleme); her sembolün mürekkep oranı ölçülerek ve ekranın gerçek sRGB
+  karışımına göre ton sıralaması; CLAHE yerel kontrast, uç tonları koruyan yumuşak diz (portre),
+  gürültü/dalgalanma temizliği. Eski Klasik 6 / Tarama 8 / Nokta 6 ve eski kayıtlar aynen çalışır.
+- **Bölümlü boyama (Zor ve üstü):** “Bölüm Bölüm Boya” (varsayılan, önerilen) veya “Tüm Resmi
+  Boya”. Resim bir kez dönüştürülür, sonra dörde bölünür (sol üst → sağ üst → sol alt → sağ alt; tek
+  sayılı boyutlarda hücre kaybı/tekrarı yok). Giriş genel görünümü → kamera bölüme yaklaşır → yalnızca
+  etkin bölüm görünür ve boyanır. Bölüm bitince parıltı → “N. bölüm tamamlandı!” → genel görünüm
+  (bitenler açık, diğerleri gizemli) → sonraki bölüme yakınlaşma. Final: sınırlar kalkar, tam resim,
+  kutlama; galeride **tek eser**. Animasyon sırasında yanlışlıkla boyama yok; azaltılmış hareket
+  ayarında kısa geçişler.
+- **Bölüm içi arayüz:** palette yalnızca o bölümde kullanılan renkler (global numaralarla), Bölüm x/4,
+  bölüm % ve gerçek hücre sayısından genel %, mini harita, kalan hücre sayısı, en yakın hücre ipucu.
+- **Atölye yeniden yazıldı:** kırpma, profil, seviye, çözünürlük, renk/sembol sistemi, orijinal ↔
+  dönüştürülmüş karşılaştırma, çözünürlük karşılaştırma (120/200/300/400), monokromda Uzak/Yakın
+  önizleme (motorun gerçek çıktısı), toplam ve bölüm başına hücre sayısı, bölümlü/tüm resim seçimi.
+  Dönüştürme **Web Worker**'da çalışır: ilerleme çubuğu + iptal, arayüz donmaz.
+- Kalite raporu: `docs/KALITE-RAPORU-v030.md` (`npx tsx scripts/quality-report.ts`).
+
+### Değişti / performans
+- Büyük görseller için çizim: monokromda ayrıntı düzeyli (LOD) sembol karoları (toplam ≤ 10 MP),
+  renkli kısmi boyada iki katmanlı sınırlı önbellek (uzakta 1 px/hücre katman, yakında en fazla 160
+  karo), yalnızca görünen alanın kopyalanması, gereksiz gölge/yumuşatma maliyetlerinin kaldırılması.
+- Kısmi hücre maskeleri yalnızca kısmen boyanmış hücreler için tutulur ve sıkıştırılmış paketle
+  kaydedilir (`maskPack`); geri alma 300 adım / 16 MB ile sınırlı.
+- Dışa aktarım ve galeri görselleri iOS tuval sınırının (≈16,7 MP) altında kalacak şekilde
+  hücre boyutunu otomatik küçültür.
+- Paket içe aktarımı 400×400 ve 96 renge kadar kabul eder.
+- Yerleşik boyamalar **değişmedi** (eski v0.2.1 dönüştürücü dondurulmuş kopya olarak içerik
+  üretiminde kullanılır), böylece mevcut ilerlemeler bozulmaz.
+
+### Düzeltildi
+- Monokrom tonlar doğrusal ışıkta hesaplandığı için ekranda olduğundan koyu görünüyordu → sRGB
+  karışım modeli.
+- Kalem tanıyıcıda ✳ / ⊠ / ■ karışmaları (iç boşluk kontrolü, çizgi başına kapsama, göreli karalama
+  reddi).
+
 ## 0.2.1 — Gerçek iPhone dokunma hatalarının düzeltmesi
 
 Gerçek iPhone testinde bildirilen üç hata (dokunarak boyama çoğu zaman çalışmıyor, iki parmakla

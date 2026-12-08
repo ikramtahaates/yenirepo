@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.2.1 (test yayını)
+# Gerçek cihaz test listesi — v0.3.0 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -6,6 +6,10 @@ görünür (0.2.1).
 
 Hazırlık: siteyi Safari'de aç → **Ana Ekrana Ekle** → uygulamayı ana ekrandaki simgeden aç.
 İlk açılışta internet açıkken “Artık internetsiz de kullanılabilir ✓” bildirimini bekle.
+
+> **v0.3.0 için:** A–G maddeleri geçerliliğini koruyor; yeni özellikler için **H–L** bölümlerine
+> bakın. Ayarlar'ın en altında **0.3.0** görünmeli. Güncellemeden önce v0.2.1'de yarım kalmış bir
+> boyaman varsa, güncelledikten sonra aynı yerden devam ettiğini kontrol et (H0).
 
 ## A. Kurulum ve PWA (iPhone + iPad)
 - [ ] A1. Safari → Paylaş → Ana Ekrana Ekle: simge ve “Renkli Anlar” adı doğru görünüyor.
@@ -94,3 +98,46 @@ Her sembolü en az 10 kez, farklı hücrelerde dene; kaçında **ilk denemede** 
 Kısa bir liste yeterli, örneğin:
 `C13: çalışmıyor (iPad Air 5, iPadOS 26.x)` · `D5: 6/10, genelde 3 çizgiyle tanımıyor` ·
 `C19: Rahat daha doğal`.
+
+
+## H. v0.3.0 — Güncelleme
+- [ ] H0. Ana ekrandaki uygulama “Yeni sürüm” bildirimi gösteriyor → Güncelle → Ayarlar'da 0.3.0.
+- [ ] H1. Güncellemeden önceki boyamalar, yarım kalmış hücreler, galeri ve tema aynen duruyor.
+
+## I. Atölye (HD dönüştürme) — iPhone ve iPad
+- [ ] I1. Fotoğraf seç → kırpma kutusu parmakla taşınıp boyutlandırılabiliyor.
+- [ ] I2. Profil (Gerçekçi Portre / Anime / Pastel / Retro / Manzara / Genel) değişince sonuç gözle görülür farklı.
+- [ ] I3. Ekstrem (400) seçip dönüştür: ilerleme çubuğu ilerliyor, bu sırada ekran donmuyor (düğmeler tepki veriyor).
+- [ ] I4. “İptal” dönüştürmeyi durduruyor.
+- [ ] I5. Kendi bir yüz fotoğrafında: gözler, kaşlar, dudaklar, ten tonu doğal mı? (Usta/Ekstrem'de
+      ifade tanınmalı.) Not: yüz bölgesi sezgisel bulunur; sorunlu fotoğrafı **paylaşmadan** tarif et.
+- [ ] I6. Monokromda “Uzak” ve “Yakın” önizleme boyamadaki görüntüyle aynı.
+- [ ] I7. Çözünürlük karşılaştırması (120/200/300/400) ve hücre sayıları (toplam + bölüm başına) görünüyor.
+- [ ] I8. 96 renk seçilebiliyor; kaydedip açınca palet kaydırılabiliyor.
+
+## J. Bölümlü boyama
+- [ ] J1. Zor/Uzman/Usta/Ekstrem bir görsel açınca “Nasıl boyamak istersin?” soruluyor; “Bölüm Bölüm Boya” önerili.
+- [ ] J2. Genel görünüm → kamera 1. bölüme (sol üst) akıcı yakınlaşıyor; yalnızca o bölüm boyanıyor.
+- [ ] J3. Palette sadece bu bölümün renkleri var, numaralar Atölye'deki numaralarla aynı.
+- [ ] J4. Üstte Bölüm 1/4, bölüm %, genel %, mini harita ve kalan hücre doğru.
+- [ ] J5. Bölümün kenarına taşan kalem/parmak diğer bölümü boyamıyor.
+- [ ] J6. Bölüm bitince parıltı → “1. bölüm tamamlandı!” → uzaklaşma → 2. bölüme (sağ üst) yakınlaşma.
+      Animasyon sırasında ekrana dokunmak/çizmek bir şey boyamıyor.
+- [ ] J7. Animasyonun ortasında uygulamayı kapat (uygulama değiştiriciden) → aç: sonraki bölümden devam ediyor, ilerleme kaybı yok.
+- [ ] J8. Bir bölümün ortasında kapat → aç: aynı bölüm, kısmi hücreler, seçili renk ve zoom korunuyor.
+- [ ] J9. Dört bölüm bitince sınırlar kalkıyor, tam resim + kutlama; galeride **tek** eser var.
+- [ ] J10. iOS Ayarlar → Erişilebilirlik → Hareket → **Hareketi Azalt** açıkken bölüm geçişleri kısa ve rahatsız etmiyor.
+- [ ] J11. “Tüm Resmi Boya” seçeneği bölümsüz, eski gibi çalışıyor.
+
+## K. Büyük görsel performansı (Ekstrem, 120.000 hücre)
+- [ ] K1. Açılış 1 saniyeden kısa.
+- [ ] K2. İki parmakla yakınlaştırma/kaydırma takılmadan akıcı (hem renkli hem monokrom; 1×, orta, en yakın).
+- [ ] K3. Çok sayıda hücreyi yarım boyayıp hızlıca uzaklaş/yakınlaş: kısmi boya doğru yerde, kaybolmuyor.
+- [ ] K4. Uzun süre (10+ dk) boyama sonrası uygulama kapanmıyor/yenilenmiyor (bellek).
+- [ ] K5. Tamamlanan büyük görseli galeriden kaydet/paylaş: görsel boş değil (iOS tuval sınırı).
+
+## L. Monokrom Ton sistemleri (iPad + Apple Pencil)
+- [ ] L1. Ton 6 / 8 / 10'da sembolleri çiz: • ince nokta, /, //, ×, çift ×, ✳, kalın ✳, ⊠ (kare içinde çarpı), ■.
+      Doğru çizim kabul, yanlış sembol ret ediliyor mu? Özellikle ✳ / ⊠ / ■ karışıyor mu?
+- [ ] L2. (İsteğe bağlı, Mac + kablo) Safari → Geliştir → iPad → Zaman Çizelgesi: büyük görselde bellek < 300 MB.
+- [ ] L3. Uzaktan bakınca ton geçişleri (yüz, gökyüzü) yumuşak; yakından semboller net.

@@ -20,6 +20,7 @@ import { deviceDefaultMode } from './device';
 import { feedback } from './feedback';
 import { InputController, type InputPoint } from './InputController';
 import { createPainter, MonoPainter } from './painters';
+import { safeCellPx } from './export';
 import { Renderer, type RenderTheme } from './Renderer';
 
 export interface SessionState {
@@ -37,7 +38,18 @@ export interface SessionState {
   partialCells: number;
   /** El (kaydırma) modu: tek parmak/kalem resmi taşır, boyamaz. */
   panMode: boolean;
+  /** Etkin görünümde (bölüm veya tüm resim) her palet girdisinin kalan hücresi. */
+  remainingInView: number[];
+  /** Palette gösterilecek girdiler (bölümde kullanılanlar); numaralar global. */
+  paletteVisible: boolean[];
+  /** Bölüm bölüm boyama durumu (yoksa null). */
+  sections: null | { active: number; done: boolean[]; activePct: number; activeLeft: number; phase: Phase; message: string | null };
+  totalPct: number;
 }
+
+export type Phase = 'play' | 'intro' | 'transition' | 'final';
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const SYMBOL_CHARS: Record<string, string> = { dot: '•', slash: '/', backslash: '\\', cross: '×', star: '✳', fill: '■' };
 
@@ -65,9 +77,13 @@ export class PaintSession {
   private touchedAt = new Map<number, number>();
   private evalTimer = 0;
   private panMode = false;
+  private phase: Phase = 'play';
+  private sectionMessage: string | null = null;
+  private savedViewPending = true;
+  private reduceMotion = false;
   readonly drawable = true;
 
-  constructor(canvas: HTMLCanvasElement, template: Template, progress: Progress | undefined, settings: Settings) {
+  constructor(canvas: HTMLCanvasElement, template: Template, progress: Progress | undefined, settings: Settings, opts: { sections?: boolean } = {}) {
     this.template = template;
     this.settings = settings;
     const dec = decodeTemplate(template);
@@ -76,6 +92,14 @@ export class PaintSession {
     this.board.threshold = settings.autoFill;
     if (progress?.ink) for (const [k, v] of Object.entries(progress.ink)) this.board.ink.set(Number(k), v);
     this.board.importMasks(progress?.masks);
+    this.board.importMaskPack(progress?.maskPack);
+    // Bölüm bölüm boyama: kayıtlıysa onu, yoksa seçimi / şablon varsayılanını kullan
+    const wantSections = progress?.sections?.enabled ?? opts.sections ?? template.playMode === 'sections';
+    if (wantSections && Math.max(template.width, template.height) >= 120) {
+      this.board.activeSection = progress?.sections ? progress.sections.active : -1;
+      this.board.enableSections();
+    }
+    this.reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.board.importPending(progress?.pending);
     const now = Date.now();
     this.progress = progress ?? {
@@ -114,6 +138,7 @@ export class PaintSession {
         this.emit();
       },
       onComplete: () => this.onComplete(),
+      onSectionDone: (sec) => void this.onSectionDone(sec),
     };
 
     this.input = new InputController(canvas, this.renderer.vp, {
@@ -125,6 +150,7 @@ export class PaintSession {
       viewChanged: () => this.renderer.viewMoved(),
       fingersPanOnly: (penSeen) => this.settings.pencilOnly === 'on' || (this.settings.pencilOnly === 'auto' && penSeen && this.inputMode === 'brush'),
       panMode: () => this.panMode,
+      locked: () => this.phase !== 'play',
     });
 
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -156,6 +182,17 @@ export class PaintSession {
       justCompleted: this.justCompleted,
       partialCells: this.board.masks.size + this.board.pending.size,
       panMode: this.panMode,
+      remainingInView: Array.from(this.board.remaining, (_, p) => this.board.remainingIn(p)),
+      paletteVisible: Array.from(this.board.remaining, (_, p) => this.board.usedInView(p)),
+      sections: this.board.sections ? {
+        active: this.board.activeSection,
+        done: [0, 1, 2, 3].map((k) => this.board.sectionDone(k)),
+        activePct: this.board.activeSection >= 0 ? Math.floor((this.board.secPainted[this.board.activeSection] / Math.max(1, this.board.secTotal[this.board.activeSection])) * 100) : 100,
+        activeLeft: this.board.activeSection >= 0 ? this.board.secTotal[this.board.activeSection] - this.board.secPainted[this.board.activeSection] : 0,
+        phase: this.phase,
+        message: this.sectionMessage,
+      } : null,
+      totalPct: Math.floor((this.board.paintedCount / Math.max(1, this.board.total)) * 100),
     };
   }
 
@@ -252,11 +289,13 @@ export class PaintSession {
   }
 
   fit() {
+    if (this.phase !== 'play') return;
     const vp = this.renderer.vp;
-    this.renderer.animateTo(vp.centerOn((this.board.w - 1) / 2, (this.board.h - 1) / 2, vp.fitScale()), 300);
+    void this.renderer.animateTo(vp.fitTarget(), 300); // bölümlü modda etkin bölümü sığdırır
   }
 
   zoom(f: number) {
+    if (this.phase !== 'play') return;
     const vp = this.renderer.vp;
     const c = vp.toCell(vp.viewW / 2, vp.viewH / 2);
     this.renderer.animateTo(vp.centerOn(c.cx - 0.5, c.cy - 0.5, vp.scale * f), 220);
@@ -264,6 +303,12 @@ export class PaintSession {
 
   /** Kayıtlı görünümü (yakınlaştırma + konum) geri yükler; ilk boyutlandırmadan sonra çağrılır. */
   restoreView() {
+    if (this.board.sections && !this.board.complete) { void this.startSections(); return; }
+    this.applySavedView();
+  }
+
+  private applySavedView() {
+    this.savedViewPending = false;
     const v = this.progress.view;
     if (!v || this.board.complete) return;
     const vp = this.renderer.vp;
@@ -282,7 +327,7 @@ export class PaintSession {
   }
 
   private strokeStart(pt: InputPoint) {
-    if (this.board.complete) return;
+    if (this.board.complete || this.phase !== 'play') return;
     this.renderer.cursor = null;
     this.board.beginStroke();
     const vp = this.renderer.vp;
@@ -464,8 +509,11 @@ export class PaintSession {
     p.updatedAt = Date.now();
     p.selected = this.renderer.selected;
     if (this.board.ink.size) p.ink = Object.fromEntries(this.board.ink); else delete p.ink;
-    const masks = this.board.exportMasks();
-    if (masks) p.masks = masks; else delete p.masks;
+    // v0.3.0: kısmi maskeler kompakt paket olarak (eski hücre başına biçim taşınır)
+    delete p.masks;
+    const pack = this.board.exportMaskPack();
+    if (pack) p.maskPack = pack; else delete p.maskPack;
+    if (this.board.sections) p.sections = { enabled: true, active: this.board.activeSection < 0 ? 4 : this.board.activeSection };
     const pending = this.board.exportPending();
     if (pending) p.pending = pending; else delete p.pending;
     const vp = this.renderer.vp;
@@ -483,6 +531,12 @@ export class PaintSession {
   };
 
   private onComplete() {
+    if (this.board.sections) {
+      // Bölümlü modda final, bölüm geçişinin sonunda gösterilir (onSectionDone → final)
+      this.progress.completedAt = Date.now();
+      void this.flush();
+      return;
+    }
     this.justCompleted = true;
     this.renderer.showGuides = false;
     this.renderer.cursor = null;
@@ -497,6 +551,114 @@ export class PaintSession {
     this.emit();
   }
 
+  // ---- bölüm bölüm boyama akışı ------------------------------------------------------
+  private dur(ms: number) {
+    return this.reduceMotion ? Math.min(ms, 120) : ms;
+  }
+
+  /** Açılış: dört parçalı genel görünüm → kamera etkin bölüme yakınlaşır. */
+  private async startSections() {
+    const b = this.board, r = this.renderer, vp = r.vp;
+    if (!b.sections || b.activeSection < 0) return;
+    this.phase = 'intro';
+    vp.setBounds(null);
+    vp.fit();
+    r.sectionView = { mode: 'overview', active: b.activeSection, done: [0, 1, 2, 3].map((k) => b.sectionDone(k)), veilActive: true, borderAlpha: 1 };
+    r.invalidate();
+    this.emit();
+    await sleep(this.dur(900));
+    if (this.destroyed) return;
+    r.sectionView.veilActive = false;
+    await r.animateTo(vp.fitTarget(b.sections[b.activeSection]), this.dur(1000), 'inOut');
+    this.enterPlay(b.activeSection);
+  }
+
+  private enterPlay(sec: number) {
+    const b = this.board, r = this.renderer, vp = r.vp;
+    vp.setBounds(b.sections![sec]);
+    r.sectionView = { mode: 'play', active: sec, done: [0, 1, 2, 3].map((k) => b.sectionDone(k)), veilActive: false, borderAlpha: 1 };
+    if (this.savedViewPending) this.applySavedView();
+    else { const t = vp.fitTarget(); vp.scale = t.scale; vp.tx = t.tx; vp.ty = t.ty; }
+    vp.clamp();
+    // Seçili renk bu bölümde yoksa bölümdeki ilk bitmemiş renge geç (numara global kalır)
+    const sel = r.selected;
+    if (b.remainingIn(sel) === 0) {
+      const nx = b.nextUnfinished(sel);
+      if (nx >= 0) r.setSelected(nx);
+    }
+    this.phase = 'play';
+    this.sectionMessage = null;
+    r.viewMoved();
+    this.emit();
+  }
+
+  /**
+   * Bölüm tamamlandı. ÖNCE kayıt (sonraki bölüm etkin olarak) yapılır, sonra animasyon:
+   * uygulama animasyon sırasında kapanırsa açılışta doğru bölümden devam edilir.
+   */
+  private async onSectionDone(sec: number) {
+    const b = this.board, r = this.renderer, vp = r.vp;
+    if (this.phase !== 'play') return;
+    this.phase = 'transition';
+    b.sealUndo();
+    const next = b.firstUnfinishedSection(0);
+    b.activeSection = next;
+    await this.flush();
+    this.sectionMessage = `${sec + 1}. bölüm tamamlandı!`;
+    feedback.colorDone();
+    r.glowSection(sec);
+    this.emit();
+    await sleep(this.dur(1000));
+    if (this.destroyed) return;
+    // Uzaklaş: dört parçalı genel görünüm
+    vp.setBounds(null);
+    r.sectionView = { mode: 'overview', active: next, done: [0, 1, 2, 3].map((k) => b.sectionDone(k)), veilActive: true, borderAlpha: 1 };
+    await r.animateTo(vp.fitTarget(), this.dur(1000), 'inOut');
+    await sleep(this.dur(800));
+    if (this.destroyed) return;
+    if (next >= 0) {
+      r.sectionView.veilActive = false;
+      this.sectionMessage = `${next + 1}. bölüm`;
+      this.emit();
+      await r.animateTo(vp.fitTarget(b.sections![next]), this.dur(1000), 'inOut');
+      this.savedViewPending = false;
+      this.enterPlay(next);
+    } else await this.finalReveal();
+  }
+
+  /** Final: bölüm sınırları erir, resim tek bütün olarak tam ekran görünür. */
+  private async finalReveal() {
+    const r = this.renderer;
+    this.phase = 'final';
+    this.sectionMessage = null;
+    r.showGuides = false;
+    const t0 = performance.now(), d = this.dur(900);
+    await new Promise<void>((res) => {
+      const step = () => {
+        const t = Math.min(1, (performance.now() - t0) / Math.max(1, d));
+        if (r.sectionView) r.sectionView.borderAlpha = 1 - t;
+        r.invalidate();
+        if (t < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+    r.sectionView = null;
+    await r.animateTo(r.vp.fitTarget(undefined, 24), this.dur(700), 'inOut');
+    if (this.settings.monoPreview === 'gray' && this.template.kind === 'monochrome') {
+      r.opts = { ...r.opts, gray: true };
+      r.rebuild();
+    }
+    feedback.complete();
+    this.justCompleted = true;
+    this.phase = 'play';
+    this.emit();
+  }
+
+  /** Teşhis/test: geçerli aşama. */
+  get currentPhase() {
+    return this.phase;
+  }
+
   ackCompletion() {
     this.justCompleted = false;
     this.emit();
@@ -504,7 +666,9 @@ export class PaintSession {
 
   /** Yüksek çözünürlüklü PNG (rehber çizgileri ve numaralar olmadan). */
   async exportPng(): Promise<Blob> {
-    const cellPx = this.template.kind === 'monochrome' ? 32 : Math.max(16, Math.ceil(2048 / Math.max(this.board.w, this.board.h)));
+    // Canvas alan sınırı (iOS ~16,7 MP): 300×400 monokromda hücre başına ~11 px
+    const want = this.template.kind === 'monochrome' ? 32 : Math.max(16, Math.ceil(2048 / Math.max(this.board.w, this.board.h)));
+    const cellPx = safeCellPx(this.board.w, this.board.h, want);
     const c = this.renderer.renderFinal(cellPx, { mystery: false, gray: this.renderer.opts.gray });
     return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PNG üretilemedi'))), 'image/png'));
   }
@@ -519,6 +683,8 @@ export class PaintSession {
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('pagehide', this.flush);
     this.listeners.clear();
+    const w = window as unknown as { __paintSession?: PaintSession };
+    if (w.__paintSession === this) delete w.__paintSession;
   }
 }
 

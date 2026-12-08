@@ -35,6 +35,29 @@ interface Flash { i: number; t0: number }
 /** Kısmi boya karosu: TILE×TILE hücre, hücre başına M piksel. */
 const TILE = 8;
 const POP_MS = 380;
+/** Kısmi boya yakın karoları için üst sınır (160 × 256×256 px ≈ 42 MB). */
+const PARTIAL_TILE_CAP = 160;
+/** Monokrom LOD karoları: 16×16 hücre, hücre başına 8/16/32/64 cihaz pikseli. */
+const LOD_TILE = 16;
+const LOD_BUCKETS = [8, 16, 32, 64];
+const LOD_MAX_PIXELS = 10_000_000;
+/** Bu ölçeğin (CSS px/hücre) altında monokromda uzak ton katmanı çizilir. */
+const LOD_MIN_SCALE = 5;
+interface LodTile { c: HTMLCanvasElement; g: CanvasRenderingContext2D; lod: number; tx: number; ty: number; used: number }
+
+/** Bölüm görünümü durumu. */
+export interface SectionView {
+  /** 'play': yalnızca etkin bölüm görünür; 'overview': dört bölümlü genel görünüm. */
+  mode: 'play' | 'overview';
+  active: number;
+  done: boolean[];
+  /** Genel görünümde etkin bölüm de örtülü mü (geçişlerde örtü kaldırılarak açılır). */
+  veilActive: boolean;
+  /** Bölüm sınırı çizgilerinin görünürlüğü (finalde 0'a iner). */
+  borderAlpha: number;
+}
+
+type Ease = 'out' | 'inOut';
 interface Tile { c: HTMLCanvasElement; g: CanvasRenderingContext2D }
 
 export class Renderer {
@@ -52,6 +75,13 @@ export class Renderer {
   private flashes: Flash[] = [];
   private pops: Flash[] = [];
   private tiles = new Map<number, Tile>();
+  private lod = new Map<string, LodTile>();
+  private lodPixels = 0;
+  private lodClock = 0;
+  sectionView: SectionView | null = null;
+  private glow: { s: number; t0: number } | null = null;
+  private animResolve: (() => void) | null = null;
+  private animEase: Ease = 'out';
   private cellImg: ImageData | null = null;
   private rgb: [number, number, number][] = [];
   /** Fırça önizleme halkası (ekran koordinatı, CSS px). */
@@ -108,6 +138,7 @@ export class Renderer {
 
   /** Önbellek ve vurgu katmanlarını baştan çizer. */
   rebuild() {
+    this.clearLod();
     const R = this.painter.cacheRes;
     for (let i = 0; i < this.board.cells.length; i++) {
       this.painter.drawCell(this.cctx, this.board, i, (i % this.board.w) * R, ((i / this.board.w) | 0) * R, R, this.opts);
@@ -122,30 +153,56 @@ export class Renderer {
     return Math.floor(y / TILE) * 100000 + Math.floor(x / TILE);
   }
 
+  // Kısmi boya iki kademede tutulur (v0.3.0, bellek sınırlı):
+  //  - uzak: hücre başına 1 piksel, renk × doluluk (120.000 hücrede ~0,5 MB)
+  //  - yakın: yalnızca görünen 8×8 hücrelik karolar, en fazla PARTIAL_TILE_CAP (LRU);
+  //    atılan karo gerektiğinde maskelerden yeniden üretilir.
+  private partialOverview: HTMLCanvasElement | null = null;
+  private partialOverviewCtx: CanvasRenderingContext2D | null = null;
+  private emptyTiles = new Set<number>();
+  private tileUsed = new Map<number, number>();
+  private tileClock = 0;
+
   rebuildPartials() {
-    for (const t of this.tiles.values()) t.g.clearRect(0, 0, t.c.width, t.c.height);
+    for (const t of this.tiles.values()) { t.c.width = t.c.height = 0; }
+    this.tiles.clear();
+    this.tileUsed.clear();
+    this.emptyTiles.clear();
+    if (!this.rgb.length) return;
+    if (!this.partialOverview) {
+      this.partialOverview = document.createElement('canvas');
+      this.partialOverview.width = this.board.w;
+      this.partialOverview.height = this.board.h;
+      this.partialOverviewCtx = this.partialOverview.getContext('2d')!;
+    }
+    this.partialOverviewCtx!.clearRect(0, 0, this.board.w, this.board.h);
     for (const i of this.board.masks.keys()) this.updatePartial(i);
   }
 
-  /** Bir hücrenin maskesini karo katmanına yazar (yalnızca o hücre güncellenir). */
   private updatePartial(i: number) {
     if (!this.rgb.length) return;
     const x = i % this.board.w, y = (i / this.board.w) | 0;
     const key = this.tileKey(x, y);
     const mask = this.board.masks.get(i);
-    let t = this.tiles.get(key);
+    // uzak katman
+    const g = this.partialOverviewCtx;
+    if (g) {
+      g.clearRect(x, y, 1, 1);
+      if (mask) {
+        const [r, gg, b] = this.rgb[this.board.cells[i]];
+        g.fillStyle = `rgba(${r},${gg},${b},${this.board.coverageOf(i).toFixed(3)})`;
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    if (mask) this.emptyTiles.delete(key);
+    const t = this.tiles.get(key);
+    if (!t) return; // karo yoksa görünür olduğunda üretilir
+    this.writeCell(t, i, x, y, mask);
+  }
+
+  private writeCell(t: Tile, i: number, x: number, y: number, mask: Uint32Array | undefined) {
     const lx = (x % TILE) * M, ly = (y % TILE) * M;
-    if (!mask) {
-      if (t) t.g.clearRect(lx, ly, M, M);
-      return;
-    }
-    if (!t) {
-      const c = document.createElement('canvas');
-      c.width = TILE * M;
-      c.height = TILE * M;
-      t = { c, g: c.getContext('2d')! };
-      this.tiles.set(key, t);
-    }
+    if (!mask) { t.g.clearRect(lx, ly, M, M); return; }
     this.cellImg ??= new ImageData(M, M);
     const d = this.cellImg.data;
     const [r, g, b] = this.rgb[this.board.cells[i]];
@@ -160,21 +217,60 @@ export class Renderer {
     t.g.putImageData(this.cellImg, lx, ly);
   }
 
+  /** Karoyu maskelerden üretir; içinde hiç kısmi hücre yoksa null. */
+  private buildPartialTile(tx: number, ty: number): Tile | null {
+    const b = this.board;
+    const cells: number[] = [];
+    for (let y = ty * TILE; y < Math.min(b.h, (ty + 1) * TILE); y++)
+      for (let x = tx * TILE; x < Math.min(b.w, (tx + 1) * TILE); x++) if (b.masks.has(y * b.w + x)) cells.push(y * b.w + x);
+    if (!cells.length) return null;
+    const c = document.createElement('canvas');
+    c.width = TILE * M;
+    c.height = TILE * M;
+    const t: Tile = { c, g: c.getContext('2d')! };
+    for (const i of cells) this.writeCell(t, i, i % b.w, (i / b.w) | 0, b.masks.get(i));
+    const key = ty * 100000 + tx;
+    this.tiles.set(key, t);
+    if (this.tiles.size > PARTIAL_TILE_CAP) {
+      const old = [...this.tileUsed.entries()].sort((p, q) => p[1] - q[1]);
+      for (const [k] of old) {
+        if (this.tiles.size <= PARTIAL_TILE_CAP * 0.8) break;
+        if (k === key) continue;
+        const v = this.tiles.get(k);
+        if (v) { v.c.width = v.c.height = 0; this.tiles.delete(k); }
+        this.tileUsed.delete(k);
+      }
+    }
+    return t;
+  }
+
   private drawPartials(range: { x0: number; y0: number; x1: number; y1: number }) {
-    if (!this.tiles.size) return;
+    if (!this.board.masks.size || !this.rgb.length) return;
     const { ctx, vp } = this;
     const s = vp.scale;
-    // Yumuşatma KAPALI: bilinear filtreleme bir alt pikseli komşu hücreye
-    // sızdırırdı. Keskin alt pikseller sınır korumasını görüntüde de birebir tutar.
+    // Yumuşatma KAPALI: bilinear filtreleme bir alt pikseli komşu hücreye sızdırırdı.
     ctx.imageSmoothingEnabled = false;
+    if (s * this.dpr < 10 && this.partialOverview) {
+      // Uzakta: hücre başına renk × doluluk (alt piksel ayrıntısı zaten seçilemez)
+      this.blitVisible(this.partialOverview, 1, range);
+      return;
+    }
     const tx0 = Math.floor(range.x0 / TILE), tx1 = Math.floor(range.x1 / TILE);
     const ty0 = Math.floor(range.y0 / TILE), ty1 = Math.floor(range.y1 / TILE);
     for (let ty = ty0; ty <= ty1; ty++)
       for (let tx = tx0; tx <= tx1; tx++) {
-        const t = this.tiles.get(ty * 100000 + tx);
-        if (!t) continue;
+        const key = ty * 100000 + tx;
+        if (this.emptyTiles.has(key)) continue;
+        let t = this.tiles.get(key) ?? null;
+        if (!t) { t = this.buildPartialTile(tx, ty); if (!t) { this.emptyTiles.add(key); continue; } }
+        this.tileUsed.set(key, ++this.tileClock);
         ctx.drawImage(t.c, vp.tx + tx * TILE * s, vp.ty + ty * TILE * s, TILE * s, TILE * s);
       }
+  }
+
+  /** Teşhis: kısmi boya karo sayısı. */
+  get partialTileCount() {
+    return this.tiles.size;
   }
 
   /** Monokrom: henüz tanınmamış el çizimleri, hücre sınırına kırpılarak. */
@@ -217,6 +313,173 @@ export class Renderer {
     this.invalidate();
   }
 
+  /**
+   * Hücre başına R piksellik bir katmanın YALNIZCA görünen hücre aralığını çizer.
+   * Tüm ızgarayı (ör. 300×400 hücre × 19 px = 5700×7600) hedefleyip kırpmaya
+   * güvenmek yazılımsal canvas'larda kare başına onlarca ms tutuyordu.
+   */
+  private blitVisible(src: HTMLCanvasElement, R: number, r: { x0: number; y0: number; x1: number; y1: number }) {
+    const { ctx, vp } = this;
+    const s = vp.scale;
+    const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1;
+    if (w <= 0 || h <= 0) return;
+    ctx.drawImage(src, r.x0 * R, r.y0 * R, w * R, h * R, vp.tx + r.x0 * s, vp.ty + r.y0 * s, w * s, h * s);
+  }
+
+  // ---- monokrom LOD karoları --------------------------------------------------
+  private lodPending = false;
+
+  private clearLod() {
+    this.lod.clear();
+    this.lodPixels = 0;
+  }
+
+  /** Görünen karoları uygun çözünürlükte çizer; eksikleri kare bütçesiyle üretir. */
+  private drawLod(range: { x0: number; y0: number; x1: number; y1: number }, s: number) {
+    const { ctx, vp, board, painter } = this;
+    const sDev = s * this.dpr;
+    if (sDev > LOD_BUCKETS[LOD_BUCKETS.length - 1] * 1.6) {
+      // Çok yakın: görünen az sayıda hücre doğrudan vektörel (en keskin)
+      for (let y = range.y0; y <= range.y1; y++)
+        for (let x = range.x0; x <= range.x1; x++) painter.drawCell(ctx, board, y * board.w + x, vp.tx + x * s, vp.ty + y * s, s, this.opts);
+      return;
+    }
+    const tx0 = Math.floor(range.x0 / LOD_TILE), tx1 = Math.floor(range.x1 / LOD_TILE);
+    const ty0 = Math.floor(range.y0 / LOD_TILE), ty1 = Math.floor(range.y1 / LOD_TILE);
+    // Çözünürlük: ekran çözünürlüğüne en yakın kova; görünen karoların toplamı bellek
+    // bütçesinin %60'ını aşacaksa bir alt kovaya inilir (aksi hâlde at-üret döngüsü olur)
+    const nTiles = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
+    let bi = LOD_BUCKETS.findIndex((b) => b >= sDev * 0.75);
+    if (bi < 0) bi = LOD_BUCKETS.length - 1;
+    while (bi > 0 && nTiles * (LOD_TILE * LOD_BUCKETS[bi]) ** 2 > LOD_MAX_PIXELS * 0.6) bi--;
+    const lv = LOD_BUCKETS[bi];
+    const deadline = performance.now() + 8;
+    // Ölçek ~1:1 ise doğrudan piksel kopyası; değilse bilinear ('low'). 'high' (çok
+    // örnekli) filtre yazılımsal canvas'larda kare başına onlarca ms tutuyordu.
+    const ratio = sDev / lv;
+    ctx.imageSmoothingEnabled = ratio < 0.92 || ratio > 1.08;
+    ctx.imageSmoothingQuality = 'low';
+    const T = LOD_TILE * s;
+    for (let ty = ty0; ty <= ty1; ty++)
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const key = `${lv}:${tx}:${ty}`;
+        let t = this.lod.get(key);
+        if (!t && performance.now() < deadline) t = this.buildLod(lv, tx, ty);
+        if (t) {
+          t.used = ++this.lodClock;
+          ctx.drawImage(t.c, vp.tx + tx * T, vp.ty + ty * T, (t.c.width / lv) * s, (t.c.height / lv) * s);
+        } else {
+          // Karo henüz hazır değil: uzak ton katmanından geçici gösterim, sonraki karede üretilir
+          this.lodPending = true;
+          const cw = Math.min(LOD_TILE, board.w - tx * LOD_TILE), ch = Math.min(LOD_TILE, board.h - ty * LOD_TILE);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(this.cache, tx * LOD_TILE, ty * LOD_TILE, cw, ch, vp.tx + tx * T, vp.ty + ty * T, cw * s, ch * s);
+          ctx.imageSmoothingEnabled = ratio < 0.92 || ratio > 1.08;
+        }
+      }
+  }
+
+  private buildLod(lv: number, tx: number, ty: number): LodTile {
+    const { board, painter } = this;
+    const cw = Math.min(LOD_TILE, board.w - tx * LOD_TILE), ch = Math.min(LOD_TILE, board.h - ty * LOD_TILE);
+    const c = document.createElement('canvas');
+    c.width = cw * lv;
+    c.height = ch * lv;
+    const g = c.getContext('2d')!;
+    for (let y = 0; y < ch; y++)
+      for (let x = 0; x < cw; x++) painter.drawCell(g, board, (ty * LOD_TILE + y) * board.w + tx * LOD_TILE + x, x * lv, y * lv, lv, this.opts);
+    const t: LodTile = { c, g, lod: lv, tx, ty, used: ++this.lodClock };
+    this.lod.set(`${lv}:${tx}:${ty}`, t);
+    this.lodPixels += c.width * c.height;
+    // Bellek sınırı: en eski kullanılan karoları at
+    if (this.lodPixels > LOD_MAX_PIXELS) {
+      const arr = [...this.lod.entries()].sort((a, b) => a[1].used - b[1].used);
+      for (const [k, v] of arr) {
+        if (this.lodPixels <= LOD_MAX_PIXELS * 0.75) break;
+        if (v === t) continue;
+        this.lod.delete(k);
+        this.lodPixels -= v.c.width * v.c.height;
+        v.c.width = v.c.height = 0;
+      }
+    }
+    return t;
+  }
+
+  /** Teşhis/performans: karo önbelleği durumu. */
+  get lodStats() {
+    return { tiles: this.lod.size, pixels: this.lodPixels };
+  }
+
+  // ---- bölümler -------------------------------------------------------------------
+  private drawSections(now: number) {
+    const sv = this.sectionView, secs = this.board.sections;
+    if (!sv || !secs) return;
+    const { ctx, vp } = this;
+    const s = vp.scale;
+    const rectOf = (r: { x0: number; y0: number; x1: number; y1: number }) => [vp.tx + r.x0 * s, vp.ty + r.y0 * s, (r.x1 - r.x0) * s, (r.y1 - r.y0) * s] as const;
+    if (sv.mode === 'play') {
+      // Yalnızca etkin bölüm: dışını arka plan rengiyle kapat
+      const [x, y, w, h] = rectOf(secs[sv.active]);
+      ctx.fillStyle = this.theme.bg;
+      ctx.fillRect(0, 0, vp.viewW, Math.max(0, y));
+      ctx.fillRect(0, y + h, vp.viewW, Math.max(0, vp.viewH - y - h));
+      ctx.fillRect(0, y, Math.max(0, x), h);
+      ctx.fillRect(x + w, y, Math.max(0, vp.viewW - x - w), h);
+    } else {
+      // Genel görünüm: tamamlanmayan bölümler gizemini korur
+      for (let k = 0; k < 4; k++) {
+        if (sv.done[k] || (k === sv.active && !sv.veilActive)) continue;
+        const [x, y, w, h] = rectOf(secs[k]);
+        ctx.fillStyle = this.theme.dark ? '#2b2531' : '#f4ede6';
+        ctx.fillRect(x, y, w, h);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.strokeStyle = this.theme.dark ? 'rgba(255,255,255,0.05)' : 'rgba(120,90,110,0.07)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let d = -h; d < w + h; d += 14) { ctx.moveTo(x + d, y); ctx.lineTo(x + d - h, y + h); }
+        ctx.stroke();
+        ctx.restore();
+        const r = Math.max(10, Math.min(w, h) * 0.16);
+        ctx.fillStyle = k === sv.active ? this.theme.accent : this.theme.dark ? 'rgba(255,255,255,0.14)' : 'rgba(120,90,110,0.16)';
+        ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = k === sv.active ? '#fff' : this.theme.dark ? 'rgba(255,255,255,0.7)' : 'rgba(80,60,80,0.7)';
+        ctx.font = `700 ${Math.round(r * 1.1)}px ui-rounded, system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(k + 1), x + w / 2, y + h / 2 + 1);
+      }
+      if (sv.borderAlpha > 0) {
+        const mid = secs[0];
+        const bx = vp.tx + mid.x1 * s, by = vp.ty + mid.y1 * s;
+        const [x0, y0] = [vp.tx, vp.ty], W = this.board.w * s, H = this.board.h * s;
+        ctx.save();
+        ctx.globalAlpha = sv.borderAlpha;
+        ctx.strokeStyle = this.theme.bg;
+        ctx.lineWidth = Math.max(2, Math.min(6, s * 0.5));
+        ctx.beginPath(); ctx.moveTo(bx, y0); ctx.lineTo(bx, y0 + H); ctx.moveTo(x0, by); ctx.lineTo(x0 + W, by); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (this.glow) {
+      const t = (now - this.glow.t0) / 1100;
+      if (t < 1) {
+        const [x, y, w, h] = rectOf(secs[this.glow.s]);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        // Köşegen boyunca kayan yumuşak ışık
+        const p = -0.3 + t * 1.6;
+        const g = ctx.createLinearGradient(x + w * (p - 0.25), y + h * (p - 0.25), x + w * (p + 0.25), y + h * (p + 0.25));
+        g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${0.55 * (1 - t * 0.6)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+        ctx.strokeStyle = `rgba(255,214,235,${0.9 * (1 - t)})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      }
+    }
+  }
+
   rebuildMask() {
     this.num.valid = false;
     const { w, h } = this.board;
@@ -234,6 +497,13 @@ export class Renderer {
     for (const i of cells) {
       const x = i % this.board.w, y = (i / this.board.w) | 0;
       this.painter.drawCell(this.cctx, this.board, i, x * R, y * R, R, this.opts);
+      if (this.lod.size) {
+        const tx = Math.floor(x / LOD_TILE), ty = Math.floor(y / LOD_TILE);
+        for (const lv of LOD_BUCKETS) {
+          const t = this.lod.get(`${lv}:${tx}:${ty}`);
+          if (t) this.painter.drawCell(t.g, this.board, i, (x - tx * LOD_TILE) * lv, (y - ty * LOD_TILE) * lv, lv, this.opts);
+        }
+      }
       this.updatePartial(i);
       const v = this.board.cells[i];
       const on = v !== BLANK && v !== this.selected && !this.board.painted[i];
@@ -264,8 +534,28 @@ export class Renderer {
     this.invalidate();
   }
 
-  animateTo(target: { scale: number; tx: number; ty: number }, d = 450) {
+  /** Kamera animasyonu; bitince çözülen bir Promise döndürür (kesilirse de çözülür). */
+  animateTo(target: { scale: number; tx: number; ty: number }, d = 450, ease: Ease = 'out'): Promise<void> {
+    this.animResolve?.();
+    this.animEase = ease;
+    if (d <= 0) {
+      this.vp.scale = target.scale; this.vp.tx = target.tx; this.vp.ty = target.ty;
+      this.anim = null;
+      this.viewMoved();
+      return Promise.resolve();
+    }
     this.anim = { from: { s: this.vp.scale, tx: this.vp.tx, ty: this.vp.ty }, to: target, t0: performance.now(), d };
+    this.invalidate();
+    return new Promise((res) => { this.animResolve = res; });
+  }
+
+  get animating() {
+    return !!this.anim;
+  }
+
+  /** Bölüm tamamlandı parıltısı. */
+  glowSection(sec: number) {
+    this.glow = { s: sec, t0: performance.now() };
     this.invalidate();
   }
 
@@ -292,19 +582,31 @@ export class Renderer {
     let again = false;
     if (this.anim) {
       const t = Math.min(1, (now - this.anim.t0) / this.anim.d);
-      const e = 1 - Math.pow(1 - t, 3);
+      const e = this.animEase === 'inOut' ? (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) : 1 - Math.pow(1 - t, 3);
       const { from, to } = this.anim;
-      this.vp.scale = from.s + (to.scale - from.s) * e;
-      this.vp.tx = from.tx + (to.tx - from.tx) * e;
-      this.vp.ty = from.ty + (to.ty - from.ty) * e;
+      // Ölçek logaritmik olarak enterpole edilir: yakınlaşma/uzaklaşma doğal hissettirir
+      const ls = Math.log(from.s) + (Math.log(to.scale) - Math.log(from.s)) * e;
+      const sc = Math.exp(ls);
+      // Ekran merkezindeki hücre noktası düzgün ilerlesin
+      const cx0 = (this.vp.viewW / 2 - from.tx) / from.s, cy0 = (this.vp.viewH / 2 - from.ty) / from.s;
+      const cx1 = (this.vp.viewW / 2 - to.tx) / to.scale, cy1 = (this.vp.viewH / 2 - to.ty) / to.scale;
+      const cx = cx0 + (cx1 - cx0) * e, cy = cy0 + (cy1 - cy0) * e;
+      this.vp.scale = sc;
+      this.vp.tx = this.vp.viewW / 2 - cx * sc;
+      this.vp.ty = this.vp.viewH / 2 - cy * sc;
       this.lastMove = now;
-      if (t >= 1) { this.anim = null; this.vp.clamp(); this.viewMoved(); }
-      else again = true;
+      if (t >= 1) {
+        this.anim = null;
+        this.vp.scale = to.scale; this.vp.tx = to.tx; this.vp.ty = to.ty;
+        this.viewMoved();
+        const r = this.animResolve; this.animResolve = null; r?.();
+      } else again = true;
     }
     if (this.dirty || again) this.draw(now);
     this.flashes = this.flashes.filter((f) => now - f.t0 < 420);
     this.pops = this.pops.filter((f) => now - f.t0 < POP_MS);
-    if (this.flashes.length || this.pops.length || (this.pulse && now - this.pulse.t0 < 1600)) again = true;
+    if (this.glow && now - this.glow.t0 > 1100) this.glow = null;
+    if (this.flashes.length || this.pops.length || this.glow || this.lodPending || (this.pulse && now - this.pulse.t0 < 1600)) again = true;
     if (again) this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -318,36 +620,45 @@ export class Renderer {
     const s = vp.scale;
     const W = board.w * s, H = board.h * s;
 
-    // Kağıt gölgesi
-    ctx.save();
-    ctx.shadowColor = 'rgba(40,25,50,0.16)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#fbf8f1';
-    ctx.fillRect(vp.tx, vp.ty, W, H);
-    ctx.restore();
+    // Kağıt gölgesi — görünen alana kırpılmış dikdörtgende (devasa bir dikdörtgene bulanık
+    // gölge uygulamak yüksek yakınlaştırmada kare başına onlarca ms tutuyordu)
+    {
+      const m = 40;
+      const x0 = Math.max(vp.tx, -m), y0 = Math.max(vp.ty, -m);
+      const x1 = Math.min(vp.tx + W, vp.viewW + m), y1 = Math.min(vp.ty + H, vp.viewH + m);
+      const covers = vp.tx <= 0 && vp.ty <= 0 && vp.tx + W >= vp.viewW && vp.ty + H >= vp.viewH;
+      if (covers) {
+        // Kâğıt tüm ekranı kaplıyor: kenar görünmez, gölge gereksiz
+      } else if (x1 > x0 && y1 > y0) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(40,25,50,0.16)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#fbf8f1';
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.restore();
+      }
+    }
 
-    const range = vp.visibleRange();
+    const overview = this.sectionView?.mode === 'overview';
+    const range = overview ? vp.visibleRangeAll() : vp.visibleRange();
     const guides = this.showGuides && !board.complete;
-    if (s > painter.vectorAbove) {
-      // Yakın plan: görünen hücreleri vektörel çiz (keskin semboller)
-      for (let y = range.y0; y <= range.y1; y++)
-        for (let x = range.x0; x <= range.x1; x++) {
-          painter.drawCell(ctx, board, y * board.w + x, vp.tx + x * s, vp.ty + y * s, s, this.opts);
-        }
+    this.lodPending = false;
+    if (painter.lod && s >= LOD_MIN_SCALE) {
+      this.drawLod(range, s);
     } else {
       // Uzak plan: önbelleği ölçekle. Renkli modda keskin piksel; monokromda
       // küçültürken yumuşatma, sembol yoğunluğunun griye dönüşmesini sağlar.
-      ctx.imageSmoothingEnabled = painter.cacheRes > 1 && s < painter.cacheRes;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(this.cache, vp.tx, vp.ty, W, H);
+      ctx.imageSmoothingEnabled = painter.lod ? s < 1 : painter.cacheRes > 1 && s < painter.cacheRes;
+      ctx.imageSmoothingQuality = 'low';
+      this.blitVisible(this.cache, painter.cacheRes, range);
     }
     this.drawPartials(range);
 
     if (guides) {
       // Seçili numara dışındaki tamamlanmamış hücreler gri örtü altında (boyamaya kapalı)
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.tintedMask(), vp.tx, vp.ty, W, H);
+      this.blitVisible(this.tintedMask(), 1, range);
 
       if (s >= 6) this.drawGrid(range, Math.min(1, (s - 5) / 8));
       if (s >= 11) this.drawNumberLayer(range, now);
@@ -408,6 +719,7 @@ export class Renderer {
         ctx.stroke();
       }
     }
+    this.drawSections(now);
     // Fırça önizleme halkası (kalem havada / fare)
     if (this.cursor) {
       ctx.strokeStyle = this.theme.dark ? 'rgba(255,255,255,0.7)' : 'rgba(40,30,50,0.55)';
