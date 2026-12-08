@@ -13,7 +13,34 @@ Araştırma (Aralık 2026; resmi sayfalardan tekrar doğrulayın):
 Seçim gerekçesi: ücretsiz, sınırsız trafik, özel depodan derleme, PWA için gereken HTTPS ve
 service worker sorunsuz, isteğe bağlı gerçek erişim kontrolü (Access).
 
-### Adımlar (sizin yapmanız gerekenler — hesap gerektirir)
+### Test yayını (v0.2.0) — GitHub bağlantısıyla, önerilen
+
+Cloudflare kodu doğrudan GitHub'daki `claude/akilli-boyama-motoru` dalından alıp kendisi derler.
+Claude'a hiçbir API anahtarı verilmez; dala her yeni gönderimde test sitesi kendiliğinden güncellenir.
+
+1. https://dash.cloudflare.com/sign-up → ücretsiz hesap aç (e-posta doğrulaması).
+2. Sol menü **Compute (Workers & Pages)** → **Create** → **Pages** sekmesi → **Import an existing Git repository**.
+3. **Connect GitHub** → GitHub'da Cloudflare uygulamasına **yalnızca `yenirepo`** deposu için izin ver.
+4. Depo listesinden `ikramtahaates/yenirepo` → **Begin setup**.
+5. Ayarlar:
+   - Project name: `renkli-anlar` (adres `renkli-anlar.pages.dev` olur; doluysa Cloudflare ek getirir)
+   - **Production branch: `claude/akilli-boyama-motoru`**
+   - Framework preset: **None**
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+   - Environment variables (isteğe bağlı): `NODE_VERSION` = `22` (depodaki `.nvmrc` zaten 22)
+6. **Save and Deploy** → derleme ~1–2 dk → “Success” ve site adresi.
+7. (Önerilir) Project → **Settings → Builds → Branch control → Preview branches: None**.
+   Böylece diğer dallar (ör. `claude/surum-*`) ayrıca yayımlanmaz.
+
+Not: Bu adres herkese açıktır ama arama motorlarına kapalıdır (`noindex`). Yerleşik içerikte kişisel
+veri yoktur. Erişimi kısıtlamak isterseniz aşağıdaki Cloudflare Access adımı eklenebilir.
+
+### Alternatif: API anahtarıyla doğrudan yükleme
+Claude'un `wrangler pages deploy` ile yüklemesi de mümkündür. Ancak bunun için bu ortama
+`api.cloudflare.com` erişimi ve bir API anahtarı tanımlanması gerekir; otomatik yeniden yayın da olmaz.
+
+### Kalıcı yayın adımları (sizin yapmanız gerekenler — hesap gerektirir)
 
 1. Cloudflare hesabı → Workers & Pages → Create → Pages → GitHub deposunu bağla.
 2. Derleme komutu: `npm run build` · Çıktı klasörü: `dist` · Node sürümü: 22.
