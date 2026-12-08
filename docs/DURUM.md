@@ -1,9 +1,22 @@
 # Proje durumu
 
-**Sürüm:** 0.5.0 (dal `claude/v050-sifirlama` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
+**Sürüm:** 0.6.0 (dal `claude/v060-yolculuk` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.6.0 özeti
+Günün boyaması, boyama serisi, 26 rozet, Yolculuğum (istatistikler + rozetler), isteğe bağlı haftalık
+hedefler, kutlamalar. Sayaçlar şişmez (geri alma / yeniden boyama / sıfırlama / çoklu sekme).
+
+## v0.6.0 bilinen eksikler
+- v0.6.0 öncesine ait günlük etkinlik bilinmiyor: eski süreler yalnız toplamda, eski tamamlanmalar
+  yalnız tamamlanma gününde görünür.
+- "Tamamlanan eser" ve koleksiyon yüzdesi "en az bir kez tamamlanan"ı sayar; sıfırlanan bir eser
+  galeriden çıkar ama istatistikte tamamlanmış kalır (rozetler geri alınmadığı gibi).
+- Aynı eser aynı anda iki sekmede boyanırsa ikisinin farklı hücreleri tek sekmenin sayısı kadar
+  sayılır (eksik sayar, asla fazla saymaz).
+- Gerçek cihazda test edilmedi (iOS Hareketi Azalt dahil).
 
 ## v0.5.0 özeti
 Eseri sıfırla (boyama ekranı ⋯ menüsü) ve Uygulamayı sıfırla (Ayarlar'ın en altı, iki aşamalı onay).

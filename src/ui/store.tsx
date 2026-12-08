@@ -2,8 +2,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, type Progress, type Settings } from '../core/types';
 import * as store from '../storage/db';
-import { loadCustom } from '../content/registry';
+import { allTemplates, loadCustom } from '../content/registry';
+import { categoryOf } from '../content/categories';
+import type { JourneyEvents, TplInfo } from '../core/journey';
 import { PERSONAL, type PersonalConfig } from '../config/personal';
+
+/** Defterin şablon bilgisi (kategori, zorluk, kişisel mi, yerleşik koleksiyonda mı). */
+function infoFor(id: string): TplInfo | undefined {
+  const t = allTemplates().find((x) => x.id === id);
+  return t ? { kind: t.kind, category: categoryOf(t), difficulty: t.difficulty, custom: !!t.custom, builtIn: !t.custom } : undefined;
+}
+store.setTemplateInfo(infoFor, () => allTemplates().map((t) => ({ id: t.id, info: infoFor(t.id)! })));
 
 interface AppState {
   ready: boolean;
@@ -17,6 +26,9 @@ interface AppState {
   setPersonal(p: Partial<PersonalConfig>): void;
   customVersion: number;
   refreshCustom(): Promise<void>;
+  /** v0.6.0: bekleyen kutlamalar (yeni rozet, haftalık hedef). */
+  cheers: (JourneyEvents & { k: number })[];
+  dismissCheer(k: number): void;
 }
 
 const Ctx = createContext<AppState>(null!);
@@ -35,6 +47,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [personal, setP] = useState<PersonalConfig>(PERSONAL);
   const [customVersion, setCustomVersion] = useState(0);
+  const [cheers, setCheers] = useState<(JourneyEvents & { k: number })[]>([]);
+  // Rozet ve hedef ayrı ayrı, sırayla kutlanır
+  useEffect(() => store.onJourney((e) => setCheers((c) => [
+    ...c,
+    ...(e.badges.length ? [{ badges: e.badges, goals: [], k: Date.now() + Math.random() }] : []),
+    ...(e.goals.length ? [{ badges: [], goals: e.goals, k: Date.now() + Math.random() + 0.5 }] : []),
+  ])), []);
 
   const refreshProgress = useCallback(async () => {
     const all = await store.allProgress();
@@ -74,7 +93,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [settings.theme]);
 
   const value = useMemo<AppState>(() => ({
-    ready, settings, progress, favorites, personal, customVersion, refreshProgress, refreshCustom,
+    ready, settings, progress, favorites, personal, customVersion, refreshProgress, refreshCustom, cheers,
+    dismissCheer(k) { setCheers((c) => c.filter((x) => x.k !== k)); },
     setSettings(patch) {
       setS((cur) => {
         const next = { ...cur, ...patch };
@@ -93,7 +113,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return next;
       });
     },
-  }), [ready, settings, progress, favorites, personal, customVersion, refreshProgress, refreshCustom]);
+  }), [ready, settings, progress, favorites, personal, customVersion, refreshProgress, refreshCustom, cheers]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

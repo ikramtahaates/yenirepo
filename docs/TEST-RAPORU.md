@@ -1,5 +1,36 @@
 # Test raporu
 
+## v0.6.0 — Motivasyon ve İlerleme
+
+**Birim: 198/198 ✓** (29 yeni) · **Uçtan uca: 187/187 ✓** (25 yeni + 1 hata düzeltme testi) ·
+**PWA güncelleme: 9/9 ✓ ×2** (yayındaki v0.5.0 → v0.6.0 ve v0.3.2 → v0.6.0; eski ilerleme
+çevrimdışı Yolculuğum'a aktarıldı)
+
+> Uçtan uca testler Linux Chromium'da iPhone **emülasyonuyla**; gerçek cihaz testi **yapılmadı**.
+
+- **Tarih (birim):** yaz saati geçişleri, yıl ve artık yıl; pazartesi başlayan hafta; yerel gün
+  cihazın saat dilimine göre (UTC+14 / UTC−11); 23:59 → 00:00 iki ayrı gün, seri 2; saat dilimi
+  değişikliğinde (İstanbul → New York) günler kaymıyor.
+- **Seri:** ardışık günler, boşluk, "bugün henüz boyanmadı", yalnız boyama günleri, ay/yıl geçişi.
+- **Şişmeyen sayaçlar:** geri alma, yeniden boyama, eser sıfırlama, sıfırlayıp yeniden bitirme;
+  çoklu sekmede aynı kayıt dört kez eşzamanlı → hücre ve tamamlanma bir kez, rozet bir kez kutlanıyor.
+- **Aktarım:** yalnız doğrulanabilenler (hücre, tamamlanma ve günü, günsüz süre); favoriler ve
+  kayıtlar değişmiyor; aktarılan rozetler sessiz.
+- **Rozetler / hedefler / günün boyaması / yedek / sıfırlama:** 26 benzersiz rozet; her biri bir kez;
+  hedefler kapalıyken iz yok, haftada bir kez; 60 günde 30 renkli + 30 siyah-beyaz, art arda tür
+  değişiyor, hepsi farklı, uzun seviye yok; yedek yeni verileri içeriyor, geri yükleme ikiye
+  katlamıyor; tam sıfırlama defteri, rozetleri ve günün seçimini siliyor; sıfırlamadan sonra eski
+  sekme defter yazamıyor.
+- **Uçtan uca (bölüm 11):** günün boyaması kaydedildi, gizemli, uzun değil, gün türünde, yeniden
+  açılışta aynı; ana ekrana yalnız bir bağlantı; açmak/yakınlaştırmak boyama günü sayılmıyor; geri
+  alıp yeniden boyamak artırmıyor; aktif süre gerçekçi; rozet ve hedef ayrı ayrı kutlanıyor, bildirim
+  dokunuşları geçiriyor ve kendiliğinden kapanıyor; gece yarısından sonra seri 2; sıfırlayıp yeniden
+  bitirmek iki kez sayılmıyor ve yeni bildirim yok; ertesi gün farklı tür, dünkü yarım boyama yerinde;
+  çevrimdışı çalışıyor; tam sıfırlama her şeyi sıfırlıyor; iki sekmede aynı hücre ve rozet bir kez;
+  Hareketi Azalt'ta parçacık yok, bildirim görünür.
+- **Hata düzeltmesi:** koleksiyon eseri sayfa yenilenmeden ikinci kez açılıyor (v0.4.0'dan beri
+  kaçan hata; birim ve uçtan uca testleri eklendi).
+
 ## v0.5.0 — Sıfırlama
 
 **Birim: 169/169 ✓** (16 yeni) · **Uçtan uca: 162/162 ✓** (32 yeni) · **PWA güncelleme: 8/8 ✓ ×2**

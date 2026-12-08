@@ -493,7 +493,9 @@ export class PaintSession {
   private touchActive() {
     const now = performance.now();
     const dt = (now - this.lastActive) / 1000;
-    this.progress.seconds += Math.min(dt, 20); // uzun aralar boyama süresine sayılmaz
+    // v0.6.0: aktif süre — kısa aralar olduğu gibi, 20 sn–2 dk arası (hücre arama) en fazla 20 sn,
+    // 2 dakikadan uzun boşluklar hiç sayılmaz (uygulama arka plandayken geçen süre zaten sayılmaz)
+    this.progress.seconds += dt <= 20 ? dt : dt <= 120 ? 20 : 0;
     this.lastActive = now;
   }
 

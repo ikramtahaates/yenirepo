@@ -238,3 +238,23 @@ haberin zamanlaması önemsizleşir. Kuşak `kv` içinde tutuldu (ayrı mağaza 
 güncelleme anında açık eski bir pencere yüzünden yeni sürümün açılışını bekletebilirdi. Kuşak
 kullanıcı verisi sayılmaz; yedeğe girmez, yedekten gelmez.
 
+**K-21 · Yolculuğum defteri (v0.6.0).** `kv.journey`: eser başına en yüksek hücre (hw) ve ilk
+tamamlanma; gün başına yeni hücre, aktif saniye, tamamlanma ve "gerçekten boyandı" işareti; rozetler;
+hedefler. Olay günlüğü değil durum karşılaştırması: her ilerleme kaydında, AYNI işlemde veritabanındaki
+defterle karşılaştırılarak artış bulunur — geri alma/yeniden boyama/sıfırlama/çoklu sekme sayacı
+şişiremez, sekmeler aynı rozeti iki kez kazanamaz. Süre sekmenin kendi gözlemi (başka sekmenin süresi
+sayılmaz). Motor değişmeden: kayıt katmanı `saveProgress` içinde. Şablon bilgisi (kategori, zorluk,
+kişisel) uygulama tarafından `setTemplateInfo` ile verilir (döngüsel bağımlılık yok).
+
+**K-22 · Tarih.** Gün anahtarı yerel takvim günü (YYYY-AA-GG, o anki saat dilimi); seri ve hafta,
+takvim günü numaralarıyla hesaplanır (UTC gün sayısı) — yaz saati ve saat dilimi değişikliği
+ardışıklığı bozmaz. Hafta pazartesi başlar.
+
+**K-23 · Günün boyaması kaydedilir.** Belirlenimci seçim tek başına "aynı gün aynı eser"i sağlar ama
+durum (başlanmamış/bitmiş) değiştikçe kayabilirdi. Seçim `kv.daily`'ye yazılır; aynı gün her açılışta
+ve her sekmede aynıdır. Havuz Çok Kolay–Zor (80 eser); Uzman, Usta, Ekstrem ve kişisel eserler yok.
+
+**K-24 · Aktif süre kuralı.** Motor süreyi yalnız başarılı boyama hareketinde ekler. v0.6.0'dan önce
+aralar 20 sn ile sınırlanıyordu (5 dk boşluk da 20 sn sayılıyordu). Artık 2 dakikadan uzun boşluk hiç
+sayılmaz (`PaintSession.touchActive`, tek satır).
+

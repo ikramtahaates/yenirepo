@@ -1068,6 +1068,12 @@ async function tap(cdp, p) {
   await page.reload();
   await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 15000 });
   check('v0.4.0 Koleksiyon eserinde ilerleme kaydediliyor', (await state(page)).painted === 1);
+  // Aynı koleksiyon eserini yeniden yüklemeden ikinci kez aç (v0.4.0–v0.5.0 hatası: hücresiz üst bilgi)
+  await page.goto(`${BASE}/#/dunya/color`);
+  await page.waitForSelector('.tcard');
+  await page.goto(`${BASE}/#/boya/k-c-2936496`);
+  const reopen = await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 8000 }).then(() => true, () => false);
+  check('v0.4.0 Koleksiyon eseri sayfa yenilenmeden ikinci kez açılıyor', reopen && (await state(page)).painted === 1);
 
   await page.goto(`${BASE}/#/dunya/color`);
   await page.waitForSelector('.tcard');
@@ -1134,8 +1140,12 @@ async function tap(cdp, p) {
 const idb = (page) => page.evaluate(async () => {
   const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
   const q = (store, fn) => new Promise((ok) => { const x = d.transaction(store).objectStore(store)[fn](); x.onsuccess = () => ok(x.result); });
-  // "__resetGen": sıfırlama kuşağı (kullanıcı verisi değil)
-  const r = { progress: await q('progress', 'getAll'), kv: (await q('kv', 'getAllKeys')).filter((k) => k !== '__resetGen'), custom: (await q('custom', 'getAll')).length };
+  // "__resetGen": sıfırlama kuşağı (kullanıcı verisi değil). v0.6.0: açılışta yeniden oluşan BOŞ defter
+  // ve o günün yeni "günün boyaması" seçimi eski veri değildir; doluysa sayılır.
+  const kvKeys = await q('kv', 'getAllKeys');
+  const jr = await new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get('journey'); x.onsuccess = () => ok(x.result); });
+  const jEmpty = !jr || (!Object.keys(jr.tp).length && !Object.keys(jr.days).length && !Object.keys(jr.badges).length && !jr.goals.on);
+  const r = { progress: await q('progress', 'getAll'), kv: kvKeys.filter((k) => k !== '__resetGen' && k !== 'daily' && !(k === 'journey' && jEmpty)), custom: (await q('custom', 'getAll')).length };
   const fav = await new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get('favorites'); x.onsuccess = () => ok(x.result ?? []); });
   d.close();
   return { ...r, fav };
@@ -1379,6 +1389,195 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   if (offOk) { await tapPaint(page, cdp, 0); await page.waitForTimeout(1000); }
   check('v0.5.0 Sıfırlamadan sonra internetsiz açılıp boyanıyor ve kaydediliyor', offOk && (await progOf(page, 'k-c-2936496'))?.paintedCount === 1);
   await ctx.setOffline(false);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 11) v0.6.0 — Yolculuğum: günün boyaması, seri, rozetler, hedefler, şişmeyen sayaçlar, tarih değişimi
+// ---------------------------------------------------------------------------
+const journeyOf = (page) => page.evaluate(async () => {
+  const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+  const get = (k) => new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get(k); x.onsuccess = () => ok(x.result); });
+  const r = { j: await get('journey'), daily: await get('daily') };
+  d.close();
+  return r;
+});
+const sumHw = (j) => Object.values(j?.tp ?? {}).reduce((a, t) => a + t.hw, 0);
+/** Kutlama bildirimlerini sayfa ömrü boyunca kaydet (yeniden yüklemede sıfırlanır). */
+const logCheers = (p) => p.addInitScript(() => {
+  window.__cheers = [];
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('cheer')) window.__cheers.push(n.textContent); })
+    .observe(document, { childList: true, subtree: true });
+});
+async function openAny(page, id) {
+  await page.goto(`${BASE}/#/boya/${id}`);
+  await page.waitForFunction(() => window.__paintSession || document.body.innerText.includes('Tüm Resmi Boya'), null, { timeout: 15000 });
+  if (await page.locator('text=Tüm Resmi Boya').count()) await page.click('text=Tüm Resmi Boya');
+  await page.waitForFunction((id) => window.__paintSession && window.__paintSession.board && location.hash.includes(id), id, { timeout: 15000 });
+  await page.waitForTimeout(300);
+}
+async function finishWork(page, cdp) {
+  await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    const idx = []; for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) idx.push(i);
+    window.__last = idx.pop();
+    b.beginStroke(); for (const i of idx) b.tryPaint(i, b.cells[i]); b.endStroke();
+    s.select(b.cells[window.__last]);
+    const vp = s.renderer.vp, i = window.__last; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 30); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+  });
+  await page.waitForTimeout(150);
+  await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
+  await page.waitForSelector('.modal', { timeout: 5000 });
+}
+const statOf = (page, label) => page.evaluate((label) => { const s = [...document.querySelectorAll('.stat')].find((x) => x.textContent.includes(label)); return s ? Number(s.querySelector('b').textContent.replace(/\D/g, '')) : NaN; }, label);
+const dayParity = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000) % 2; };
+const ALL_META = [...LEGACY, ...CATALOG];
+
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  await logCheers(page);
+  await page.clock.setFixedTime(new Date('2026-12-08T23:56:00'));
+  await page.goto(BASE);
+  await page.waitForSelector('.worlds');
+  const dailyCard = page.locator('.section:has(h2:has-text("Günün boyaması")) .tcard');
+  await dailyCard.waitFor();
+  await page.screenshot({ path: `${SHOTS}/v060-ana-ekran-gunun-boyamasi.png` });
+  const d1 = (await journeyOf(page)).daily;
+  const t1 = ALL_META.find((t) => t.id === d1?.id);
+  const title1 = await dailyCard.locator('b').textContent();
+  check('v0.6.0 Günün boyaması seçildi ve kaydedildi (yerel gün)', d1?.day === '2026-12-08' && !!t1, JSON.stringify(d1));
+  check('v0.6.0 Günün boyaması gizemli: gerçek ad ve resim yok', !!t1 && title1 !== t1.title && (await dailyCard.locator('.q').count()) === 1, title1);
+  check('v0.6.0 Günün boyaması uzun değil ve gün türü sırasında', !!t1 && ['cok-kolay', 'kolay', 'orta', 'zor'].includes(t1.difficulty) && (t1.kind === 'color') === (dayParity('2026-12-08') === 0), `${t1?.difficulty} ${t1?.kind}`);
+  await page.reload();
+  await dailyCard.waitFor();
+  check('v0.6.0 Yeniden açınca günün boyaması değişmiyor', (await journeyOf(page)).daily?.id === d1.id && (await dailyCard.locator('b').textContent()) === title1);
+  check('v0.6.0 Ana ekrana yalnız sade bir "Yolculuğum" bağlantısı eklendi', (await page.locator('button:has-text("Yolculuğum")').count()) === 1 && (await page.locator('.quick button').count()) === 4);
+
+  // Uygulamayı açmak, eser açıp yakınlaştırmak boyama günü sayılmaz
+  await openAny(page, 'c-balonlar');
+  await S(page, () => { window.__paintSession.zoom(1.5); window.__paintSession.zoom(1 / 1.5); });
+  await page.waitForTimeout(1200);
+  await page.goto(`${BASE}/#/`);
+  await page.waitForTimeout(500);
+  const j0 = (await journeyOf(page)).j;
+  check('v0.6.0 Sadece açmak / bakmak boyama günü sayılmıyor', !j0 || Object.keys(j0.days).length === 0, JSON.stringify(j0?.days));
+
+  // Günün boyamasında yarım iş + geri alma ve yeniden boyama şişirmiyor
+  await openAny(page, d1.id);
+  for (let k = 0; k < 3; k++) await tapPaint(page, cdp, k);
+  await page.waitForTimeout(1000);
+  await page.click('button[aria-label="Geri al"]');
+  await page.waitForTimeout(300);
+  await tapPaint(page, cdp, 2);
+  await page.waitForTimeout(1000);
+  const ja = (await journeyOf(page)).j;
+  check('v0.6.0 Geri alıp yeniden boyamak hücre sayısını artırmıyor', ja?.tp[d1.id]?.hw === 3 && ja.days['2026-12-08']?.c === 3, `hw=${ja?.tp[d1.id]?.hw}`);
+  check('v0.6.0 Gerçek boyama günü sayıldı; aktif süre kaydedildi', ja?.days['2026-12-08']?.on === 1 && ja.days['2026-12-08'].s > 0 && ja.days['2026-12-08'].s < 60, `${ja?.days['2026-12-08']?.s?.toFixed(1)} sn`);
+  check('v0.6.0 İlk hücrede "İlk Dokunuş" rozeti kutlandı (bir kez)', (await page.evaluate(() => window.__cheers.filter((x) => x.includes('İlk Dokunuş')).length)) === 1);
+
+  // Haftalık hedef aç: 1.000 hücre
+  await page.goto(`${BASE}/#/yolculuk`);
+  await page.waitForSelector('.stat');
+  check('v0.6.0 Yolculuğum: seri 1, hücre 3, hedefler varsayılan kapalı', (await statOf(page, 'günlük seri')) === 1 && (await statOf(page, 'boyanan hücre')) === 3 && (await page.locator('select[aria-label="Boyanan hücre hedefi"]').count()) === 0);
+  await page.check('input[aria-label="Haftalık hedefler"]');
+  await page.selectOption('select[aria-label="Boyanan hücre hedefi"]', '1000');
+  await page.waitForTimeout(300);
+  check('v0.6.0 Haftalık hedef isteğe bağlı ayarlanıyor', ((await journeyOf(page)).j?.goals ?? {}).cells === 1000);
+
+  // Gece yarısı geçti: ertesi gün küçük bir eseri bitir
+  await page.clock.setFixedTime(new Date('2026-12-09T00:02:00'));
+  await openAny(page, 'k-m-2497739');
+  await finishWork(page, cdp);
+  await page.waitForTimeout(700);
+  const cheer = page.locator('.cheer');
+  const cheerOk = (await cheer.count()) === 1 && (await cheer.evaluate((e) => getComputedStyle(e).pointerEvents)) === 'none';
+  await page.screenshot({ path: `${SHOTS}/v060-rozet-kutlamasi.png` });
+  check('v0.6.0 Yeni rozet bildirimi görünüyor ve dokunuşları engellemiyor', cheerOk);
+  await page.click('text=Seyret');
+  await page.waitForTimeout(9500); // sıradaki bildirimler (rozet → hedef) kendiliğinden kapanır
+  const log = await page.evaluate(() => window.__cheers);
+  check('v0.6.0 Rozet ve haftalık hedef ayrı ayrı kutlandı', log.some((x) => x.includes('İlk Renk')) && log.some((x) => x.includes('hücre hedefine ulaştın')), log.join(' | '));
+  check('v0.6.0 Bildirimler kendiliğinden kapandı', (await page.locator('.cheer').count()) === 0);
+
+  await page.goto(`${BASE}/#/yolculuk`);
+  await page.waitForSelector('.stat');
+  await page.screenshot({ path: `${SHOTS}/v060-yolculugum.png`, fullPage: true });
+  check('v0.6.0 Gece yarısından sonra seri 2 gün (yerel takvim)', (await statOf(page, 'günlük seri')) === 2);
+  check('v0.6.0 Tamamlanan 1 (siyah-beyaz), rozetler kazanılmış/kilitli ayrışıyor', (await statOf(page, 'tamamlanan eser')) === 1 && (await page.locator('.badge-card.earned').count()) >= 3 && (await page.locator('.badge-card.locked').count()) >= 17);
+
+  // Aynı başarı tekrar ödüllendirilmez: sıfırla ve yeniden bitir
+  await openAny(page, 'k-m-2497739');
+  const nBefore = await page.evaluate(() => window.__cheers.length);
+  await resetWorkUI(page);
+  await finishWork(page, cdp);
+  await page.click('text=Seyret');
+  await page.waitForTimeout(600);
+  const j2 = (await journeyOf(page)).j;
+  const log2 = await page.evaluate((n) => window.__cheers.slice(n), nBefore);
+  check('v0.6.0 Sıfırlayıp yeniden bitirmek: tamamlanan ve hücre iki kez sayılmıyor, rozet yeniden verilmiyor',
+    Object.values(j2.tp).filter((t) => t.done).length === 1 && j2.tp['k-m-2497739'].hw === 1600 && log2.length === 0, `hw=${j2.tp['k-m-2497739'].hw} yeni bildirim=${log2.join(' | ')}`);
+
+  // Gün değişti: yeni günün boyaması, dünkü yarım boyama yerinde
+  await page.goto(`${BASE}/#/`);
+  await dailyCard.waitFor();
+  const d2 = (await journeyOf(page)).daily;
+  check('v0.6.0 Ertesi gün farklı eser ve diğer tür', d2?.day === '2026-12-09' && d2.id !== d1.id && ALL_META.find((t) => t.id === d2.id)?.kind !== t1.kind, JSON.stringify(d2));
+  check('v0.6.0 Gün değişince dünkü yarım boyama silinmedi', (await progOf(page, d1.id))?.paintedCount === 3);
+
+  // Çevrimdışı
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await ctx.setOffline(true);
+  await page.reload();
+  await dailyCard.waitFor({ timeout: 10000 });
+  const offDaily = (await journeyOf(page)).daily?.id === d2.id;
+  await page.goto(`${BASE}/#/yolculuk`);
+  const offJ = await page.waitForSelector('.stat', { timeout: 8000 }).then(() => true, () => false);
+  check('v0.6.0 Çevrimdışı: günün boyaması ve Yolculuğum çalışıyor', offDaily && offJ);
+  await ctx.setOffline(false);
+
+  // Tam sıfırlama yeni verileri de siler
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.click('.btn.danger:has-text("Sıfırla")');
+  await page.click('.modal button:has-text("Devam et")');
+  await page.fill('.reset-confirm', 'SIFIRLA');
+  await Promise.all([page.waitForEvent('load', { timeout: 15000 }), page.click('.modal button:has-text("Her şeyi sil")')]);
+  await page.waitForSelector('.worlds');
+  await page.waitForTimeout(800);
+  await page.goto(`${BASE}/#/yolculuk`);
+  await page.waitForSelector('.stat');
+  check('v0.6.0 Tam sıfırlama: rozetler, seri, hücre ve süre sıfır', (await page.locator('.badge-card.earned').count()) === 0 && (await statOf(page, 'boyanan hücre')) === 0 && (await statOf(page, 'günlük seri')) === 0 && (await statOf(page, 'tamamlanan eser')) === 0);
+  await ctx.close();
+}
+
+// Çoklu sekme: aynı rozet iki sekmede birden kutlanmaz, hücreler iki kez sayılmaz
+{
+  const ctx = await browser.newContext(devices['iPhone 13']);
+  const [p1, p2] = [await ctx.newPage(), await ctx.newPage()];
+  for (const p of [p1, p2]) await logCheers(p);
+  const [c1, c2] = [await ctx.newCDPSession(p1), await ctx.newCDPSession(p2)];
+  await openAny(p1, 'c-balonlar');
+  await openAny(p2, 'c-balonlar');
+  await Promise.all([tapPaint(p1, c1, 0), tapPaint(p2, c2, 0)]);
+  await p1.waitForTimeout(1800);
+  const cheersAll = [...(await p1.evaluate(() => window.__cheers)), ...(await p2.evaluate(() => window.__cheers))];
+  const jm = (await journeyOf(p1)).j;
+  check('v0.6.0 Çoklu sekme: "İlk Dokunuş" yalnız bir sekmede, bir kez', cheersAll.filter((x) => x.includes('İlk Dokunuş')).length === 1, cheersAll.join(' | '));
+  check('v0.6.0 Çoklu sekme: aynı hücre iki kez sayılmıyor', sumHw(jm) === 1 && jm.days[Object.keys(jm.days)[0]].c === 1, `hw=${sumHw(jm)}`);
+  await ctx.close();
+}
+
+// Hareketi Azalt: parçacık yok, bildirim yine okunur
+{
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  await openAny(page, 'k-m-2497739');
+  await finishWork(page, cdp);
+  await page.waitForTimeout(900);
+  const rm = await page.evaluate(() => ({ bits: document.querySelectorAll('.confetti i').length, glow: !!document.querySelector('.confetti .glow'), cheer: (() => { const c = document.querySelector('.cheer'); return c ? Number(getComputedStyle(c).opacity) : 0; })() }));
+  await page.screenshot({ path: `${SHOTS}/v060-hareketi-azalt.png` });
+  check('v0.6.0 Hareketi Azalt: parçacık yok, sabit ışıma var, rozet bildirimi görünür', rm.bits === 0 && rm.glow && rm.cheer > 0.9, JSON.stringify(rm));
   await ctx.close();
 }
 

@@ -1,5 +1,48 @@
 # Değişiklik günlüğü
 
+## 0.6.0 — Motivasyon ve İlerleme
+
+v0.5.0 korunuyor: `claude/surum-v0.5.0` dalı. Doğal Piksel motoru, 100 eser, gizem sistemi, kayıtlar,
+favoriler ve v0.5.0 kayıt güvenliği değişmedi.
+
+### Eklendi
+- **Günün boyaması:** her gün 100 eserden biri; renkli ve siyah-beyaz günler sırayla. Usta ve
+  Ekstrem gibi uzun eserler (ve Uzman) günlük görev olmaz. Önce başlanmamış eserler; aynı türdeki
+  günlerde havuz bitene kadar her gün farklı eser. Seçim cihaza kaydedilir: uygulama yeniden açılsa ya
+  da eser bitse de gün içinde değişmez. Çevrimdışı çalışır; kart gizemli adla ve resim gizli
+  görünür. Gün değişince yarım kalan boyamalar silinmez.
+- **Boyama serisi:** güncel ve en uzun seri. Yalnız gerçekten hücre boyanan günler sayılır (açmak,
+  bakmak, yakınlaştırmak sayılmaz). Yerel takvim günüyle hesaplanır: gece yarısı, yaz saati ve saat
+  dilimi değişikliği günleri kaydırmaz. Bugün henüz boyanmadıysa dünkü seri sürer; seri bitince
+  olumsuz mesaj yok ("Bir hücre boyayarak yeni bir seri başlatabilirsin").
+- **26 başarı rozeti** (istenen 8'i dahil): pastel, uygulamanın renklerinde; kazanılmış ve kilitli
+  hâlleri ayrı. Her rozet bir kez verilir, geri alınmaz.
+- **Yolculuğum ekranı:** tamamlanan eser (renkli / siyah-beyaz), boyanan hücre, aktif süre, seri,
+  koleksiyon yüzdesi, kategori ve zorluk ilerlemesi, son 7 gün (dakika) ve son 30 gün; haftalık hedefler
+  ve rozetler. Ana ekranda yalnız "Günün boyaması" başlığının yanında sade bir "Yolculuğum ›" bağlantısı.
+- **Haftalık hedefler (isteğe bağlı, varsayılan kapalı):** boyama süresi, hücre, eser; her biri ayrı
+  kapatılabilir. Ulaşılamazsa hiçbir şey olmaz (ceza, puan kaybı, uyarı yok).
+- **Kutlamalar:** yeni rozette zarif rozet bildirimi, haftalık hedefte küçük bildirim (ayrı ayrı,
+  sırayla); dokunuşları engellemez, kendiliğinden kapanır. Tamamlanma kutlaması yumuşak ışıma ve
+  salınarak süzülen pastel kalp/yıldız/çiçeklerle yenilendi. "Hareketi Azalt" açıkken parçacık yok,
+  bildirim yine okunur.
+
+### Kayıt doğruluğu
+- Hücre: eser başına en yüksek boyanmış hücre — geri alma, yeniden boyama, eser sıfırlama ve
+  galeriden yeniden boyama sayacı şişirmez. Tamamlanan eser: eser başına bir kez.
+- Aktif süre: kısa aralar olduğu gibi, 20 sn–2 dk arası en fazla 20 sn, 2 dakikadan uzun boşluklar ve
+  arka planda geçen süre hiç sayılmaz. Her sekme yalnız kendi süresini sayar.
+- Defter, ilerleme kaydıyla aynı IndexedDB işleminde ve v0.5.0 sıfırlama kuşağı denetimiyle yazılır:
+  çoklu sekmede artışlar ve rozetler iki kez sayılmaz/kutlanmaz.
+- Eski kayıtlardan yalnız doğrulanabilenler aktarılır: eser başına boyanmış hücre, tamamlanma ve
+  tamamlanma günü, toplam aktif süre (günü bilinmediği için grafiklere girmez). Başka tarih uydurulmaz.
+- Yeni veriler yedeğe girer; geri yükleme birleştirir, ikiye katlamaz. Tam sıfırlama yeni verileri
+  ve rozetleri de siler.
+
+### Düzeltildi
+- v0.4.0'dan beri: bir koleksiyon eseri açılıp çıkıldıktan sonra (sayfa yenilenmeden) aynı eser
+  yeniden açılınca boyama ekranı hata veriyordu ("Şablon boyutu uyuşmuyor").
+
 ## 0.5.0 — Sıfırlama
 
 v0.4.0 korunuyor: `claude/surum-v0.4.0` dalı. Boyama motoru ve tasarım değişmedi.

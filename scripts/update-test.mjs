@@ -97,6 +97,13 @@ try {
   await page.reload();
   const off = await page.waitForFunction(() => window.__paintSession, null, { timeout: 8000 }).then(() => true, () => false);
   check('Güncellemeden sonra çevrimdışı çalışıyor', off);
+  // v0.6.0+: eski ilerleme "Yolculuğum" defterine aktarılıyor (çevrimdışıyken de)
+  if (Number(newVer.split('.')[1]) >= 6 && Number(oldVer.split('.')[1]) < 6) {
+    await page.goto(`${BASE}/#/yolculuk`);
+    await page.waitForSelector('.stat');
+    const cells = await page.evaluate(() => { const s = [...document.querySelectorAll('.stat')].find((x) => x.textContent.includes('boyanan hücre')); return Number(s.querySelector('b').textContent.replace(/\D/g, '')); });
+    check('Eski ilerleme Yolculuğum\'a aktarıldı (çevrimdışı)', cells === saved.painted, `${cells} hücre`);
+  }
   await ctx.setOffline(false);
 } finally {
   await browser.close();

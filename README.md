@@ -1,7 +1,8 @@
 # Renkli Anlar ♡
 
 Kişiye özel, **reklamsız, hesapsız ve çevrimdışı** çalışan bir dijital boyama hediyesi.
-Tek bir PWA içinde iki oyun modu ve **100 eserlik bir koleksiyon** (50 renkli + 50 siyah-beyaz,
+Tek bir PWA içinde iki oyun modu, **Yolculuğum** (günün boyaması, seri, rozetler, istatistikler,
+isteğe bağlı haftalık hedefler) ve **100 eserlik bir koleksiyon** (50 renkli + 50 siyah-beyaz,
 beş kategori, Çok Kolay'dan Ekstrem'e yedi seviye; kaynaklar CC0) vardır:
 
 | | Renkli Dünya | Siyah Beyaz Dünya |

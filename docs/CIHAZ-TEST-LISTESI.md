@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.5.0 (test yayını)
+# Gerçek cihaz test listesi — v0.6.0 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -207,4 +207,19 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
 - [ ] P10 Aldığın yedeği geri yükle: ilerlemeler geri geliyor.
 - [ ] P11 (Mac/iPad Safari'de iki sekme) Bir sekmede eser boyarken diğerinde Uygulamayı sıfırla:
       boyayan sekme kendiliğinden ana sayfaya dönüyor; uygulamayı yeniden açınca hiçbir ilerleme yok.
+
+## R. v0.6.0 — Yolculuğum
+- [ ] R1 Güncelle: Yolculuğum'da eski tamamlanan eserlerin ve boyadığın hücrelerin görünüyor.
+- [ ] R2 Ana ekranda "Günün boyaması" kartı gizemli adla; uygulamayı kapatıp aç: aynı eser.
+- [ ] R3 Bir koleksiyon eserini aç, geri çık, aynı eseri yeniden aç: hatasız açılıyor (v0.4.0 hatası).
+- [ ] R4 Bugün birkaç hücre boya → Yolculuğum: seri 1, hücre sayısı doğru.
+- [ ] R5 Geri al + yeniden boya: hücre sayısı artmıyor.
+- [ ] R6 Ertesi gün (ya da gece yarısından sonra) boya: seri 2; dünkü yarım boyama duruyor; günün
+      boyaması değişti.
+- [ ] R7 Bir eseri bitir: rozet bildirimi altta çıkıyor, boyamayı engellemiyor, kendiliğinden kapanıyor.
+- [ ] R8 Haftalık hedefleri aç, bir hedef seç, ulaş: küçük kutlama; hedefleri kapat.
+- [ ] R9 iPhone Ayarlar → Erişilebilirlik → Hareket → Hareketi Azalt açık: kutlamada parçacık yok,
+      bildirim okunuyor.
+- [ ] R10 Uçak modunda Yolculuğum ve günün boyaması açılıyor.
+- [ ] R11 Uygulamayı sıfırla: Yolculuğum'da rozet ve seri sıfır.
 

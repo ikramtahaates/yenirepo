@@ -1,7 +1,7 @@
 {
   "name": "renkli-anlar",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "Renkli Anlar — kişiselleştirilmiş, çevrimdışı çalışan sayılarla piksel ve sembol boyama PWA'sı",
   "scripts": {

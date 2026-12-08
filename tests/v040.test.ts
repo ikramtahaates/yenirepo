@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import catalog from '../src/content/generated/catalog.json';
 import builtIn from '../src/content/generated/templates.json';
-import { allTemplates, ensureTemplate, isLoaded, templateById } from '../src/content/registry';
+import { allTemplates, ensureTemplate, isLoaded, loadedTemplate, templateById } from '../src/content/registry';
 import { CATEGORIES, categoryOf } from '../src/content/categories';
 import { pickMystery, statusOf } from '../src/content/pick';
 import { decodeTemplate } from '../src/core/codec';
@@ -95,6 +95,9 @@ describe('gerektiğinde yükleme', () => {
     expect(calls.length).toBe(1);
     expect(a.cells.length).toBeGreaterThan(0);
     expect(isLoaded(t)).toBe(true);
+    // ikinci açılış: bellekteki şablon hücreleriyle döner (üst bilgi değil) — v0.6.0 düzeltmesi
+    expect(loadedTemplate(t)?.cells.length).toBeGreaterThan(0);
+    expect(loadedTemplate(t)?.lazy).toBe(false);
     for (const x of CAT.slice(1, 30)) await ensureTemplate(x);
     expect(isLoaded(t)).toBe(false); // en eski çıkarıldı
     expect(isLoaded(CAT[29])).toBe(true);

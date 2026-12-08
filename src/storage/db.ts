@@ -16,6 +16,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 import { DEFAULT_SETTINGS, type Progress, type Settings, type Template } from '../core/types';
+import { applySave, awardBadges, dayKey, emptyJourney, hitGoals, mergeJourney, migrate, summarize, type Goals, type InfoOf, type Journey, type JourneyEvents, type TplInfo } from '../core/journey';
 
 const DB_NAME = 'renkli-anlar';
 const DB_VERSION = 1;
@@ -104,11 +105,110 @@ export async function getProgress(id: string): Promise<Progress | undefined> {
 export async function allProgress(): Promise<Progress[]> {
   return (await db()).getAll('progress');
 }
-export async function saveProgress(p: Progress) {
-  await write(['progress'], (tx) => tx.objectStore('progress').put(p));
+// ---- v0.6.0 Yolculuğum: ilerleme defteri ---------------------------------------
+let infoOf: InfoOf = () => undefined;
+let catalogOf: () => { id: string; info: TplInfo }[] = () => [];
+/** Uygulama açılışında: defterin kategori/zorluk/kişisel bilgisini okuyabilmesi için (döngüsel bağımlılık yok). */
+export function setTemplateInfo(fn: InfoOf, catalog: () => { id: string; info: TplInfo }[]) { infoOf = fn; catalogOf = catalog; }
+
+const journeyListeners = new Set<(e: JourneyEvents) => void>();
+/** Yeni rozet / ulaşılan haftalık hedef — yalnız artışı kaydeden sekmede bir kez bildirilir. */
+export function onJourney(cb: (e: JourneyEvents) => void) { journeyListeners.add(cb); return () => { journeyListeners.delete(cb); }; }
+
+/** Bu sekmenin eser başına son gördüğü süre ve hücre sayısı (sekmeler birbirinin süresini saymaz). */
+const seenSec = new Map<string, number>();
+const seenPainted = new Map<string, number>();
+
+type KvStore = { get(k: string): Promise<unknown>; put(v: unknown, k: string): Promise<unknown> };
+type PStore = { getAll(): Promise<unknown[]> };
+
+/** Defteri oku; hiç yoksa eski kayıtlardan aktar (rozetler sessizce verilir, kutlanmaz). */
+async function loadJourney(K: KvStore, P: PStore, now: number): Promise<{ j: Journey; fresh: boolean }> {
+  const cur = (await K.get('journey')) as Journey | undefined;
+  if (cur) return { j: cur, fresh: false };
+  const j = emptyJourney();
+  migrate(j, (await P.getAll()) as Progress[], infoOf, now);
+  awardBadges(j, { ...summarize(j, dayKey(new Date(now)), catalogOf()), infoOf }, now);
+  return { j, fresh: true };
 }
+
+function evaluate(j: Journey, now: number): JourneyEvents {
+  const today = dayKey(new Date(now));
+  const goals = hitGoals(j, summarize(j, today, catalogOf()).week);
+  const badges = awardBadges(j, { ...summarize(j, today, catalogOf()), infoOf }, now);
+  return { badges, goals };
+}
+
+export async function saveProgress(p: Progress) {
+  const id = p.templateId;
+  let sec = 0, painted = 0, ev: JourneyEvents | null = null;
+  const ok = await write(['progress', 'kv'], async (tx) => {
+    const P = tx.objectStore('progress'), K = tx.objectStore('kv');
+    const now = Date.now();
+    const { j } = await loadJourney(K as unknown as KvStore, P as unknown as PStore, now);
+    const prev = (await P.get(id)) as Progress | undefined;
+    const baseSec = seenSec.get(id) ?? Math.min(prev?.seconds ?? 0, p.seconds);
+    const basePainted = seenPainted.get(id) ?? Math.min(prev?.paintedCount ?? 0, p.paintedCount);
+    sec = p.seconds; painted = p.paintedCount;
+    const daily = (await K.get('daily')) as { day: string; id: string } | undefined;
+    const day = dayKey(new Date(now));
+    applySave(j, p, { now, day, secDelta: p.seconds - baseSec, paintedUp: p.paintedCount > basePainted, dailyId: daily?.day === day ? daily.id : undefined, info: infoOf(id) });
+    ev = evaluate(j, now);
+    await P.put(p);
+    await K.put(j, 'journey');
+  });
+  if (!ok) return;
+  seenSec.set(id, sec);
+  seenPainted.set(id, painted);
+  const e = ev as JourneyEvents | null;
+  if (e && (e.badges.length || e.goals.length)) for (const cb of journeyListeners) cb(e);
+}
+/** Eseri sıfırla / yeniden boya: ilerleme silinir. Defterdeki en yüksek hücre ve tamamlanma KALIR
+ *  (yeniden boyanan hücreler ve yeniden bitirme ikinci kez sayılmaz); yalnız süre gözlemi sıfırlanır. */
 export async function deleteProgress(id: string) {
-  await write(['progress'], (tx) => tx.objectStore('progress').delete(id));
+  const ok = await write(['progress'], (tx) => tx.objectStore('progress').delete(id));
+  if (ok) { seenSec.delete(id); seenPainted.delete(id); }
+}
+
+/** Defter (yoksa eski kayıtlardan aktarılarak oluşturulur ve kaydedilir). */
+export async function getJourney(): Promise<Journey> {
+  const d = await db();
+  const cur = (await d.get('kv', 'journey')) as Journey | undefined;
+  if (cur) return cur;
+  let out: Journey | undefined;
+  await write(['progress', 'kv'], async (tx) => {
+    const r = await loadJourney(tx.objectStore('kv') as unknown as KvStore, tx.objectStore('progress') as unknown as PStore, Date.now());
+    out = r.j;
+    if (r.fresh) await tx.objectStore('kv').put(r.j, 'journey');
+  });
+  if (out) return out;
+  // yazma kapalı (sıfırlama): kaydetmeden hesapla
+  const j = emptyJourney();
+  migrate(j, await d.getAll('progress'), infoOf, Date.now());
+  return j;
+}
+
+/** Haftalık hedefleri ayarla (isteğe bağlı; kapatılabilir). */
+export async function setGoals(goals: Goals) {
+  await write(['progress', 'kv'], async (tx) => {
+    const { j } = await loadJourney(tx.objectStore('kv') as unknown as KvStore, tx.objectStore('progress') as unknown as PStore, Date.now());
+    j.goals = { ...goals };
+    await tx.objectStore('kv').put(j, 'journey');
+  });
+}
+
+/** Günün boyaması: gün içinde ilk kez seçilir ve kaydedilir; sonra (yeniden açılışta, başka sekmede) aynı kalır. */
+export async function dailyPick(day: string, choose: (avoid?: string) => string | undefined): Promise<string | undefined> {
+  let id: string | undefined;
+  const ok = await write(['kv'], async (tx) => {
+    const K = tx.objectStore('kv');
+    const cur = (await K.get('daily')) as { day: string; id: string } | undefined;
+    if (cur?.day === day) { id = cur.id; return; }
+    id = choose(cur?.id);
+    if (id) await K.put({ day, id }, 'daily');
+  });
+  if (!ok) id = ((await (await db()).get('kv', 'daily')) as { day: string; id: string } | undefined)?.day === day ? id : choose();
+  return id;
 }
 
 // ---- Anahtar-değer --------------------------------------------------------
@@ -146,6 +246,7 @@ export async function saveCustomTemplate(t: Template) {
 }
 export async function deleteCustomTemplate(id: string) {
   await write(['custom', 'progress'], (tx) => Promise.all([tx.objectStore('custom').delete(id), tx.objectStore('progress').delete(id)]));
+  seenSec.delete(id); seenPainted.delete(id);
 }
 
 // ---- Sıfırlama (v0.5.0) ---------------------------------------------------
@@ -244,6 +345,7 @@ export async function importBackup(b: Backup): Promise<{ progress: number; custo
     }
     for (const [k, v] of Object.entries(b.kv ?? {})) {
       if (k === GEN_KEY) continue; // kuşak yedekten gelmez
+      if (k === 'journey') { await K.put(mergeJourney((await K.get(k)) as Journey | undefined, v as Journey), k); continue; }
       if (k === 'favorites' || k === 'surprises') {
         const cur = ((await K.get(k)) as string[] | undefined) ?? [];
         await K.put([...new Set([...cur, ...((v as string[]) ?? [])])], k);

@@ -55,6 +55,11 @@ export function isLoaded(t: Template): boolean {
   return !t.lazy || LOADED.has(t.id);
 }
 
+/** Bellekteki tam şablon (hücreleriyle); koleksiyon eseri yüklenmemişse undefined. */
+export function loadedTemplate(t: Template): Template | undefined {
+  return t.lazy ? LOADED.get(t.id) : t;
+}
+
 /** Hücreleriyle tam şablon. Koleksiyon şablonu ise dosyadan yüklenir (önbellekten, çevrimdışı da). */
 export async function ensureTemplate(t: Template): Promise<Template> {
   if (!t.lazy) return t;

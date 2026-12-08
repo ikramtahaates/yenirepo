@@ -8,6 +8,8 @@ import { Gallery } from './screens/Gallery';
 import { Settings } from './screens/Settings';
 import { Surprises } from './screens/Surprises';
 import { UpdateBanner } from './components/UpdateBanner';
+import { Journey } from './screens/Journey';
+import { Cheers } from './components/Cheers';
 
 // Atölye görüntü işleme kodunu içerir: yalnızca açıldığında yüklenir.
 const Workshop = lazy(() => import('./screens/Workshop').then((m) => ({ default: m.Workshop })));
@@ -22,6 +24,7 @@ function Router() {
     case 'galeri': return <Gallery initial={b} />;
     case 'ayarlar': return <Settings />;
     case 'surprizler': return <Surprises />;
+    case 'yolculuk': return <Journey />;
     case 'atolye': return <Suspense fallback={<div className="page muted">Atölye hazırlanıyor…</div>}><Workshop /></Suspense>;
     default: return <Home />;
   }
@@ -32,6 +35,7 @@ export function App() {
     <AppProvider>
       <Router />
       <UpdateBanner />
+      <Cheers />
     </AppProvider>
   );
 }

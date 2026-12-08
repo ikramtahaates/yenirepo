@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ensureTemplate, isLoaded, templateById } from '../../content/registry';
+import { ensureTemplate, loadedTemplate, templateById } from '../../content/registry';
 import type { Template } from '../../core/types';
 import { PaintSession, type SessionState } from '../../engine/PaintSession';
 import { deleteProgress, getProgress, requestPersistence } from '../../storage/db';
@@ -15,7 +15,8 @@ import { sectionsAvailable } from '../../imaging/profiles';
 
 export function Paint({ id }: { id: string }) {
   const meta = templateById(id);
-  const [full, setFull] = useState<Template | null>(meta && isLoaded(meta) ? meta : null);
+  // Yüklü koleksiyon eseri: hücresiz üst bilgi değil, bellekteki tam şablon (v0.6.0 düzeltmesi)
+  const [full, setFull] = useState<Template | null>((meta && loadedTemplate(meta)) ?? null);
   const [err, setErr] = useState('');
   /** Eser sıfırlanınca boyama ekranı sıfırdan kurulur (eski oturum kaydetmeden kapanmıştır). */
   const [gen, setGen] = useState(0);

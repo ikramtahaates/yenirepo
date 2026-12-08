@@ -1,5 +1,8 @@
-import { useMemo } from 'react';
-import { allTemplates, dailyTemplate, templatesOf } from '../../content/registry';
+import { useEffect, useMemo, useState } from 'react';
+import { allTemplates, templatesOf } from '../../content/registry';
+import { statusOf } from '../../content/pick';
+import { dayKey, pickDaily, streak } from '../../core/journey';
+import { dailyPick, getJourney } from '../../storage/db';
 import type { GameKind } from '../../core/types';
 import { Icon } from '../components/Icon';
 import { TemplateCard } from '../components/TemplateCard';
@@ -25,7 +28,24 @@ export function Home() {
     return { done: ts.filter((t) => progress.get(t.id)?.completedAt).length, total: ts.length };
   };
   const c = stat('color'), m = stat('monochrome');
-  const daily = dailyTemplate();
+  // Günün boyaması: gün içinde sabit (kaydedilir); gece yarısı geçince ya da uygulamaya dönünce yenilenir
+  const [today, setToday] = useState(dayKey());
+  useEffect(() => {
+    const tick = () => setToday(dayKey());
+    document.addEventListener('visibilitychange', tick);
+    const iv = window.setInterval(tick, 60_000);
+    return () => { document.removeEventListener('visibilitychange', tick); clearInterval(iv); };
+  }, []);
+  const [dailyId, setDailyId] = useState<string>();
+  const [streakNow, setStreakNow] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const pool = all.filter((t) => !t.custom).map((t) => ({ id: t.id, kind: t.kind, difficulty: t.difficulty, unlockDate: t.unlockDate }));
+    void dailyPick(today, (avoid) => pickDaily(today, pool, (id) => statusOf(progress.get(id)), avoid)).then((id) => alive && setDailyId(id));
+    void getJourney().then((j) => alive && setStreakNow(streak(j, today).current));
+    return () => { alive = false; };
+  }, [today, all]); // eslint-disable-line
+  const daily = dailyId ? all.find((t) => t.id === dailyId) : undefined;
   const special = todaySpecial(personal.specialDates);
   const hour = new Date().getHours();
   const hi = hour < 6 ? 'İyi geceler' : hour < 12 ? 'Günaydın' : hour < 18 ? 'Merhaba' : 'İyi akşamlar';
@@ -74,7 +94,10 @@ export function Home() {
 
       {daily && (
         <section className="section">
-          <div className="section-head"><h2>Günün boyaması</h2><span className="muted tiny">{new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</span></div>
+          <div className="section-head">
+            <h2>Günün boyaması</h2>
+            <button className="more" onClick={() => go('yolculuk')}>{streakNow > 0 ? `${streakNow} günlük seri · ` : ''}Yolculuğum ›</button>
+          </div>
           <div className="hscroll"><TemplateCard t={daily} p={progress.get(daily.id)} wide /></div>
         </section>
       )}
