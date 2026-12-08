@@ -227,3 +227,14 @@ kaydetmeden kapatır ve süren kaydı bekler; silme ondan sonra yapılır (Index
 sıfırlamada depolama katmanı yazmayı kapatır (`writesBlocked`), BroadcastChannel ile diğer sekmeler
 de kapatır ve yeniden yüklenir. Motora eklenen tek şey `discard()` (birkaç satır).
 
+**K-20 · Sekmeler arası kesin koruma: sıfırlama kuşağı.** Haber kanalı eşzamansızdır; haber
+ulaşmadan yazılan bir kayıt silinmiş veriyi geri getirebilirdi. Çözüm: `kv.__resetGen` sayacı.
+Sekme açılışta kuşağı okur (sayfa ömrü boyunca bir kez); **her** yazma (ilerleme, ayar, favori,
+Bize Özel eser, yedekten geri yükleme) verisiyle aynı `readwrite` işleminde kuşağı denetler, farklıysa
+işlemi iptal eder. Tam sıfırlama temizliği ve kuşak artışını tek işlemde yapar. IndexedDB çakışan
+işlemleri oluşturulma sırasıyla yürüttüğü için iki durum vardır: kayıt sıfırlamadan önce sıradaysa
+sıfırlama onu siler; sonraysa kuşak farkı nedeniyle reddedilir. Arada üçüncü bir durum yoktur;
+haberin zamanlaması önemsizleşir. Kuşak `kv` içinde tutuldu (ayrı mağaza değil): şema yükseltmesi,
+güncelleme anında açık eski bir pencere yüzünden yeni sürümün açılışını bekletebilirdi. Kuşak
+kullanıcı verisi sayılmaz; yedeğe girmez, yedekten gelmez.
+

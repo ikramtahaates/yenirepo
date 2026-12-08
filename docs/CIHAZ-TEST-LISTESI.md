@@ -205,4 +205,6 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
       isim, favoriler varsayılan; Bize Özel eserler gitti; 100 eser duruyor.
 - [ ] P9 Sıfırlamadan sonra uçak modunda uygulamayı aç: açılıyor, eserler açılıp boyanıyor.
 - [ ] P10 Aldığın yedeği geri yükle: ilerlemeler geri geliyor.
+- [ ] P11 (Mac/iPad Safari'de iki sekme) Bir sekmede eser boyarken diğerinde Uygulamayı sıfırla:
+      boyayan sekme kendiliğinden ana sayfaya dönüyor; uygulamayı yeniden açınca hiçbir ilerleme yok.
 

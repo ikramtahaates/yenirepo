@@ -2,8 +2,8 @@
 
 ## v0.5.0 — Sıfırlama
 
-**Birim: 162/162 ✓** (9 yeni) · **Uçtan uca: 160/160 ✓** (30 yeni) · **PWA güncelleme: 8/8 ✓**
-(v0.4.0 → v0.5.0, kayıtlar korunarak)
+**Birim: 169/169 ✓** (16 yeni) · **Uçtan uca: 162/162 ✓** (32 yeni) · **PWA güncelleme: 8/8 ✓ ×2**
+(yayındaki v0.4.0 → v0.5.0 ve v0.3.2 → v0.5.0, kayıtlar korunarak)
 
 > Uçtan uca testler Linux Chromium'da iPhone **emülasyonuyla**; gerçek cihaz testi **yapılmadı**.
 
@@ -12,12 +12,20 @@
   eserleri siler, şema kalır; özet sayıları doğru; sıfırlama öncesi yedek her şeyi geri getirir.
 - **Kayıt tutarlılığı:** sıfırlamadan sonra gelen kayıtlar yazılmaz; sıfırlamadan hemen önce
   başlamış kayıt da silinir; diğer sekmeye haber gider; yeniden açılışta normal kayıt sürer.
+- **Sekmeler arası (birim, her sekme ayrı modül kopyası, aynı veritabanı):** haber ulaşmadan yazmaya
+  çalışan sekmenin ilerleme / favori / ayar / Bize Özel kaydı reddediliyor ve sekme yeniden
+  başlatılıyor; BroadcastChannel hiç yokken de; 12 turluk eşzamanlı yarışta (sıfırlama, iki
+  sekmenin 18 kaydının arasında farklı sıralarda) her turda sonunda hiç veri kalmıyor; bağlantı
+  kopup yeniden açılsa da eski sekme yeni kuşağı benimsemiyor; eski sekmeden yedek geri yükleme
+  reddediliyor; kuşak yedeğe girmiyor ve yedekten geri alınamıyor; şema sürümü 1.
 - **Uçtan uca:** renkli (Vazgeç → veri yerinde; Sıfırla → 0, kayıt yok, yeniden açılışta 0),
   boyadıktan hemen sonra sıfırlama (bekleyen kayıt geri getirmiyor), siyah-beyaz, dört bölümlü
   (1. bölüm bitmişken → kayıt yok, bölüm seçimi yeniden), tamamlanmış (galeriden çıktı, favori
   korundu, gizemli adına döndü). Tam sıfırlama: en altta; 1. onay sayılarla listeliyor; Vazgeç
   güvenli; yanlış sözcükte düğme kapalı; sonra tüm kullanıcı verisi boş, tema ve ad varsayılan,
-  ikinci sekmedeki açık oturum ilerlemeyi geri getirmedi, 100 eser duruyor, 89 koleksiyon dosyası
+  ikinci sekmedeki açık oturum ilerlemeyi geri getirmedi; **haber kanalı kapatılmış üçüncü sekme**
+  sıfırlamadan sonra boyayıp kaydetmeye çalıştı → kayıt reddedildi, sekme kendiliğinden yeniden
+  başladı; 100 eser duruyor, 89 koleksiyon dosyası
   ve service worker önbellekte, internetsiz açılıp boyanıp kaydediliyor.
 
 ## v0.4.0 — Büyük Boyama Koleksiyonu

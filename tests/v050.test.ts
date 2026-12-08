@@ -1,6 +1,6 @@
 /** v0.5.0 — Sıfırlama: veri kaybı sınırları, kayıt tutarlılığı, gecikmiş kayıtların engellenmesi. */
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as db from '../src/storage/db';
 import type { Progress, Template } from '../src/core/types';
 import templates from '../src/content/generated/templates.json';
@@ -67,6 +67,7 @@ describe('uygulamayı sıfırla', () => {
     expect(await db.dataSummary()).toEqual({ progress: 0, completed: 0, custom: 0, favorites: 0 });
     const d = await db.db();
     expect([...d.objectStoreNames].sort()).toEqual(['custom', 'kv', 'progress']);
+    expect(d.version).toBe(1); // şema yükseltmesi yok
   });
 
   it('sıfırlamadan sonra gecikmiş kayıtlar (açık oturum, sayfa kapanışı) eski ilerlemeyi geri getiremez', async () => {
@@ -89,12 +90,16 @@ describe('uygulamayı sıfırla', () => {
   });
 
   it('diğer sekmeye haber verilir; o sekme de yazmayı kapatır', async () => {
+    vi.resetModules();
+    const B = await import('../src/storage/db'); // ayrı sekme
+    await B.db();
     const got: string[] = [];
-    const stop = db.onExternalReset(() => got.push('reset'));
+    const stop = B.onExternalReset(() => got.push('reset'));
     await db.resetAllData();
     await new Promise((r) => setTimeout(r, 50));
     stop();
     expect(got).toEqual(['reset']);
+    expect(B.writesAreBlocked()).toBe(true);
   });
 
   it('yeniden açılışta (yeni sekme) veritabanı boş ve yazılabilir: yeni ilerleme normal kaydedilir', async () => {
@@ -118,3 +123,113 @@ describe('uygulamayı sıfırla', () => {
     expect(await db.getFavorites()).toEqual(['c-uyuyan-kedi', 'k-c-4300726']);
   });
 });
+
+describe('diğer sekmelerden gecikmeli kayıt (sıfırlama kuşağı)', () => {
+  /** Ayrı bir sekme: depolama modülünün bağımsız bir kopyası, aynı veritabanı. */
+  async function tab() {
+    vi.resetModules();
+    const m = await import('../src/storage/db');
+    await m.db();
+    return m;
+  }
+
+  it('haber hiç ulaşmasa da: sıfırlamadan sonra diğer sekmenin kaydı yazılmaz ve sekme yeniden başlatılır', async () => {
+    await seed();
+    const B = await tab();
+    const stale: string[] = [];
+    B.onExternalReset(() => stale.push('yeniden yükle'));
+    await db.resetAllData();
+    // B haberi henüz almadı (BroadcastChannel eşzamansız); doğrudan yazmayı dener
+    expect(B.writesAreBlocked()).toBe(false);
+    await B.saveProgress(prog('c-balonlar', 99));
+    await B.kvSet('favorites', ['c-balonlar']);
+    await B.saveCustomTemplate({ ...(templates as Template[])[0], id: 'ozel-b' });
+    await B.toggleFavorite('x');
+    expect(await db.allProgress()).toEqual([]);
+    expect(await db.customTemplates()).toEqual([]);
+    expect(await db.getFavorites()).toEqual([]);
+    expect(B.writesAreBlocked()).toBe(true);
+    expect(stale.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('BroadcastChannel hiç yokken de koruma çalışır', async () => {
+    await seed();
+    const BC = globalThis.BroadcastChannel;
+    // @ts-expect-error: haber kanalı olmayan tarayıcı benzetimi
+    globalThis.BroadcastChannel = undefined;
+    try {
+      const B = await tab();
+      let stale = 0;
+      B.onExternalReset(() => stale++);
+      await db.resetAllData();
+      await new Promise((r) => setTimeout(r, 30));
+      await B.saveProgress(prog('k-c-4300726', 900, { sections: { enabled: true, active: 2 } }));
+      expect(await db.getProgress('k-c-4300726')).toBeUndefined();
+      expect(stale).toBe(1);
+    } finally { globalThis.BroadcastChannel = BC; }
+  });
+
+  it('eşzamanlı yarış: kayıtlar sıfırlamayla aynı anda sıraya girse de sonunda hiçbiri kalmaz', async () => {
+    for (let round = 0; round < 12; round++) {
+      await seed();
+      const B = await tab();
+      const C = await tab();
+      const jobs: Promise<unknown>[] = [];
+      for (let k = 0; k < 6; k++) {
+        if (k === round % 6) jobs.push(db.resetAllData());
+        jobs.push(B.saveProgress(prog(`b-${k}`, k + 1)), C.saveProgress(prog(`c-${k}`, k + 1)), B.kvSet('settings', { theme: 'dark' }));
+      }
+      await Promise.all(jobs);
+      // Sıfırlamadan sonra kaydı yazılmış sekme kalmamalı: önce yazılanlar silindi, sonra gelenler reddedildi
+      const left = await db.allProgress();
+      expect(left, `tur ${round}`).toEqual([]);
+      expect(await db.kvGet('settings', null), `tur ${round}`).toBeNull();
+      // sonraki tur için temiz başlangıç
+      (await db.db()).close(); db._resetDb();
+    }
+  });
+
+  it('sıfırlamadan sonra açılan yeni sekme yeni kuşakta normal yazar; eski sekme yazamaz', async () => {
+    const Old = await tab();
+    await db.resetAllData();
+    const Fresh = await tab();
+    await Fresh.saveProgress(prog('c-balonlar', 3));
+    await Old.saveProgress(prog('c-deniz-feneri', 7));
+    expect((await Fresh.allProgress()).map((p) => p.templateId)).toEqual(['c-balonlar']);
+  });
+
+  it('bağlantı kapanıp yeniden açılsa da eski sekme yeni kuşağı benimsemez', async () => {
+    const B = await tab();
+    await db.resetAllData();
+    // B'nin bağlantısı (ör. sürüm değişikliği isteğiyle) kapanır ve yeniden açılır
+    (await B.db()).close();
+    await new Promise<void>((ok) => { const r = indexedDB.open('renkli-anlar', 1); r.onsuccess = () => { r.result.close(); ok(); }; });
+    await B.saveProgress(prog('c-balonlar', 5));
+    expect(await db.getProgress('c-balonlar')).toBeUndefined();
+    expect(B.writesAreBlocked()).toBe(true);
+  });
+
+  it('eski sekmeden yedek geri yükleme reddedilir, veri karışmaz', async () => {
+    await seed();
+    const backup = await db.exportBackup(true);
+    const B = await tab();
+    await db.resetAllData();
+    await expect(B.importBackup(backup)).rejects.toThrow(/başka bir pencerede sıfırlandı/);
+    expect(await db.allProgress()).toEqual([]);
+  });
+
+  it('sıfırlama kuşağı kullanıcı verisi değildir: yedeğe girmez, yedekten de gelmez', async () => {
+    await seed();
+    await db.resetAllData();
+    (await db.db()).close(); db._resetDb();
+    const b = await db.exportBackup(true);
+    expect(Object.keys(b.kv)).toEqual([]);
+    expect(b.progress).toEqual([]);
+    expect(await db.kvGet(db.GEN_KEY, 0)).toBe(1);
+    // Kuşak taşıyan sahte bir yedek kuşağı geri alamaz
+    await db.importBackup({ ...b, kv: { [db.GEN_KEY]: 0, settings: { theme: 'dark' } } });
+    expect(await db.kvGet(db.GEN_KEY, 0)).toBe(1);
+    expect((await db.getSettings()).theme).toBe('dark');
+  });
+});
+

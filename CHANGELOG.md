@@ -21,6 +21,12 @@ v0.4.0 korunuyor: `claude/surum-v0.4.0` dalı. Boyama motoru ve tasarım değiş
   kayıt bitmeden silme yapılmaz — eski ilerleme geri gelemez.
 - Tam sıfırlamadan sonra sayfa yeniden yüklenene kadar hiçbir kayıt yazılmaz; açık diğer sekmeler
   haber alıp kaydetmeden yeniden başlar.
+- **Sıfırlama kuşağı:** her kayıt, verisiyle aynı IndexedDB işleminde kuşak numarasını denetler.
+  Sıfırlamadan sonra sıraya giren hiçbir kayıt — haberi geç alan, hiç almayan ya da tam o anda
+  kaydeden başka bir sekmeden bile — yazılamaz; o sekme farkı ilk kayıt denemesinde anlar ve
+  kaydetmeden yeniden başlar. Yedekten geri yükleme de tek işlemde ve aynı denetimle yapılır.
+- Kopan IndexedDB bağlantısı (iOS Safari'de arka planda görülebiliyor) yazma sırasında bir kez
+  yeniden açılır. Veritabanı şeması değişmedi (sürüm 1): güncellemede eski pencereler açılışı bekletmez.
 - Önizleme önbelleği artık güncelleme zamanını da anahtar alır: sıfırlanıp yeniden boyanan eserde
   eski önizleme dönmez.
 

@@ -1134,7 +1134,8 @@ async function tap(cdp, p) {
 const idb = (page) => page.evaluate(async () => {
   const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
   const q = (store, fn) => new Promise((ok) => { const x = d.transaction(store).objectStore(store)[fn](); x.onsuccess = () => ok(x.result); });
-  const r = { progress: await q('progress', 'getAll'), kv: await q('kv', 'getAllKeys'), custom: (await q('custom', 'getAll')).length };
+  // "__resetGen": sıfırlama kuşağı (kullanıcı verisi değil)
+  const r = { progress: await q('progress', 'getAll'), kv: (await q('kv', 'getAllKeys')).filter((k) => k !== '__resetGen'), custom: (await q('custom', 'getAll')).length };
   const fav = await new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get('favorites'); x.onsuccess = () => ok(x.result ?? []); });
   d.close();
   return { ...r, fav };
@@ -1297,15 +1298,21 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
     d.close();
   }, ozel);
   await page.reload();
-  // İkinci sekme: açık bir boyama oturumu (kaydedilmemiş son dokunuşla)
+  // İkinci sekme: açık bir boyama oturumu (kaydedilmemiş son dokunuşla), haber kanalı açık
   const page2 = await ctx.newPage();
   const cdp2 = await ctx.newCDPSession(page2);
   await openWork(page2, 'c-deniz-feneri', 36);
   await tapPaint(page2, cdp2, 0);
   await page2.waitForTimeout(1000);
   await tapPaint(page2, cdp2, 1); // bu kayıt zamanlayıcıda bekliyor
+  // Üçüncü sekme: haber kanalı (BroadcastChannel) HİÇ YOK — sıfırlamadan haberi olmayacak
+  const page3 = await ctx.newPage();
+  await page3.addInitScript(() => { delete window.BroadcastChannel; });
+  const cdp3 = await ctx.newCDPSession(page3);
+  await openWork(page3, 'c-gunbatimi-daglar', 48);
+  await page3.evaluate(() => { window.__eskiSekme = true; });
   const before = await idb(page);
-  check('v0.5.0 Hazırlık: kişisel veriler mevcut', before.progress.length === 2 && before.custom === 1 && before.kv.includes('settings') && before.kv.includes('personal') && before.fav.length === 1,
+  check('v0.5.0 Hazırlık: kişisel veriler mevcut', before.progress.length >= 2 && before.custom === 1 && before.kv.includes('settings') && before.kv.includes('personal') && before.fav.length === 1,
     `${before.progress.length} ilerleme, ${before.custom} özel, kv=${before.kv}`);
 
   await page.goto(`${BASE}/#/ayarlar`);
@@ -1318,9 +1325,9 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.screenshot({ path: `${SHOTS}/v050-uygulamayi-sifirla-1.png` });
   const t1 = await page.locator('.modal').innerText();
   check('v0.5.0 1. onay: silinecekler sayılarıyla, korunanlar ayrıca listeleniyor',
-    /2\s*eserdeki ilerleme/.test(t1) && /1\s*Bize Özel/.test(t1) && /1\s*favori/.test(t1) && /Ayarlar/.test(t1) && /kişiselleştirme/.test(t1) && /Yerleşik 100 eser/.test(t1), t1.replace(/\n/g, ' ').slice(0, 220));
+    /[23]\s*eserdeki ilerleme/.test(t1) && /1\s*Bize Özel/.test(t1) && /1\s*favori/.test(t1) && /Ayarlar/.test(t1) && /kişiselleştirme/.test(t1) && /Yerleşik 100 eser/.test(t1), t1.replace(/\n/g, ' ').slice(0, 220));
   await page.click('.modal button:has-text("Vazgeç")');
-  check('v0.5.0 1. onayda Vazgeç: veri silinmedi', (await idb(page)).progress.length === 2);
+  check('v0.5.0 1. onayda Vazgeç: veri silinmedi', (await idb(page)).progress.length === before.progress.length);
   await page.click('.btn.danger:has-text("Sıfırla")');
   await page.click('.modal button:has-text("Devam et")');
   await page.waitForSelector('.modal h2:has-text("Son onay")');
@@ -1329,7 +1336,7 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.fill('.reset-confirm', 'SİL');
   const disabled1 = await delBtn.isDisabled();
   await page.screenshot({ path: `${SHOTS}/v050-uygulamayi-sifirla-2.png` });
-  check('v0.5.0 2. onay: doğru sözcük yazılmadan silme düğmesi kapalı', disabled0 && disabled1 && (await idb(page)).progress.length === 2);
+  check('v0.5.0 2. onay: doğru sözcük yazılmadan silme düğmesi kapalı', disabled0 && disabled1 && (await idb(page)).progress.length === before.progress.length);
   await page.fill('.reset-confirm', 'sıfırla'); // küçük harf de kabul (Türkçe büyük harf: SIFIRLA)
   check('v0.5.0 2. onay: "sıfırla" yazınca düğme açılıyor', !(await delBtn.isDisabled()));
   await Promise.all([page.waitForEvent('load', { timeout: 15000 }), delBtn.click()]);
@@ -1339,6 +1346,17 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   check('v0.5.0 Tam sıfırlama: ilerleme, ayar, favori, kişiselleştirme ve Bize Özel eserler silindi', after.progress.length === 0 && after.custom === 0 && after.kv.length === 0, `kv=${after.kv} ilerleme=${after.progress.length}`);
   check('v0.5.0 Tam sıfırlama sonrası ana sayfa, varsayılan tema ve ad', page.url().endsWith('#/') && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light' && (await page.locator('text=Test Adı').count()) === 0);
   check('v0.5.0 Diğer sekmedeki açık oturum ilerlemeyi geri getirmedi', !(await progOf(page2, 'c-deniz-feneri')) && (await idb(page2)).progress.length === 0);
+  // Haber almayan eski sekme sıfırlamadan SONRA boyamaya devam eder ve kaydetmeye çalışır
+  const stillOld = await page3.evaluate(() => window.__eskiSekme === true && !!window.__paintSession);
+  await tapPaint(page3, cdp3, 0); await tapPaint(page3, cdp3, 1);
+  await page3.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // anında kayıt denemesi
+  await page3.waitForTimeout(2500);
+  const after3 = await idb(page);
+  const reloaded3 = await page3.evaluate(() => window.__eskiSekme !== true).catch(() => true);
+  check('v0.5.0 Haberi hiç almayan sekmenin sıfırlamadan sonraki kaydı reddedildi', stillOld && after3.progress.length === 0 && after3.kv.length === 0, `ilerleme=${after3.progress.length} kv=${after3.kv}`);
+  check('v0.5.0 Eski sekme farkı ilk kayıt denemesinde anlayıp kaydetmeden yeniden başladı', reloaded3);
+  await page3.waitForTimeout(800);
+  await page3.close();
   await page.goto(`${BASE}/#/dunya/color`);
   await page.waitForSelector('.tcard');
   const allCards = await page.locator('.tcard').count();
