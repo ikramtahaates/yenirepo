@@ -6,7 +6,7 @@ Tek bir PWA içinde iki oyun modu vardır:
 | | Renkli Dünya | Siyah Beyaz Dünya |
 |---|---|---|
 | Mekanik | Numaralı piksel karelere doğru rengi yerleştir | Numaralı hücrelere doğru sembolü (• / \ × ✳ ■) yerleştir |
-| Giriş | Dokun, sürükle, Apple Pencil | Dokun/sürükle **veya kalemle sembolü kendin çiz** (tanıma) |
+| Giriş | **Akıllı manuel boyama** (kalem izi gerçekten boyar, %85'te otomatik tamamlanır) veya dokunarak doldurma | Kalemle **sembolü kendin çiz** (geometrik eşleştirme) veya dokunarak yerleştir |
 | Sonuç | Canlı piksel illüstrasyon | Uzaktan gri ton, yakından gerçek mürekkep sembolleri |
 
 Fotoğraflar **Atölye**'de cihaz üzerinde otomatik olarak her iki türe de dönüştürülür.

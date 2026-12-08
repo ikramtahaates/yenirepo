@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Settings as S } from '../../core/types';
+import { AUTO_FILL_LEVELS, type Settings as S } from '../../core/types';
 import { exportBackup, importBackup, requestPersistence } from '../../storage/db';
 import { Icon } from '../components/Icon';
 import { back, go } from '../router';
@@ -76,11 +76,50 @@ export function Settings() {
         <Toggle k="haptics" label="Titreşim" hint="iPhone'da tarayıcı titreşimi desteklemez" />
       </Group>
 
-      <Group title="Kalem ve Siyah Beyaz Dünya">
-        <Toggle k="penPansWithFinger" label="Kalemle çizerken parmak kaydırır" hint="Apple Pencil algılanınca tek parmak ekranı taşır" />
-        <Toggle k="keepHandInk" label="El çizimimi koru" hint="Kapalıysa çizimin düzgün sembole dönüşür" />
+      <Group title="Boyama yöntemi">
+        <div className="item">
+          <span className="lbl">Varsayılan yöntem<small>Boyama ekranından da tek dokunuşla değişir; seçimin kaydedilir</small></span>
+          <div className="segmented">
+            {([['auto', 'Otomatik'], ['brush', 'Boya'], ['tap', 'Dokun']] as [S['inputMode'], string][]).map(([k, l]) => (
+              <button key={k} className={settings.inputMode === k ? 'on' : ''} onClick={() => setSettings({ inputMode: k })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="item" style={{ flexWrap: 'wrap' }}>
+          <span className="lbl">Otomatik tamamlama<small>Hücre bu oranda boyanınca kendiliğinden dolar (monokromda çizim toleransı)</small></span>
+          <div className="segmented">
+            {AUTO_FILL_LEVELS.map((l) => (
+              <button key={l.value} className={settings.autoFill === l.value ? 'on' : ''} onClick={() => setSettings({ autoFill: l.value })} title={l.hint}>{l.label}</button>
+            ))}
+          </div>
+        </div>
         <label className="item">
-          <span className="lbl">Kalem kalınlığı<small>Çizim sırasında görünen mürekkep</small></span>
+          <span className="lbl">Fırça kalınlığı<small>Hücre boyutuna oranla; yakınlaştırmadan bağımsız</small></span>
+          <input type="range" min={0.2} max={0.8} step={0.02} value={settings.brushSize} style={{ maxWidth: 140 }} onChange={(e) => setSettings({ brushSize: Number(e.target.value) })} />
+        </label>
+        <Toggle k="pressure" label="Basınç hassasiyeti" hint="Apple Pencil'a bastıkça fırça kalınlaşır (destekleyen cihazlarda)" />
+        <div className="item">
+          <span className="lbl">Yalnızca kalem<small>Açıkken parmaklar boyamaz; yalnızca kaydırır ve yakınlaştırır</small></span>
+          <div className="segmented">
+            {([['auto', 'Otomatik'], ['on', 'Açık'], ['off', 'Kapalı']] as [S['pencilOnly'], string][]).map(([k, l]) => (
+              <button key={k} className={settings.pencilOnly === k ? 'on' : ''} onClick={() => setSettings({ pencilOnly: k })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="item">
+          <span className="lbl">Palet konumu<small>Geniş ekranlarda (tablet yatay) sağ veya sol kenar</small></span>
+          <div className="segmented">
+            {([['bottom', 'Alt'], ['left', 'Sol'], ['right', 'Sağ']] as [S['paletteSide'], string][]).map(([k, l]) => (
+              <button key={k} className={settings.paletteSide === k ? 'on' : ''} onClick={() => setSettings({ paletteSide: k })}>{l}</button>
+            ))}
+          </div>
+        </div>
+      </Group>
+
+      <Group title="Siyah Beyaz Dünya">
+        <Toggle k="keepHandInk" label="El çizimimi koru" hint="Kapalıysa tanınan çizim düzgün sembole dönüşür" />
+        <label className="item">
+          <span className="lbl">Mürekkep kalınlığı<small>El çizimi çizgilerinin kalınlığı</small></span>
           <input type="range" min={0.6} max={2} step={0.1} value={settings.penWidth} style={{ maxWidth: 140 }} onChange={(e) => setSettings({ penWidth: Number(e.target.value) })} />
         </label>
         <label className="item">

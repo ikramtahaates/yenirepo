@@ -1,16 +1,25 @@
 /**
- * Boyama oturumu: Board + Renderer + InputController + kayıt + kalem tanıma.
+ * Boyama oturumu: Board + Renderer + InputController + kayıt + giriş yöntemleri.
  * React arayüzü bu sınıfa abone olur; motor React'tan bağımsızdır.
+ *
+ * Giriş yöntemleri (aynı motor, istenildiği an değiştirilebilir, ilerleme korunur):
+ *  - 'brush' (varsayılan, tablet): AKILLI MANUEL BOYAMA
+ *      renkli   → fırça izi, seçili numaradaki uygun hücrelerin alt piksel maskelerine
+ *                 kırpılarak işlenir; doluluk eşiğinde (%85) hücre otomatik tamamlanır.
+ *      monokrom → el çizimi uygun hücrelere kırpılır, beklenen sembolle geometrik
+ *                 olarak karşılaştırılır; yeterli benzerlikte otomatik tamamlanır.
+ *  - 'tap' (varsayılan, telefon): DOKUNARAK DOLDURMA — dokunulan/sürüklenen uygun
+ *      hücre tamamen dolar (monokromda sembol yerleşir).
  */
 import { decodeBits, decodeTemplate, encodeBits } from '../core/codec';
-import type { InkStroke, Progress, Settings, Template } from '../core/types';
+import type { InkStroke, InputMode, Progress, Settings, Template } from '../core/types';
 import { saveProgress } from '../storage/db';
-import { recognize, type Stroke } from '../modes/mono/recognizer';
-import { SYMBOL_SYSTEMS } from '../modes/mono/symbols';
+import { matchSymbol, recognize, toleranceFor, type Stroke } from '../modes/mono/recognizer';
 import { Board } from './Board';
+import { deviceDefaultMode } from './device';
 import { feedback } from './feedback';
-import { InputController } from './InputController';
-import { createPainter } from './painters';
+import { InputController, type InputPoint } from './InputController';
+import { createPainter, MonoPainter } from './painters';
 import { Renderer, type RenderTheme } from './Renderer';
 
 export interface SessionState {
@@ -21,11 +30,14 @@ export interface SessionState {
   complete: boolean;
   canUndo: boolean;
   mystery: boolean;
-  drawMode: boolean;
+  inputMode: InputMode;
   lastRecognition: string | null;
   usingPen: boolean;
   justCompleted: boolean;
+  partialCells: number;
 }
+
+const SYMBOL_CHARS: Record<string, string> = { dot: '•', slash: '/', backslash: '\\', cross: '×', star: '✳', fill: '■' };
 
 export class PaintSession {
   readonly board: Board;
@@ -37,13 +49,20 @@ export class PaintSession {
   private saveTimer = 0;
   private lastActive = performance.now();
   private settings: Settings;
-  private drawMode = false;
-  private pending: { cell: number; strokes: number[][] } | null = null;
-  private pendingTimer = 0;
+  private inputMode: InputMode;
   private lastRecognition: string | null = null;
   private justCompleted = false;
   private destroyed = false;
-  readonly drawable: boolean;
+  /** Dokunarak doldurma: sürüklemede son hücre. */
+  private lastCell = -1;
+  private strokeStartCell = -1;
+  /** Fırça: son örnek (hücre uzayı) ve yarıçap. */
+  private last: { x: number; y: number; r: number } | null = null;
+  /** Monokrom çizim: bu darbede açık olan hücre parçaları. */
+  private openPieces = new Set<number>();
+  private touchedAt = new Map<number, number>();
+  private evalTimer = 0;
+  readonly drawable = true;
 
   constructor(canvas: HTMLCanvasElement, template: Template, progress: Progress | undefined, settings: Settings) {
     this.template = template;
@@ -51,30 +70,38 @@ export class PaintSession {
     const dec = decodeTemplate(template);
     const painted = progress ? decodeBits(progress.painted, dec.cells.length) : undefined;
     this.board = new Board(dec, painted);
+    this.board.threshold = settings.autoFill;
     if (progress?.ink) for (const [k, v] of Object.entries(progress.ink)) this.board.ink.set(Number(k), v);
+    this.board.importMasks(progress?.masks);
+    this.board.importPending(progress?.pending);
     const now = Date.now();
     this.progress = progress ?? {
       templateId: template.id, kind: template.kind, painted: '', paintedCount: 0, total: dec.total,
       seconds: 0, mystery: settings.mysteryDefault || !!template.hidden, startedAt: now, updatedAt: now,
     };
-    this.drawable = template.kind === 'monochrome' && !!SYMBOL_SYSTEMS[template.symbolSet]?.drawable;
-    this.drawMode = this.drawable && settings.monoInput === 'draw';
+    this.inputMode = settings.inputMode === 'auto' ? deviceDefaultMode() : settings.inputMode;
 
     const painter = createPainter(template);
     const label = template.kind === 'color' ? (i: number) => String(i + 1) : (i: number) => String(i);
     this.renderer = new Renderer(canvas, this.board, painter, label);
     this.renderer.opts = { mystery: this.progress.mystery, gray: settings.monoPreview === 'gray' && this.board.complete };
-    this.renderer.liveInkWidth = settings.penWidth;
+    this.renderer.inkWidth = 0.09 * settings.penWidth;
     this.applyTheme();
     this.renderer.rebuild();
-    const first = this.board.remaining.findIndex((r) => r > 0);
+    const saved = progress?.selected;
+    const first = saved !== undefined && this.board.remaining[saved] > 0 ? saved : this.board.remaining.findIndex((r) => r > 0);
     this.renderer.setSelected(Math.max(0, first));
+    if (this.board.complete) this.renderer.showGuides = false;
 
     feedback.sound = settings.sound;
     feedback.haptics = settings.haptics;
 
     this.board.events = {
       onCellsChanged: (cells) => this.renderer.updateCells(cells),
+      onCellsCompleted: (cells, auto) => {
+        if (auto) this.renderer.popCells(cells);
+        feedback.paint();
+      },
       onPaletteDone: (idx) => {
         feedback.colorDone();
         if (this.settings.autoAdvance && !this.board.complete) {
@@ -87,27 +114,13 @@ export class PaintSession {
     };
 
     this.input = new InputController(canvas, this.renderer.vp, {
-      paintStart: () => this.board.beginStroke(),
-      paintCell: (i) => {
-        if (this.board.complete) return;
-        if (this.board.tryPaint(i, this.renderer.selected)) { feedback.paint(); this.touchActive(); }
-      },
-      paintEnd: (tapCell) => {
-        const n = this.board.strokeLength;
-        this.board.endStroke();
-        if (tapCell !== null && n === 0 && this.board.isPaintable(tapCell)) {
-          this.renderer.flashWrong(tapCell);
-          feedback.wrong();
-        }
-        if (n) this.changed();
-        else this.emit();
-      },
-      paintRevert: () => { this.board.revertStroke(); this.emit(); },
-      drawPoint: (x, y, first) => this.drawPoint(x, y, first),
-      drawEnd: () => this.drawEnd(),
+      strokeStart: (pt) => this.strokeStart(pt),
+      strokeMove: (pts) => this.strokeMove(pts),
+      strokeEnd: (moved) => this.strokeEnd(moved),
+      strokeRevert: () => { this.board.revertStroke(); this.last = null; this.openPieces.clear(); this.emit(); },
+      hover: (pt) => this.hover(pt),
       viewChanged: () => this.renderer.viewMoved(),
-      drawMode: () => this.drawMode && !this.board.complete,
-      penPansWithFinger: () => this.settings.penPansWithFinger,
+      fingersPanOnly: (penSeen) => this.settings.pencilOnly === 'on' || (this.settings.pencilOnly === 'auto' && penSeen && this.inputMode === 'brush'),
     });
 
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -133,10 +146,11 @@ export class PaintSession {
       complete: this.board.complete,
       canUndo: this.board.canUndo(),
       mystery: this.progress.mystery,
-      drawMode: this.drawMode,
+      inputMode: this.inputMode,
       lastRecognition: this.lastRecognition,
       usingPen: this.input.usingPen,
       justCompleted: this.justCompleted,
+      partialCells: this.board.masks.size + this.board.pending.size,
     };
   }
 
@@ -152,7 +166,9 @@ export class PaintSession {
       grid: v('--grid', 'rgba(60,50,70,0.16)'),
       number: '#6b6475',
       highlight: v('--highlight', 'rgba(150,120,210,0.38)'),
+      dim: v('--dim', 'rgba(128,120,134,0.62)'),
       accent: v('--accent', '#c58ab0'),
+      ink: '#211d24',
       dark: document.documentElement.dataset.theme === 'dark',
     };
     this.renderer.theme = theme;
@@ -164,19 +180,34 @@ export class PaintSession {
     this.settings = s;
     feedback.sound = s.sound;
     feedback.haptics = s.haptics;
-    this.renderer.liveInkWidth = s.penWidth;
+    this.board.threshold = s.autoFill;
+    this.renderer.inkWidth = 0.09 * s.penWidth;
+    if (s.inputMode !== 'auto' && s.inputMode !== this.inputMode) this.setInputMode(s.inputMode);
     const gray = s.monoPreview === 'gray' && this.board.complete;
     if (gray !== !!this.renderer.opts.gray) { this.renderer.opts = { ...this.renderer.opts, gray }; this.renderer.rebuild(); }
+    this.emit();
   }
 
   // ---- eylemler ----------------------------------------------------------------
   select(i: number) {
+    this.flushPendingEvaluation();
     this.renderer.setSelected(i);
+    this.progress.selected = i;
+    this.emit();
+  }
+
+  setInputMode(m: InputMode) {
+    this.flushPendingEvaluation();
+    this.inputMode = m;
+    this.renderer.cursor = null;
+    this.renderer.invalidate();
     this.emit();
   }
 
   undo() {
     if (!this.board.canUndo()) return;
+    clearTimeout(this.evalTimer);
+    this.touchedAt.clear();
     this.board.undo();
     this.changed();
   }
@@ -195,7 +226,7 @@ export class PaintSession {
     const i = this.board.findNearest(sel, c.cx, c.cy);
     if (i < 0) return;
     const x = i % this.board.w, y = (i / this.board.w) | 0;
-    this.renderer.animateTo(vp.centerOn(x, y, Math.max(vp.scale, 30)));
+    this.renderer.animateTo(vp.centerOn(x, y, Math.max(vp.scale, this.inputMode === 'brush' ? 56 : 30)));
     setTimeout(() => this.renderer.pulseAt(i), 300);
     this.emit();
   }
@@ -207,11 +238,6 @@ export class PaintSession {
     this.changed();
   }
 
-  setDrawMode(on: boolean) {
-    this.drawMode = on && this.drawable;
-    this.emit();
-  }
-
   fit() {
     const vp = this.renderer.vp;
     this.renderer.animateTo(vp.centerOn((this.board.w - 1) / 2, (this.board.h - 1) / 2, vp.fitScale()), 300);
@@ -219,64 +245,187 @@ export class PaintSession {
 
   zoom(f: number) {
     const vp = this.renderer.vp;
-    this.renderer.animateTo({ ...vp.centerOn(vp.toCell(vp.viewW / 2, vp.viewH / 2).cx - 0.5, vp.toCell(vp.viewW / 2, vp.viewH / 2).cy - 0.5, vp.scale * f) }, 220);
+    const c = vp.toCell(vp.viewW / 2, vp.viewH / 2);
+    this.renderer.animateTo(vp.centerOn(c.cx - 0.5, c.cy - 0.5, vp.scale * f), 220);
   }
 
-  // ---- kalemle çizim (monokrom) --------------------------------------------------
-  private drawPoint(x: number, y: number, first: boolean) {
+  /** Kayıtlı görünümü (yakınlaştırma + konum) geri yükler; ilk boyutlandırmadan sonra çağrılır. */
+  restoreView() {
+    const v = this.progress.view;
+    if (!v || this.board.complete) return;
     const vp = this.renderer.vp;
-    if (first) {
-      const cell = vp.cellIndexAt(x, y);
-      if (this.pending && this.pending.cell !== cell) this.finalizeDrawing();
-      clearTimeout(this.pendingTimer);
-      if (!this.pending) this.pending = { cell, strokes: [] };
-      this.pending.strokes.push([x, y]);
-    } else if (this.pending) {
-      const st = this.pending.strokes[this.pending.strokes.length - 1];
-      st.push(x, y);
+    const t = vp.centerOn(v.cx - 0.5, v.cy - 0.5, vp.fitScale() * v.zoom);
+    vp.scale = t.scale; vp.tx = t.tx; vp.ty = t.ty;
+    vp.clamp();
+    this.renderer.viewMoved();
+  }
+
+  // ---- giriş akışı ----------------------------------------------------------------
+  private brushRadius(p: number): number {
+    const vp = this.renderer.vp;
+    let r = this.settings.brushSize / 2;
+    if (this.settings.pressure && p !== 0.5) r *= 0.45 + 1.1 * p; // Apple Pencil basıncı
+    return Math.max(r, 1.5 / vp.scale); // çok uzaktayken bile en az ~3 px'lik iz
+  }
+
+  private strokeStart(pt: InputPoint) {
+    if (this.board.complete) return;
+    this.renderer.cursor = null;
+    this.board.beginStroke();
+    const vp = this.renderer.vp;
+    const c = vp.toCell(pt.x, pt.y);
+    this.strokeStartCell = vp.cellIndexAt(pt.x, pt.y);
+    if (this.inputMode === 'tap') {
+      this.lastCell = this.strokeStartCell;
+      if (this.lastCell >= 0) this.board.tryPaint(this.lastCell, this.renderer.selected);
+      return;
     }
-    this.renderer.liveInk = this.pending?.strokes ?? [];
-    this.renderer.invalidate();
+    if (this.template.kind === 'monochrome') {
+      // Uzun süredir dokunulmayan hücreleri şimdi değerlendir (darbe başlamadan önce)
+      const now = performance.now();
+      const stale = [...this.touchedAt].filter(([, t]) => now - t > 900).map(([i]) => i);
+      clearTimeout(this.evalTimer);
+      this.openPieces.clear();
+      this.last = { x: c.cx, y: c.cy, r: 0 };
+      this.inkSegment(c.cx, c.cy, c.cx, c.cy);
+      for (const i of stale) if (!this.openPieces.has(i)) this.evaluateCell(i);
+    } else {
+      const r = this.brushRadius(pt.p);
+      this.last = { x: c.cx, y: c.cy, r };
+      this.board.stampSegment(c.cx, c.cy, r, c.cx, c.cy, r, this.renderer.selected);
+    }
   }
 
-  private drawEnd() {
-    clearTimeout(this.pendingTimer);
-    this.pendingTimer = window.setTimeout(() => this.finalizeDrawing(), 650);
-  }
-
-  private finalizeDrawing() {
-    clearTimeout(this.pendingTimer);
-    const p = this.pending;
-    this.pending = null;
-    this.renderer.liveInk = [];
-    this.renderer.invalidate();
-    if (!p || p.cell < 0 || this.template.kind !== 'monochrome') return;
+  private strokeMove(pts: InputPoint[]) {
+    if (this.board.complete || !this.board.strokeActive) return;
     const vp = this.renderer.vp;
-    const cx = p.cell % this.board.w, cy = (p.cell / this.board.w) | 0;
-    const strokes: Stroke[] = p.strokes.map((s) => {
-      const pts = [];
-      for (let k = 0; k < s.length; k += 2) pts.push({ x: (s[k] - vp.tx) / vp.scale - cx, y: (s[k + 1] - vp.ty) / vp.scale - cy });
-      return pts;
-    });
-    const res = recognize(strokes);
-    const names: Record<string, string> = { dot: '•', slash: '/', backslash: '\\', cross: '×', star: '✳', fill: '■' };
-    this.lastRecognition = res.symbol ? names[res.symbol] : '?';
-    if (!this.board.isPaintable(p.cell)) { this.emit(); return; }
-    const target = this.board.cells[p.cell];
-    const want = this.template.palette[target] as { symbol: string };
-    if (res.symbol && res.symbol === want.symbol) {
-      const ink: InkStroke[] | undefined = this.settings.keepHandInk
-        ? strokes.map((s) => simplify(s).flatMap((q) => [clamp255(q.x * 255), clamp255(q.y * 255)]))
-        : undefined;
-      this.board.tryPaint(p.cell, target, ink);
-      feedback.paint();
+    if (this.inputMode === 'tap') {
+      for (const pt of pts) {
+        const i = vp.cellIndexAt(pt.x, pt.y);
+        if (i >= 0 && i !== this.lastCell) { this.lastCell = i; this.board.tryPaint(i, this.renderer.selected); }
+      }
+      return;
+    }
+    for (const pt of pts) {
+      const c = vp.toCell(pt.x, pt.y);
+      if (!this.last) continue;
+      if (this.template.kind === 'monochrome') {
+        this.inkSegment(this.last.x, this.last.y, c.cx, c.cy);
+        this.last = { x: c.cx, y: c.cy, r: 0 };
+      } else {
+        const r = this.brushRadius(pt.p);
+        this.board.stampSegment(this.last.x, this.last.y, this.last.r, c.cx, c.cy, r, this.renderer.selected);
+        this.last = { x: c.cx, y: c.cy, r };
+      }
+    }
+  }
+
+  private strokeEnd(moved: boolean) {
+    if (!this.board.strokeActive) return;
+    const n = this.board.strokeLength;
+    this.board.endStroke();
+    this.last = null;
+    this.openPieces.clear();
+    // Dokunuş hiçbir şey yapmadıysa ve gri / yanlış hücreye dokunulduysa hafif uyarı
+    if (!moved && !n && this.board.isPaintable(this.strokeStartCell)) {
+      this.renderer.flashWrong(this.strokeStartCell);
+      feedback.wrong();
+    }
+    if (this.template.kind === 'monochrome' && this.inputMode === 'brush') {
+      clearTimeout(this.evalTimer);
+      this.evalTimer = window.setTimeout(() => this.flushPendingEvaluation(), 600);
+    }
+    if (n) { this.touchActive(); this.changed(); } else this.emit();
+  }
+
+  private hover(pt: { x: number; y: number } | null) {
+    if (!pt || this.inputMode !== 'brush' || this.board.complete) {
+      if (this.renderer.cursor) { this.renderer.cursor = null; this.renderer.invalidate(); }
+      return;
+    }
+    const s = this.renderer.vp.scale;
+    const r = this.template.kind === 'monochrome' ? Math.max(1.5, (s * this.renderer.inkWidth) / 2) : this.brushRadius(0.5) * s;
+    this.renderer.cursor = { x: pt.x, y: pt.y, r };
+    this.renderer.invalidate();
+  }
+
+  /**
+   * Monokrom el çizimi: A→B parçasını kapsadığı her UYGUN hücrenin sınırına kırpar
+   * (Liang–Barsky) ve o hücrenin bekleyen çizgisine ekler. Aynı numaralı komşu
+   * hücreler bağımsız değerlendirilir.
+   */
+  private inkSegment(ax: number, ay: number, bx: number, by: number) {
+    const sel = this.renderer.selected;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx))), x1 = Math.min(this.board.w - 1, Math.floor(Math.max(ax, bx)));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by))), y1 = Math.min(this.board.h - 1, Math.floor(Math.max(ay, by)));
+    const touched = new Set<number>();
+    const q = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = y * this.board.w + x;
+        if (!this.board.isEligible(i, sel)) continue;
+        const seg = clipSegment(ax - x, ay - y, bx - x, by - y);
+        if (!seg) continue;
+        const u0 = q(seg[0]), v0 = q(seg[1]), u1 = q(seg[2]), v1 = q(seg[3]);
+        if (this.openPieces.has(i)) {
+          if (u1 !== u0 || v1 !== v0) this.board.extendPendingStroke(i, [u1, v1]);
+        } else {
+          this.board.addPendingStroke(i, u0 === u1 && v0 === v1 ? [u0, v0] : [u0, v0, u1, v1]);
+          this.openPieces.add(i);
+        }
+        touched.add(i);
+        this.touchedAt.set(i, performance.now());
+      }
+    // Bu parçada dokunulmayan hücreler kapanır: geri girilirse yeni çizgi başlar
+    for (const i of this.openPieces) if (!touched.has(i)) this.openPieces.delete(i);
+    if (touched.size) this.renderer.invalidate();
+  }
+
+  /** Bekleyen tüm el çizimlerini beklenen sembolle karşılaştırır. */
+  private flushPendingEvaluation() {
+    clearTimeout(this.evalTimer);
+    for (const i of [...this.touchedAt.keys()]) this.evaluateCell(i);
+  }
+
+  private evaluateCell(i: number) {
+    this.touchedAt.delete(i);
+    const strokes = this.board.pending.get(i);
+    if (!strokes?.length || !this.board.isPaintable(i) || this.template.kind !== 'monochrome') return;
+    const painter = this.renderer.painter as MonoPainter;
+    const sym = painter.symbols[this.board.cells[i]];
+    // Sıyırma: komşu hücreye çizilirken bu hücrenin köşesinden/kenarından geçen kısa
+    // parçalar (sınırdan girip çıkan, < 0,25 hücre) kasıtlı çizim sayılmaz.
+    const pts: Stroke[] = strokes
+      .filter((st) => !isGrazing(st))
+      .map((st) => {
+        const out = [];
+        for (let k = 0; k < st.length; k += 2) out.push({ x: st[k] / 255, y: st[k + 1] / 255 });
+        return out;
+      });
+    if (!pts.length) { this.board.clearPending(i); return; }
+    const res = matchSymbol(pts, sym.id, sym.prims, toleranceFor(this.board.threshold));
+    if (res.accepted) {
+      this.lastRecognition = `✓ ${SYMBOL_CHARS[sym.id] ?? sym.name}`;
+      const ink: InkStroke[] | undefined = this.settings.keepHandInk && sym.id !== 'fill' ? strokes : undefined;
+      this.board.completeRecognized(i, ink);
       this.touchActive();
       this.changed();
-    } else {
-      this.renderer.flashWrong(p.cell);
-      feedback.wrong();
-      this.emit();
+      return;
     }
+    // Açıkça başka bir sembol çizildiyse nazikçe uyar; değilse kullanıcı eklemeye devam edebilir
+    const cls = recognize(pts);
+    if (cls.symbol && cls.confidence >= 0.8 && cls.symbol !== sym.id) {
+      // Açıkça farklı sembol: mürekkep silinir ki yeniden denenebilsin
+      // (son darbe geri alınırsa çizim geri gelir).
+      this.lastRecognition = `Bu hücre ${SYMBOL_CHARS[sym.id] ?? sym.name} bekliyor`;
+      this.board.clearPending(i);
+      this.renderer.flashWrong(i);
+      feedback.wrong();
+      this.changed();
+      return;
+    }
+    this.lastRecognition = null;
+    this.emit();
   }
 
   // ---- kayıt -------------------------------------------------------------------
@@ -300,20 +449,30 @@ export class PaintSession {
     p.paintedCount = this.board.paintedCount;
     p.total = this.board.total;
     p.updatedAt = Date.now();
-    if (this.board.ink.size) p.ink = Object.fromEntries(this.board.ink);
-    else delete p.ink;
+    p.selected = this.renderer.selected;
+    if (this.board.ink.size) p.ink = Object.fromEntries(this.board.ink); else delete p.ink;
+    const masks = this.board.exportMasks();
+    if (masks) p.masks = masks; else delete p.masks;
+    const pending = this.board.exportPending();
+    if (pending) p.pending = pending; else delete p.pending;
+    const vp = this.renderer.vp;
+    if (vp.viewW > 1) {
+      const c = vp.toCell(vp.viewW / 2, vp.viewH / 2);
+      p.view = { cx: c.cx, cy: c.cy, zoom: vp.scale / Math.max(1e-6, vp.fitScale()) };
+    }
     if (this.board.complete && !p.completedAt) p.completedAt = Date.now();
     return saveProgress(p).catch((e) => console.error('Kayıt hatası', e));
   };
 
   private onVisibility = () => {
-    if (document.visibilityState === 'hidden') void this.flush();
+    if (document.visibilityState === 'hidden') { this.flushPendingEvaluation(); void this.flush(); }
     else this.lastActive = performance.now();
   };
 
   private onComplete() {
     this.justCompleted = true;
     this.renderer.showGuides = false;
+    this.renderer.cursor = null;
     if (this.settings.monoPreview === 'gray' && this.template.kind === 'monochrome') {
       this.renderer.opts = { ...this.renderer.opts, gray: true };
       this.renderer.rebuild();
@@ -340,7 +499,7 @@ export class PaintSession {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
-    if (this.pending) this.finalizeDrawing();
+    this.flushPendingEvaluation();
     void this.flush();
     this.input.destroy();
     this.renderer.destroy();
@@ -350,16 +509,29 @@ export class PaintSession {
   }
 }
 
-const clamp255 = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+/** Hücre sınırından girip çıkan çok kısa parça mı? (0..255 normalize koordinatlar) */
+export function isGrazing(st: InkStroke): boolean {
+  if (st.length < 4) return false; // tek nokta: kasıtlı dokunuş (•)
+  const onEdge = (u: number, v: number) => u <= 1 || u >= 254 || v <= 1 || v >= 254;
+  const entered = onEdge(st[0], st[1]);
+  const exited = onEdge(st[st.length - 2], st[st.length - 1]);
+  if (!entered && !exited) return false;
+  let len = 0;
+  for (let k = 2; k < st.length; k += 2) len += Math.hypot(st[k] - st[k - 2], st[k + 1] - st[k - 1]);
+  return len / 255 < 0.25;
+}
 
-/** Nokta sayısını azalt (kayıt boyutu için): ~0.04 hücre aralıklarla örnekle. */
-function simplify(s: Stroke): Stroke {
-  if (s.length <= 2) return s;
-  const out = [s[0]];
-  for (let i = 1; i < s.length - 1; i++) {
-    const l = out[out.length - 1];
-    if (Math.hypot(s[i].x - l.x, s[i].y - l.y) > 0.04) out.push(s[i]);
+/** Liang–Barsky: (ax,ay)→(bx,by) parçasını birim kareye [0,1]² kırpar. */
+export function clipSegment(ax: number, ay: number, bx: number, by: number): [number, number, number, number] | null {
+  const dx = bx - ax, dy = by - ay;
+  let t0 = 0, t1 = 1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [ax, 1 - ax, ay, 1 - ay];
+  for (let k = 0; k < 4; k++) {
+    if (p[k] === 0) { if (q[k] < 0) return null; continue; }
+    const r = q[k] / p[k];
+    if (p[k] < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+    else { if (r < t0) return null; if (r < t1) t1 = r; }
   }
-  out.push(s[s.length - 1]);
-  return out;
+  return [ax + t0 * dx, ay + t0 * dy, ax + t1 * dx, ay + t1 * dy];
 }

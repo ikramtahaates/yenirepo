@@ -61,6 +61,7 @@ async function touch(cdp, type, points) {
   await page.waitForFunction(() => window.__paintSession);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/iphone-boyama-baslangic.png` });
+  check('Telefonda varsayılan yöntem: dokunarak doldurma', (await state(page)).inputMode === 'tap');
   const cdp = await ctx.newCDPSession(page);
 
   // Yakınlaştır: iki parmak kıstırma
@@ -217,11 +218,12 @@ async function touch(cdp, type, points) {
   await page.screenshot({ path: `${SHOTS}/ipad-dikey-monokrom-baslangic.png` });
 
   // Bölüm: "Çiz" moduna geç, kalemle '/' çiz
-  await page.click('.segmented button:has-text("Çiz")');
+  check('Tablette varsayılan yöntem: akıllı manuel (Çiz)', (await state(page)).inputMode === 'brush');
   const cdp = await ctx.newCDPSession(page);
   const cell = await S(page, () => {
     const s = window.__paintSession, b = s.board;
     const slash = s.template.palette.findIndex((p) => p.symbol === 'slash');
+    s.select(slash);
     const W = b.w;
     // ortalara yakın bir '/' hücresi
     let best = -1, bd = 1e9;
@@ -309,6 +311,232 @@ async function touch(cdp, type, points) {
     return out;
   });
   check('Kare çizim süresi (56×56 monokrom)', Object.values(t).every((v) => v < 16), Object.entries(t).map(([k, v]) => `${k}px/hücre: ${v.toFixed(2)} ms`).join(', '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 4) AKILLI MANUEL BOYAMA — iPad + kalem (kabul testleri)
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPad Pro 11']);
+  const cdp = await ctx.newCDPSession(page);
+  const pen = (type, x, y, force = 0.5) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen', force });
+  /** Hücre içi kesirli konumun sayfa koordinatı. */
+  const at = (i, fx, fy) => S(page, ([i, fx, fy]) => {
+    const s = window.__paintSession, vp = s.renderer.vp, r = s.renderer.canvas.getBoundingClientRect();
+    const x = i % s.board.w, y = Math.floor(i / s.board.w);
+    return { x: r.left + vp.tx + (x + fx) * vp.scale, y: r.top + vp.ty + (y + fy) * vp.scale };
+  }, [i, fx, fy]);
+  const cov = (i) => S(page, (i) => window.__paintSession.board.coverageOf(i), i);
+  async function penLine(pts, force = 0.5) {
+    await pen('mousePressed', pts[0].x, pts[0].y, force);
+    for (const p of pts.slice(1)) await pen('mouseMoved', p.x, p.y, force);
+    await pen('mouseReleased', pts[pts.length - 1].x, pts[pts.length - 1].y, force);
+  }
+  /** Hücre içinde yatay zikzak: satır sayısı ve yükseklik aralığı. */
+  async function zigzag(i, rows, y0, y1, x0 = 0.05, x1 = 0.95) {
+    const pts = [];
+    for (let k = 0; k < rows; k++) {
+      const fy = y0 + ((y1 - y0) * k) / Math.max(1, rows - 1);
+      pts.push(await at(i, k % 2 ? x1 : x0, fy), await at(i, k % 2 ? x0 : x1, fy));
+    }
+    await penLine(pts);
+  }
+
+  await page.goto(`${BASE}/#/boya/c-deniz-feneri`);
+  await page.waitForFunction(() => window.__paintSession);
+  check('iPad varsayılan: akıllı manuel boyama', (await state(page)).inputMode === 'brush');
+
+  // A ve sağ komşusu B aynı renk; A'nın altındaki D farklı renk olsun
+  const pick = await S(page, () => {
+    const s = window.__paintSession, b = s.board, W = b.w;
+    for (let y = 2; y < b.h - 3; y++) for (let x = 2; x < W - 3; x++) {
+      const i = y * W + x, v = b.cells[i];
+      if (v === 255) continue;
+      if (b.cells[i + 1] === v && b.cells[i + W] !== v && b.cells[i + W] !== 255 && b.cells[i - 1] !== v) return { A: i, B: i + 1, D: i + W, v };
+    }
+    return null;
+  });
+  await S(page, ({ A, v }) => {
+    const s = window.__paintSession; s.select(v);
+    const vp = s.renderer.vp, t = vp.centerOn(A % s.board.w, Math.floor(A / s.board.w), 120);
+    Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+  }, pick);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${SHOTS}/ipad-akilli-1-secili-renk-gri-digerleri.png` });
+
+  // (a) Yarı boyama: tamamlanmaz
+  await zigzag(pick.A, 4, 0.08, 0.42);
+  const c1 = await cov(pick.A);
+  check('Kısmen boyanan hücre (%' + Math.round(c1 * 100) + ') tamamlanmıyor', c1 > 0.25 && c1 < 0.84 && !(await S(page, (i) => window.__paintSession.board.painted[i], pick.A)));
+  await page.screenshot({ path: `${SHOTS}/ipad-akilli-2-kismi-boyama.png` });
+
+  // (b) Aynı alanı tekrar boyamak doluluğu artırmaz
+  await zigzag(pick.A, 4, 0.08, 0.42);
+  await zigzag(pick.A, 4, 0.08, 0.42);
+  check('Aynı alan tekrar boyandığında doluluk artmıyor', Math.abs((await cov(pick.A)) - c1) < 1e-9, `${(c1 * 100).toFixed(1)}%`);
+
+  // (c) Gri hücreye taşma: A'dan aşağıdaki farklı numaralı D'ye doğru çizgi
+  await penLine([await at(pick.A, 0.5, 0.5), await at(pick.D, 0.5, 0.6), await at(pick.D, 0.2, 0.9)]);
+  check('Kalem gri hücreye taştığında gri hücre boyanmıyor', (await cov(pick.D)) === 0 && !(await S(page, (i) => window.__paintSession.board.masks.has(i), pick.D)));
+
+  // (d) A'yı doldur, aynı darbe B'nin sol kenarına taşsın: A tamamlanır, B kısmi kalır
+  const covB0 = await cov(pick.B);
+  const covA0 = await cov(pick.A);
+  const pts = [];
+  for (let k = 0; k < 9; k++) {
+    const fy = 0.05 + k * 0.112;
+    pts.push(await at(pick.A, k % 2 ? 1.25 : 0.02, fy), await at(pick.A, k % 2 ? 0.02 : 1.25, fy));
+  }
+  await penLine(pts);
+  const aDone = await S(page, (i) => window.__paintSession.board.painted[i], pick.A);
+  const covB = await cov(pick.B);
+  check('Eşiği geçen A otomatik tamamlanıyor (%85)', aDone === 1);
+  check('Yan yana uygun B bağımsız ilerliyor (kısmi kalıyor)', covB > covB0 && covB < 0.85 && !(await S(page, (i) => window.__paintSession.board.painted[i], pick.B)), `B=%${Math.round(covB * 100)}`);
+  await page.waitForTimeout(120);
+  await page.screenshot({ path: `${SHOTS}/ipad-akilli-3-otomatik-tamamlama.png` });
+
+  // (e) Otomatik tamamlanan hücre geri alınabiliyor
+  await page.click('[aria-label="Geri al"]');
+  const afterUndo = await S(page, ({ A, B }) => { const b = window.__paintSession.board; return { a: b.painted[A], ca: b.coverageOf(A), cb: b.coverageOf(B) }; }, pick);
+  check('Otomatik tamamlanan hücre geri alınabiliyor', afterUndo.a === 0 && Math.abs(afterUndo.ca - covA0) < 1e-9 && Math.abs(afterUndo.cb - covB0) < 1e-9, `A=%${Math.round(afterUndo.ca * 100)}`);
+
+  // (f) Kalem ekrandayken iki parmakla yakınlaştırma
+  const s0 = (await state(page)).scale;
+  const masks0 = await S(page, () => window.__paintSession.board.masks.size);
+  const p0 = await at(pick.B, 0.3, 0.3);
+  await pen('mousePressed', p0.x, p0.y);
+  const vpSize = page.viewportSize();
+  const mx = vpSize.width / 2, my = vpSize.height / 2;
+  await touch(cdp, 'touchStart', [{ x: mx - 40, y: my }, { x: mx + 40, y: my }]);
+  for (let k = 1; k <= 6; k++) await touch(cdp, 'touchMove', [{ x: mx - 40 + k * 10, y: my }, { x: mx + 40 - k * 10, y: my }]);
+  await touch(cdp, 'touchEnd', []);
+  await pen('mouseReleased', p0.x, p0.y);
+  const s1 = (await state(page)).scale;
+  check('Kalem ekrandayken iki parmakla yakınlaştırma (Chromium emülasyonu)', s1 < s0 * 0.8, `${s0.toFixed(0)} → ${s1.toFixed(0)} px/hücre`);
+  check('Yakınlaştırma parmakları boya bırakmıyor', (await S(page, () => window.__paintSession.board.masks.size)) <= masks0 + 1);
+
+  // (g) Zoom sırasında yanlış hücre boyanmıyor: kalem algılandıktan sonra parmak kıstırma
+  const snapBefore = await S(page, () => JSON.stringify([...window.__paintSession.board.masks.keys()].sort()));
+  await touch(cdp, 'touchStart', [{ x: mx - 60, y: my - 30 }, { x: mx + 60, y: my + 30 }]);
+  for (let k = 1; k <= 8; k++) await touch(cdp, 'touchMove', [{ x: mx - 60 - k * 12, y: my - 30 - k * 6 }, { x: mx + 60 + k * 12, y: my + 30 + k * 6 }]);
+  await touch(cdp, 'touchEnd', []);
+  const snapAfter = await S(page, () => JSON.stringify([...window.__paintSession.board.masks.keys()].sort()));
+  check('Zoom sırasında hiçbir hücre boyanmıyor', snapBefore === snapAfter);
+  // Tek parmak (kalem görüldükten sonra) kaydırır, boyamaz
+  const tx0 = await S(page, () => window.__paintSession.renderer.vp.tx);
+  await touch(cdp, 'touchStart', [{ x: mx, y: my }]);
+  for (let k = 1; k <= 5; k++) await touch(cdp, 'touchMove', [{ x: mx + k * 20, y: my }]);
+  await touch(cdp, 'touchEnd', []);
+  check('Kalem modunda tek parmak kaydırır, boyamaz', (await S(page, () => window.__paintSession.renderer.vp.tx)) > tx0 + 50 && snapBefore === (await S(page, () => JSON.stringify([...window.__paintSession.board.masks.keys()].sort()))));
+
+  // (h) Kısmi boyama ve görünüm uygulama kapatılınca korunuyor
+  const covA = await cov(pick.A);
+  const view = await S(page, () => { const s = window.__paintSession; return { sel: s.renderer.selected, zoom: s.renderer.vp.scale / s.renderer.vp.fitScale() }; });
+  await S(page, () => window.__paintSession.flush());
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession);
+  const after = await S(page, (i) => { const s = window.__paintSession; return { c: s.board.coverageOf(i), sel: s.renderer.selected, zoom: s.renderer.vp.scale / s.renderer.vp.fitScale() }; }, pick.A);
+  check('Kısmen boyanmış hücre uygulama kapatılınca kaybolmuyor', Math.abs(after.c - covA) < 1e-9, `%${Math.round(after.c * 100)}`);
+  check('Seçili renk ve yakınlaştırma kaydediliyor', after.sel === view.sel && Math.abs(after.zoom - view.zoom) / view.zoom < 0.02, `zoom ${view.zoom.toFixed(2)} → ${after.zoom.toFixed(2)}`);
+
+  // (i) Yöntem değiştirmek ilerlemeyi bozmaz: Dokun moduna geç, kısmi A'ya dokun → tamamlanır
+  await page.click('.mode-toggle button:has-text("Dokun")');
+  const pa = await at(pick.A, 0.5, 0.5);
+  await pen('mousePressed', pa.x, pa.y); await pen('mouseReleased', pa.x, pa.y);
+  check('Dokun moduna geçince kısmi hücre korunup dokunarak tamamlanıyor', (await S(page, (i) => window.__paintSession.board.painted[i], pick.A)) === 1);
+  check('Yöntem seçimi kaydediliyor', (await page.evaluate(async () => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => { r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = db.transaction('kv').objectStore('kv').get('settings'); q.onsuccess = () => ok(q.result?.inputMode); }); })) === 'tap');
+  await page.click('.mode-toggle button:has-text("Boya")');
+
+  // (j) Kalem basıncı fırçayı kalınlaştırır
+  const pr = await S(page, () => { const s = window.__paintSession; return [s['brushRadius'](0.1), s['brushRadius'](0.5), s['brushRadius'](1)]; });
+  check('Basınç hassasiyeti (hafif < nötr < güçlü)', pr[0] < pr[1] && pr[1] < pr[2], pr.map((v) => v.toFixed(3)).join(' < '));
+
+  // Yatay + sağ kenar palet
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await S(page, () => window.__paintSession.fit());
+  await page.click('[aria-label="Paleti taşı"]');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/ipad-yatay-palet-sag.png` });
+  check('Geniş ekranda palet sağ kenara taşınabiliyor', await page.evaluate(() => { const d = document.querySelector('.palette-dock').getBoundingClientRect(); return d.left > 900 && d.height > 500; }));
+  await page.click('[aria-label="Paleti taşı"]');
+  await page.waitForTimeout(300);
+  check('Palet sol kenara taşınabiliyor', await page.evaluate(() => document.querySelector('.palette-dock').getBoundingClientRect().left < 10));
+  await page.click('[aria-label="Paleti taşı"]');
+
+  // Monokrom: tek darbede üç bitişik '/' hücresine çapraz çizgi
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await page.goto(`${BASE}/#/boya/m-gul`);
+  await page.waitForFunction(() => window.__paintSession);
+  const run = await S(page, () => {
+    const s = window.__paintSession, b = s.board, W = b.w;
+    const sl = s.template.palette.findIndex((p) => p.symbol === 'slash');
+    s.select(sl);
+    // Sağ üste doğru çapraz komşu '/' dizisi: (x,y),(x+1,y-1),(x+2,y-2)
+    for (let y = 3; y < b.h; y++) for (let x = 0; x < W - 3; x++) {
+      const i = y * W + x;
+      if (b.cells[i] === sl && b.cells[i - W + 1] === sl && b.cells[i - 2 * W + 2] === sl && !b.painted[i]) {
+        const vp = s.renderer.vp, t = vp.centerOn(x + 1, y - 1, 90);
+        Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+        return [i, i - W + 1, i - 2 * W + 2];
+      }
+    }
+    return null;
+  });
+  if (run) {
+    const a = await at(run[0], 0.12, 0.88), z = await at(run[2], 0.88, 0.12);
+    const ptsD = Array.from({ length: 16 }, (_, k) => ({ x: a.x + ((z.x - a.x) * k) / 15 + (k % 2 ? 1.5 : -1.5), y: a.y + ((z.y - a.y) * k) / 15 }));
+    await penLine(ptsD);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${SHOTS}/ipad-mono-capraz-canli.png` });
+    await page.waitForTimeout(800);
+    const done = await S(page, (r) => r.map((i) => window.__paintSession.board.painted[i]), run);
+    check('Monokrom: tek çizgi bitişik üç "/" hücresinde ayrı ayrı tanınıyor', done.every((v) => v === 1), done.join(','));
+    await page.screenshot({ path: `${SHOTS}/ipad-mono-capraz-sonuc.png` });
+  } else check('Monokrom çapraz test için uygun dizi', false);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 5) Büyük görsel performansı (14.700 hücre, Uzman)
+// ---------------------------------------------------------------------------
+{
+  const { execSync } = await import('node:child_process');
+  const packPath = `${SHOTS}/../../node_modules/.cache-test-pack.renkli.json`;
+  execSync(`npx tsx scripts/make-test-pack.ts ${packPath}`, { stdio: 'ignore' });
+  const { ctx, page } = await newCtx(devices['iPad Pro 11']);
+  await page.goto(`${BASE}/#/surprizler`);
+  await page.waitForSelector('text=Paket içe aktar');
+  await page.setInputFiles('input[type=file]', packPath);
+  await page.waitForSelector('text=Performans testi');
+  for (const id of ['test-buyuk-renkli', 'test-buyuk-mono']) {
+    await page.goto(`${BASE}/#/boya/${id}`);
+    await page.waitForFunction(() => window.__paintSession, null, { timeout: 15000 });
+    const r = await S(page, () => {
+      const s = window.__paintSession, r = s.renderer, vp = r.vp, b = s.board;
+      const out = { cells: b.total, frame: {}, stamp: 0 };
+      for (const zoom of [1, 3, 8, 20]) {
+        const t = vp.centerOn(b.w / 2, b.h / 2, vp.fitScale() * zoom); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty });
+        r.draw(); r.draw();
+        const t0 = performance.now(); for (let k = 0; k < 20; k++) r.draw(); out.frame[zoom + 'x'] = +((performance.now() - t0) / 20).toFixed(2);
+      }
+      // Fırça: 200 ardışık segment (tipik bir darbe) — yalnızca etkilenen hücreler güncellenir
+      if (s.template.kind === 'color') {
+        const sel = s.renderer.selected; let i0 = b.cells.indexOf(sel);
+        const x0 = i0 % b.w, y0 = Math.floor(i0 / b.w);
+        b.beginStroke();
+        const t0 = performance.now();
+        for (let k = 0; k < 200; k++) b.stampSegment(x0 + (k % 20) * 0.05, y0 + Math.floor(k / 20) * 0.1, 0.2, x0 + ((k + 1) % 20) * 0.05, y0 + Math.floor((k + 1) / 20) * 0.1, 0.2, sel);
+        out.stamp = +((performance.now() - t0) / 200).toFixed(3);
+        b.revertStroke();
+      }
+      return out;
+    });
+    const worst = Math.max(...Object.values(r.frame));
+    check(`Büyük görsel (${id}, ${r.cells} hücre) kare süresi`, worst < 16.7, Object.entries(r.frame).map(([k, v]) => `${k}: ${v} ms`).join(', '));
+    if (r.stamp) check('Fırça segmenti başına işlem süresi', r.stamp < 1, `${r.stamp} ms/segment`);
+  }
+  await page.screenshot({ path: `${SHOTS}/ipad-buyuk-gorsel-mono.png` });
   await ctx.close();
 }
 

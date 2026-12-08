@@ -23,7 +23,9 @@ src/
   core/            Veri modeli (types.ts) ve kodlama (RLE, bit dizisi, zorluk)
   engine/          ORTAK MOTOR — React'tan bağımsız
     Viewport.ts      yakınlaştırma/kaydırma matematiği
-    Board.ts         oyun durumu: boyama, geri alma, ipucu, olaylar
+    Board.ts         oyun durumu: maskeler, otomatik tamamlama, darbe bazlı geri alma, ipucu
+    coverage.ts      32×32 bit doluluk maskeleri, kapsül döşeme, popcount
+    device.ts        cihaza göre başlangıç yöntemi (telefon: dokun, tablet: boya)
     Renderer.ts      canvas çizimi (önbellek katmanı, vurgu maskesi, numara katmanı)
     InputController  Pointer Events: dokunma/kalem/fare, kıstırma, avuç içi reddi
     painters.ts      MODA ÖZGÜ hücre çizimi (ColorPainter, MonoPainter) ← yeni tür = yeni painter
@@ -73,6 +75,25 @@ farklı `id` taşır (`c-…`, `m-…`) ve yalnızca `twinId` ile birbirini gös
   hareket bitince (~140 ms) keskin hâli üretilir; boyanan hücre katmandan silinir.
   Ölçüm (56×56, yazılımsal Chromium): 28 ms → 0,4 ms/kare.
 - Çizim yalnızca değişiklik olduğunda `requestAnimationFrame` ile yapılır (pil dostu).
+
+## Akıllı Manuel Boyama Motoru (v0.2.0)
+
+```
+Pointer Events ──► InputController ──► darbe akışı (start / move[coalesced] / end / revert)
+                                          │  ekran → hücre uzayı (Viewport)
+                    ┌─────────────────────┴───────────────────────┐
+              renkli, 'brush'                               monokrom, 'brush'
+   Board.stampSegment(A→B kapsül, seçili numara)      inkSegment: Liang–Barsky ile uygun
+     • yalnızca uygun hücreler (sınır koruması)        hücrelere kırp → Board.pending
+     • 32×32 bit maske, benzersiz alan sayımı          600 ms bekleme / başka hücreye geçiş
+     • eşiği geçenler: en dolu önce, tamamla           → matchSymbol (isabet + kapsama)
+                    └─────────────────────┬───────────────────────┘
+                     Board olayları → Renderer.updateCells (yalnızca etkilenen hücreler)
+                     önbellek katmanı · kısmi boya karoları · gri örtü · numara katmanı
+```
+
+Geri alma kaydı = darbenin dokunduğu her hücrenin darbe öncesi anlık görüntüsü (tamamlandı mı,
+maske, bekleyen çizim, el mürekkebi). Bu yüzden otomatik tamamlamalar da dahil her şey tek adımda geri döner.
 
 ## Yeni bir oyun türü eklemek
 

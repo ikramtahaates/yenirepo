@@ -1,6 +1,8 @@
 # Proje durumu
 
-**Sürüm:** 0.1.0 · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %35
+**Sürüm:** 0.2.0 (dal `claude/akilli-boyama-motoru`) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %45
+
+v0.1.0 korunuyor: `claude/surum-v0.1.0` dalı (etiket bu oturumdan GitHub'a gönderilemedi; yerel `v0.1.0` etiketi mevcut).
 
 ## Teknik fizibilite değerlendirmesi
 
@@ -10,7 +12,9 @@
 | İki mod, ortak altyapı | Yüksek | ✓ |
 | Çevrimdışı PWA, ana ekrana yükleme | Yüksek | ✓ (gerçek iOS'ta doğrulanmalı) |
 | Apple Pencil ile boyama | Yüksek | ✓ Pointer Events (gerçek cihazda doğrulanmalı) |
-| Elle sembol çizme + tanıma | Orta | ✓ deneysel, kurallı tanıyıcı; gerçek el yazısıyla ayarlanmalı |
+| Akıllı manuel boyama (alt piksel doluluk, sınır koruması, %85 otomatik tamamlama) | Yüksek | ✓ v0.2.0 — kabul kriterleri otomatik testte geçti |
+| Elle sembol çizme + geometrik eşleştirme | Orta | ✓ tüm sistemlerde; gerçek el yazısıyla ayarlanmalı |
+| Kalem ekrandayken iki parmak zoom | Düşük–Orta (iPadOS Safari kısıtı) | Chromium'da ✓; Safari'de doğrulanmalı |
 | Fotoğraftan otomatik şablon | Yüksek (illüstrasyon) / Orta (yüzlü fotoğraf) | ✓ çalışıyor; kişisel fotoğraflarla kalite ayarı gerekecek |
 | 50+50 kaliteli özgün içerik | Orta (en çok emek gerektiren kısım) | 6+5 |
 | Gerçek erişim kontrolü | Yüksek (Cloudflare Access) | belgelendi, kurulum sizde |
@@ -31,7 +35,10 @@
 - İçerik sayısı: 6 renkli + 5 monokrom. Hedef 50 + 50.
 - “Çok kolay” (100–300 hücre) ve “Uzman” (5.000–15.000) seviyesinde yerleşik boyama yok.
 - Kare dışı geometriler (nokta, altıgen, üçgen, mozaik, organik bölge) yok — mimari hazır.
-- Sembol tanıyıcı yalnızca Klasik 6 sisteminde; gerçek Apple Pencil verisiyle ayarlanmadı.
+- Sembol eşleştirici gerçek Apple Pencil verisiyle ayarlanmadı; Tarama 8'de eksik çizime fazla toleranslı.
+- Hareket durunca numara katmanı yeniden üretimi büyük görsellerde ~20 ms (yazılımsal ölçüm).
+- Kısmi boya alt piksel kenarları çok yakınlaştırınca basamaklı görünür (32×32; bilinçli tercih, K-19).
+- Kalem ekrandayken iki parmak zoom gerçek iPad'de çalışmayabilir (K-17).
 - Atölye ana iş parçacığında çalışıyor (1024 px'e küçültme sayesinde < 100 ms); çok yavaş cihazda
   kısa donma olabilir → gerekirse Web Worker.
 - İlk açılışta “Ana ekrana ekle” rehberi yok (belgede var).
@@ -41,7 +48,8 @@
 
 ## Sonraki aşama (öneri sırası)
 
-1. **Sizden gerekenler** (aşağıya bakın) → kişisel içerik.
+0. **Gerçek iPad + Apple Pencil testi** (kontrol listesi: docs/TEST-RAPORU.md) → eşik ve tanıma ayarı.
+1. **Sizden gerekenler** (aşağıya bakın) → kişisel içerik (ertelendi).
 2. İçerik üretimi: 20+20 hedefi için yeni özgün SVG sahneler; “Çok kolay” ve “Uzman” örnekleri.
 3. Gerçek cihaz testleri → kalem tanıyıcı eşiklerini ayarlama.
 4. Cloudflare Pages yayını (+ isteğe bağlı Access).

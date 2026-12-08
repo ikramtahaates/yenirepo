@@ -1,45 +1,53 @@
 /**
- * Dokunma / kalem / fare girişi (Pointer Events).
+ * Dokunma / kalem / fare girişi (Pointer Events) → birleşik "darbe" akışı.
  *
  * Kurallar:
- *  - Tek parmak / kalem / sol fare: boyama (sürükleyerek art arda boyama).
- *  - İki parmak: yakınlaştırma + kaydırma. İkinci parmak boyamanın ilk ~160 ms'si
- *    içinde gelirse yapılan boyama geri alınır; böylece kıstırma hareketi
- *    istemeden hücre boyamaz.
- *  - Kalem algılandıktan sonra (ayar açıksa) tek parmak ekranı kaydırır;
- *    kalem ekrana değerken gelen dokunuşlar avuç içi sayılıp yok sayılır.
- *  - Fare: tekerlek = yakınlaştırma, orta/sağ tuş veya Boşluk+sürükle = kaydırma.
- *  - Monokrom "çizim" modunda kalem/fare çizgileri ham olarak iletilir.
+ *  - Kalem (pen) ve sol fare tuşu her zaman darbe başlatır.
+ *  - Parmak: "Yalnızca kalem" kapalıysa darbe başlatır; açıksa tek parmak
+ *    kaydırır. İki parmak her zaman yakınlaştırma + kaydırmadır.
+ *  - İkinci parmak bir darbenin ilk ~160 ms'si içinde (veya ilk parmak henüz
+ *    kıpırdamadan) gelirse o darbe GERİ ALINIR ve kıstırma başlar.
+ *  - Kalem ekrandayken tek dokunuşlar avuç içi sayılır ve yok sayılır. İki parmak
+ *    gelirse kalem darbesi bitirilir ve yakınlaştırma yapılır (tarayıcı bu
+ *    dokunuşları iletiyorsa; iPadOS Safari kalem basılıyken dokunmaları
+ *    engelleyebilir — bkz. docs/KARARLAR.md K-17).
+ *  - Çok büyük temas alanı bildiren dokunuşlar (width/height > 44 px) avuç içi sayılır.
+ *  - Kalem havadayken (hover) ve fare için fırça önizlemesi bildirilir.
+ *  - Hızlı hareketlerde getCoalescedEvents() ile ara örnekler toplanır.
  */
 import type { Viewport } from './Viewport';
 
+export interface InputPoint { x: number; y: number; p: number }
+
 export interface InputHandlers {
-  paintStart(): void;
-  paintCell(i: number): void;
-  paintEnd(tapCell: number | null): void;
-  paintRevert(): void;
-  drawPoint(x: number, y: number, first: boolean): void;
-  drawEnd(): void;
+  strokeStart(pt: InputPoint, pointerType: string): void;
+  strokeMove(pts: InputPoint[]): void;
+  /** moved=false ise dokunuş (tap) niteliğindedir. */
+  strokeEnd(moved: boolean): void;
+  strokeRevert(): void;
+  hover(pt: { x: number; y: number } | null, pointerType: string): void;
   viewChanged(): void;
-  drawMode(): boolean;
-  penPansWithFinger(): boolean;
+  /** Parmaklar boyama yapmasın mı? (kalem görülmüşse ve ayar 'auto' ise de true) */
+  fingersPanOnly(penSeen: boolean): boolean;
 }
 
 interface Ptr { id: number; type: string; x: number; y: number; sx: number; sy: number; t0: number }
 
 const TENTATIVE_MS = 160;
+const PALM_PX = 44;
 
 export class InputController {
   private ptrs = new Map<number, Ptr>();
-  private mode: 'idle' | 'paint' | 'draw' | 'gesture' | 'pan' = 'idle';
+  private mode: 'idle' | 'stroke' | 'gesture' | 'pan' = 'idle';
+  private strokeId = -1;
   private penSeen = false;
   private penDown = false;
-  private lastCell = -1;
-  private firstCell = -1;
   private moved = false;
-  private paintT0 = 0;
+  private strokeT0 = 0;
   private gesture: { dist: number; cx: number; cy: number } | null = null;
   private space = false;
+  /** Son pinch ölçeği (testler/teşhis için). */
+  lastGestureAt = 0;
 
   constructor(private el: HTMLElement, private vp: Viewport, private h: InputHandlers) {
     el.style.touchAction = 'none';
@@ -47,10 +55,9 @@ export class InputController {
     el.addEventListener('pointermove', this.move);
     el.addEventListener('pointerup', this.up);
     el.addEventListener('pointercancel', this.cancel);
-    el.addEventListener('lostpointercapture', this.cancel);
+    el.addEventListener('pointerleave', this.leave);
     el.addEventListener('wheel', this.wheel, { passive: false });
     el.addEventListener('contextmenu', prevent);
-    // iOS Safari: sayfa ölçekleme hareketlerini engelle
     el.addEventListener('gesturestart', prevent as EventListener);
     window.addEventListener('keydown', this.key);
     window.addEventListener('keyup', this.key);
@@ -62,7 +69,7 @@ export class InputController {
     el.removeEventListener('pointermove', this.move);
     el.removeEventListener('pointerup', this.up);
     el.removeEventListener('pointercancel', this.cancel);
-    el.removeEventListener('lostpointercapture', this.cancel);
+    el.removeEventListener('pointerleave', this.leave);
     el.removeEventListener('wheel', this.wheel);
     el.removeEventListener('contextmenu', prevent);
     el.removeEventListener('gesturestart', prevent as EventListener);
@@ -74,71 +81,81 @@ export class InputController {
     return this.penSeen;
   }
 
-  private local(e: PointerEvent | WheelEvent) {
+  private local(e: { clientX: number; clientY: number }) {
     const r = this.el.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  private pt(e: PointerEvent): InputPoint {
+    const { x, y } = this.local(e);
+    // Basınç yalnızca kalemde anlamlı; diğerleri için nötr 0.5
+    const p = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
+    return { x, y, p };
   }
 
   private key = (e: KeyboardEvent) => {
     if (e.code === 'Space') this.space = e.type === 'keydown';
   };
 
-  private touchCount() {
-    let n = 0;
-    for (const p of this.ptrs.values()) if (p.type === 'touch') n++;
-    return n;
+  private touches() {
+    return [...this.ptrs.values()].filter((p) => p.type === 'touch');
+  }
+
+  private isPalm(e: PointerEvent) {
+    return e.pointerType === 'touch' && (e.width > PALM_PX || e.height > PALM_PX);
   }
 
   private down = (e: PointerEvent) => {
+    if (this.isPalm(e)) return;
     const { x, y } = this.local(e);
-    if (e.pointerType === 'touch' && this.penDown) return; // avuç içi
+    if (e.pointerType === 'touch' && this.penDown && this.touches().length === 0) {
+      // Kalem ekranda: tek dokunuş avuç içi sayılır, ama ikinci parmağa hazır ol
+      this.ptrs.set(e.pointerId, { id: e.pointerId, type: 'touch', x, y, sx: x, sy: y, t0: performance.now() });
+      return;
+    }
     try { this.el.setPointerCapture(e.pointerId); } catch { /* yok say */ }
     this.ptrs.set(e.pointerId, { id: e.pointerId, type: e.pointerType, x, y, sx: x, sy: y, t0: performance.now() });
+    this.h.hover(null, e.pointerType);
 
     if (e.pointerType === 'pen') {
       this.penSeen = true;
       this.penDown = true;
-      if (this.mode === 'gesture' || this.mode === 'pan') return;
-      this.startPaintOrDraw(x, y);
+      if (this.mode === 'gesture') return;
+      this.begin(e); // kalem önceliklidir (tek parmakla kaydırma sürüyorsa bile)
       return;
     }
     if (e.pointerType === 'mouse') {
       if (e.button === 1 || e.button === 2 || this.space) { this.mode = 'pan'; return; }
-      if (e.button === 0) this.startPaintOrDraw(x, y);
+      if (e.button === 0) this.begin(e);
       return;
     }
     // dokunma
-    const n = this.touchCount();
+    const n = this.touches().length;
     if (n >= 2) {
-      if (this.mode === 'paint') {
-        if (performance.now() - this.paintT0 < TENTATIVE_MS || !this.moved) this.h.paintRevert();
-        else this.h.paintEnd(null);
-      } else if (this.mode === 'draw') this.h.drawEnd();
+      if (this.mode === 'stroke') {
+        const strokeIsTouch = this.ptrs.get(this.strokeId)?.type === 'touch';
+        if (strokeIsTouch && (performance.now() - this.strokeT0 < TENTATIVE_MS || !this.moved)) this.h.strokeRevert();
+        else this.h.strokeEnd(true);
+        this.strokeId = -1;
+      }
       this.beginGesture();
       return;
     }
-    if (this.penSeen && this.h.penPansWithFinger()) { this.mode = 'pan'; return; }
-    this.startPaintOrDraw(x, y);
+    if (this.mode === 'stroke') return; // kalem/fare darbesi sürüyor
+    if (this.h.fingersPanOnly(this.penSeen)) { this.mode = 'pan'; return; }
+    this.begin(e);
   };
 
-  private startPaintOrDraw(x: number, y: number) {
+  private begin(e: PointerEvent) {
     this.moved = false;
-    if (this.h.drawMode()) {
-      this.mode = 'draw';
-      this.h.drawPoint(x, y, true);
-      return;
-    }
-    this.mode = 'paint';
-    this.paintT0 = performance.now();
-    this.h.paintStart();
-    const i = this.vp.cellIndexAt(x, y);
-    this.firstCell = i;
-    this.lastCell = i;
-    if (i >= 0) this.h.paintCell(i);
+    this.mode = 'stroke';
+    this.strokeId = e.pointerId;
+    this.strokeT0 = performance.now();
+    this.h.strokeStart(this.pt(e), e.pointerType);
   }
 
   private beginGesture() {
-    const ts = [...this.ptrs.values()].filter((p) => p.type === 'touch');
+    const ts = this.touches();
     if (ts.length < 2) return;
     const [a, b] = ts;
     this.mode = 'gesture';
@@ -147,42 +164,51 @@ export class InputController {
 
   private move = (e: PointerEvent) => {
     const p = this.ptrs.get(e.pointerId);
-    if (!p) return;
-    const events = this.mode === 'draw' && e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    const prevX = p.x, prevY = p.y;
+    if (!p) {
+      // Kalem havada (hover) veya fare: fırça önizlemesi
+      if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) this.h.hover(this.local(e), e.pointerType);
+      return;
+    }
     const { x, y } = this.local(e);
+    const prevX = p.x, prevY = p.y;
     p.x = x; p.y = y;
-    if (Math.hypot(x - p.sx, y - p.sy) > 4) this.moved = true;
 
-    switch (this.mode) {
-      case 'paint': {
-        // Hızlı sürüklemede hücre atlamamak için iki nokta arasını örnekle
-        const steps = Math.max(1, Math.ceil(Math.hypot(x - prevX, y - prevY) / Math.max(2, this.vp.scale * 0.4)));
-        for (let k = 1; k <= steps; k++) {
-          const i = this.vp.cellIndexAt(prevX + ((x - prevX) * k) / steps, prevY + ((y - prevY) * k) / steps);
-          if (i >= 0 && i !== this.lastCell) { this.lastCell = i; this.h.paintCell(i); }
-        }
-        break;
-      }
-      case 'draw':
-        for (const ce of events) { const l = this.local(ce); this.h.drawPoint(l.x, l.y, false); }
-        break;
-      case 'pan':
-        this.vp.pan(x - prevX, y - prevY);
-        this.h.viewChanged();
-        break;
-      case 'gesture': {
-        const ts = [...this.ptrs.values()].filter((q) => q.type === 'touch');
-        if (ts.length < 2 || !this.gesture) break;
-        const [a, b] = ts;
-        const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-        this.vp.pan(cx - this.gesture.cx, cy - this.gesture.cy);
-        if (this.gesture.dist > 10) this.vp.zoomAt(dist / this.gesture.dist, cx, cy);
-        this.gesture = { dist, cx, cy };
-        this.h.viewChanged();
-        break;
-      }
+    // Kalem basılıyken gelen tek dokunuş: ikinci parmak gelene kadar bekle
+    if (p.type === 'touch' && this.penDown && this.mode === 'stroke') return;
+
+    if (this.mode === 'stroke' && e.pointerId === this.strokeId) {
+      if (Math.hypot(x - p.sx, y - p.sy) > 4) this.moved = true;
+      const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      const pts = (evs.length ? evs : [e]).map((ce) => this.pt(ce));
+      this.h.strokeMove(pts);
+      if (e.pointerType === 'pen' || e.pointerType === 'mouse') this.h.hover(null, e.pointerType);
+      return;
+    }
+    if (this.mode === 'pan') {
+      if (p.type === 'pen') return; // kalem asla kaydırmaz
+      this.vp.pan(x - prevX, y - prevY);
+      this.h.viewChanged();
+      return;
+    }
+    if (this.mode === 'gesture') {
+      const ts = this.touches();
+      if (ts.length < 2 || !this.gesture) return;
+      const [a, b] = ts;
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      // Merkez parmakların ortasında: önce kaydır, sonra o noktaya göre ölçekle
+      this.vp.pan(cx - this.gesture.cx, cy - this.gesture.cy);
+      if (this.gesture.dist > 10) this.vp.zoomAt(dist / this.gesture.dist, cx, cy);
+      this.gesture = { dist, cx, cy };
+      this.lastGestureAt = performance.now();
+      this.h.viewChanged();
+      return;
+    }
+    // Kalem basılıyken iki parmak geldi mi?
+    if (this.penDown && this.touches().length >= 2 && this.mode === 'stroke') {
+      this.h.strokeEnd(true);
+      this.strokeId = -1;
+      this.beginGesture();
     }
   };
 
@@ -191,35 +217,35 @@ export class InputController {
     if (!p) return;
     this.ptrs.delete(e.pointerId);
     if (e.pointerType === 'pen') this.penDown = false;
-    if (this.mode === 'paint') {
-      this.h.paintEnd(!this.moved ? this.firstCell : null);
+    if (this.mode === 'stroke' && e.pointerId === this.strokeId) {
+      this.h.strokeEnd(this.moved);
       this.mode = 'idle';
-    } else if (this.mode === 'draw') {
-      this.h.drawEnd();
-      this.mode = 'idle';
+      this.strokeId = -1;
     } else if (this.mode === 'gesture') {
-      // Bir parmak kalırsa boyamaya geçme; tüm parmaklar kalkana kadar bekle
-      if (this.touchCount() === 0) { this.mode = 'idle'; this.gesture = null; }
-      else this.mode = 'pan';
+      if (this.touches().length === 0) { this.mode = 'idle'; this.gesture = null; }
+      else if (this.touches().length === 1) this.mode = 'pan';
     } else if (this.mode === 'pan') {
       if (this.ptrs.size === 0) this.mode = 'idle';
     }
+    if (this.ptrs.size === 0 && this.mode !== 'stroke') this.mode = 'idle';
   };
 
   private cancel = (e: PointerEvent) => {
     if (!this.ptrs.has(e.pointerId)) return;
-    if (this.mode === 'paint') this.h.paintEnd(null);
-    if (this.mode === 'draw') this.h.drawEnd();
+    if (this.mode === 'stroke' && e.pointerId === this.strokeId) { this.h.strokeEnd(true); this.strokeId = -1; this.mode = 'idle'; }
     this.ptrs.delete(e.pointerId);
     if (e.pointerType === 'pen') this.penDown = false;
     if (this.ptrs.size === 0) this.mode = 'idle';
+  };
+
+  private leave = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') this.h.hover(null, e.pointerType);
   };
 
   private wheel = (e: WheelEvent) => {
     e.preventDefault();
     const { x, y } = this.local(e);
     if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-      // ctrl+tekerlek: dokunmatik yüzey kıstırma hareketi
       const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022));
       this.vp.zoomAt(k, x, y);
     } else this.vp.pan(-e.deltaX, -e.deltaY);

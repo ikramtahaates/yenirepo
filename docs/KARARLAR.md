@@ -50,4 +50,43 @@ isteğe bağlı AES-GCM-256 + PBKDF2 (210.000 tur) şifreleme. `.gitignore`: `pr
 **K-12 · Güncelleme `prompt` modunda.** Yeni sürüm kendiliğinden sayfayı yenilemez (boyama
 ortasında kesinti olmasın); kullanıcı “Güncelle”ye basar. İlerleme IndexedDB'de olduğundan etkilenmez.
 
+**K-14 · Akıllı manuel boyama varsayılan (v0.2.0).** K-4'ün yerine geçer: tablette varsayılan
+yöntem gerçek manuel boyamadır, telefonda dokunarak doldurma. Cihaz algılama (kısa kenar ≥ 600 CSS px)
+yalnızca başlangıç tercihidir; boyama ekranındaki Dokun/Boya seçimi kaydedilir ve hep önceliklidir.
+
+**K-15 · Doluluk modeli: 32×32 bit maske, kapsül döşeme, hücre uzayı.** 64×64 de değerlendirildi:
+4 kat bellek (512 B/hücre) ve 4 kat döşeme maliyeti; %85 eşiği için 1/1024 çözünürlük (≈%0,1) fazlasıyla
+yeterli. Maske yalnızca kısmen boyanmış hücrede tutulur, tamamlanınca silinir. Koordinatlar hücre
+uzayında olduğundan yakınlaştırma/kaydırma veriyi hiç etkilemez. Ölçüm: 0,04 ms/segment.
+
+**K-16 · Fırça kalınlığı hücreye oranla.** Ekran pikseline göre fırça, uzakta tek dokunuşla hücreyi
+doldururdu (gerçek boyama hissini bozar). Varsayılan çap hücrenin %42'si (ince %28, kalın %62); çok
+uzakta en az ~3 px. Basınç: r × (0,45 + 1,1 × basınç).
+
+**K-17 · Apple Pencil / PWA sınırları (araştırma).** Safari'de Pointer Events kalem için
+`pointerType: 'pen'` ve 0–1 basınç sağlar; 240 Hz örnekler `getCoalescedEvents()` ile alınır. Ancak:
+(1) Avuç içi reddi tarayıcıya ve iPadOS'a bağlıdır; web sayfası native PencilKit düzeyinde ret
+yapamaz. Uygulama, kalem ekrandayken tek dokunuşları ve büyük temas alanlı dokunuşları yok sayar.
+(2) iPadOS Safari'de kalem basılıyken dokunma olaylarının engellendiği bildirilmiştir. Bu durumda
+"kalem ekrandayken iki parmakla yakınlaştırma" gerçek cihazda çalışmayabilir; çalışan yol, kalemi
+kaldırıp parmaklarla yakınlaştırmaktır ("Yalnızca kalem" modunda tek parmak da kaydırır).
+(3) Basınç olmayan cihazlarda fırça sabit kalınlıktadır. Bunlar gerçek iPad'de doğrulanmalıdır.
+
+**K-18 · Monokrom eşleştirme: iskelet tabanlı isabet + kapsama.** Tek F1 skoru kalın sembolleri
+(×, ✳, ■) birbirinden ayıramıyordu. İki ayrı eşik kullanılır: çizimin beklenen iskelete yakınlığı
+(yanlış yön/fazla çizgi) ve iskeletin çizimle kapsanması (eksik/kısa çizgi). Klasik 6'da kural tabanlı
+sınıflandırıcı kesin farklı sembolü veto eder. Sentetik karışıklık matrisi tam köşegen. Tarama 8'de
+eksik çizime toleranslıdır (bilinen sınır). Tolerans otomatik tamamlama ayarına bağlıdır.
+
+**K-19 · Gri örtü ve kırpılmış çizim.** Gri hücreler hücre başına 1 piksellik maske olarak tek
+`drawImage` ile çizilir (renk seçimi 0,1 ms). Kısmi boya 8×8 hücrelik karolarda (256×256 px) tutulur;
+yalnızca değişen hücre `putImageData` ile güncellenir. Yumuşatma kapalı tutulur, çünkü bilinear
+filtre bir alt pikseli komşu hücreye sızdırırdı. Monokrom bekleyen çizim hücre dikdörtgenine `clip()`
+ile çizilir.
+
+**K-20 · Web Worker / WebGL yok (ölçüme dayalı).** 14.700 hücrede kare süresi < 0,4 ms (önbellekli),
+fırça segmenti 0,04 ms. Tek pahalı adım, hareket bitince numara katmanının yeniden üretimidir
+(yazılımsal Chromium'da ~20 ms, tek kare). Gerçek cihazda takılma görülürse ilk aday bu katmanın
+karolara bölünmesidir.
+
 **K-13 · Yayın önerisi: Cloudflare Pages (+ istenirse Cloudflare Access).** Ayrıntı: YAYINLAMA.md.

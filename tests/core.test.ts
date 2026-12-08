@@ -113,3 +113,16 @@ describe('Viewport', () => {
     expect(v.cellIndexAt(-1, 5)).toBe(-1);
   });
 });
+
+describe('yakınlaştırma aralığı', () => {
+  it('en az 1×–20× (ekrana sığdır ölçeğine göre), büyük görsellerde 160 px/hücre', () => {
+    const v = new Viewport(140, 105);
+    v.setSize(834, 1000);
+    const fit = v.fitScale();
+    expect(v.maxScale / fit).toBeGreaterThanOrEqual(20);
+    expect(v.maxScale).toBeGreaterThanOrEqual(160);
+    v.fit();
+    v.zoomAt(1000, 400, 500);
+    expect(v.scale).toBe(v.maxScale);
+  });
+});

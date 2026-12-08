@@ -16,7 +16,10 @@ export class Viewport {
   setSize(w: number, h: number) {
     this.viewW = Math.max(1, w);
     this.viewH = Math.max(1, h);
-    this.minScale = Math.min(this.fitScale() * 0.6, 4);
+    // 1× (ekrana sığdır) … en az 20×; büyük görsellerde hücre başına 160 px'e kadar
+    const fit = this.fitScale();
+    this.minScale = Math.min(fit * 0.8, 4);
+    this.maxScale = Math.max(fit * 20, 160);
     this.clamp();
   }
 

@@ -1,5 +1,51 @@
 # Değişiklik günlüğü
 
+## 0.2.0 — Akıllı Manuel Boyama Motoru (Smart Assisted Coloring Engine)
+
+Dal: `claude/akilli-boyama-motoru` · v0.1.0 korunuyor: `claude/surum-v0.1.0` dalı.
+
+### Eklendi
+- **Gerçek manuel boyama (renkli):** fırça/kalem izi hücre uzayında değişken yarıçaplı kapsüller
+  olarak döşenir; hücreye dokunmak hücreyi doldurmaz, yalnızca kalemin geçtiği alan boyanır.
+- **Alt piksel doluluk maskeleri:** hücre başına 32×32 bit (128 bayt), yalnızca kısmen boyanmış
+  hücreler için. Doluluk = benzersiz boyanan alan / hücre alanı; tekrar boyama, mesafe ve süre sayılmaz.
+- **Akıllı sınır koruması:** mürekkep yalnızca seçili numaradaki uygun hücrelere yazılır; gri,
+  farklı numaralı ve tamamlanmış hücreler etkilenmez; yakınlaştırma doğruluğu etkilemez.
+- **Otomatik tamamlama:** Rahat %70 · **Dengeli %85 (varsayılan)** · Hassas %95 · Tamamen manuel %100.
+  Eşiği geçen hücre %100 dolar, numarası kaybolur, küçük bir geçiş animasyonu oynar, tekrar boyamaya
+  kapanır. Aynı hareket içinde eşiği geçen her hücre en yüksek doluluktan başlayarak tamamlanır;
+  komşular bağımsızdır.
+- **Aktif renk vurgusu:** seçili numaranın hücreleri parlak kalır, diğer tamamlanmamış hücreler gri
+  örtü altına girer ve boyamaya kapanır; tamamlanmışlar gerçek rengini korur.
+- **Monokrom akıllı çizim:** el çizimi uygun hücrelere kırpılır (Liang–Barsky), beklenen sembolün
+  geometrisiyle iki yönlü (isabet + kapsama) karşılaştırılır; sınıflandırıcı kesin farklı sembolü
+  reddeder. Tek çizgi bitişik birden çok hücreden geçebilir, her hücre ayrı değerlendirilir; kenar
+  sıyırmaları yok sayılır. Açıkça yanlış sembol nazikçe uyarılır ve silinir.
+- **Giriş:** birleşik darbe akışı; kalem basıncı (isteğe bağlı), getCoalescedEvents ile ara örnekler,
+  havadaki kalem/fare için fırça önizlemesi, “Yalnızca kalem” (Otomatik/Açık/Kapalı), büyük temas
+  alanlı dokunuş filtresi, kalem ekrandayken iki parmakla yakınlaştırma (tarayıcı iletiyorsa).
+- **Adaptif deneyim:** telefon → dokunarak doldurma, tablet → manuel boyama (yalnızca başlangıç
+  tercihi). Boyama ekranında **Dokun / Boya (Çiz)** seçici; seçim kaydedilir, ilerleme korunur.
+- **Araçlar:** fırça kalınlığı (ince/orta/kalın), ipucu ve geri al alt araç satırında (tek el);
+  geniş ekranlarda palet sağ/sol kenara taşınabilir.
+- **Yakınlaştırma:** en az 1×–20× (büyük görsellerde hücre başına 160 px'e kadar); yüksek
+  yakınlaştırmada daha büyük numaralar.
+- **Kayıt:** tamamlanan hücreler, kısmi maskeler, bekleyen el çizimleri, seçili renk, yakınlaştırma
+  ve konum, fırça kalınlığı ve eşik (ayarlar) saklanır.
+- **Geri alma:** bir darbenin dokunduğu tüm hücrelerin darbe öncesi anlık görüntüsü; otomatik
+  tamamlananlar dahil.
+- **Testler:** 75 birim testi (31 yeni), 48 uçtan uca kontrol (22 yeni); 14.700 hücrelik test şablonu.
+
+### Değişti
+- Varsayılan boyama yöntemi artık akıllı manuel boyama (tablet); dokunarak doldurma alternatif.
+- Monokrom el çizimi artık tüm sembol sistemlerinde (yalnızca Klasik 6 değil) kullanılabilir.
+- Vurgu mantığı tersine döndü: seçili numara değil, diğerleri işaretlenir (gri).
+
+### Düzeltildi
+- Kalem ekrandayken tek parmakla kaydırma sürerken kalemin yok sayılması (kalem artık önceliklidir).
+- Kalem basılıyken kaydırma modunda kalem hareketinin görüntüyü kaydırması.
+- Monokromda yanlış çizimin hücrede kalıp sonraki doğru çizimi bozması.
+
 ## 0.1.0 — İlk çalışan prototip (Faz 1 + Faz 2/3/4'ün çekirdeği)
 
 ### Eklendi

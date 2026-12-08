@@ -275,3 +275,35 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
 .segmented button { display: inline-flex; align-items: center; gap: 6px; }
 
 .tcard .q { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 2.2rem; color: var(--accent); opacity: 0.55; pointer-events: none; }
+
+/* ---- Akıllı manuel boyama araçları ---- */
+:root { --dim: rgba(128, 120, 134, 0.62); }
+:root[data-theme='dark'] { --dim: rgba(40, 34, 46, 0.72); }
+.palette-tools { flex-wrap: wrap; row-gap: 8px; }
+.tool-btns { display: flex; gap: 8px; align-items: center; }
+.icon-btn.small { width: 40px; height: 40px; }
+.icon-btn.small svg { width: 20px; height: 20px; }
+.brush-dot { display: block; border-radius: 50%; background: var(--ink); }
+.mode-toggle button { padding: 9px 14px; }
+.side-btn { display: none; }
+@media (min-width: 900px) {
+  .side-btn { display: inline-grid; }
+  .paint.side-right, .paint.side-left { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .paint.side-right { grid-template-columns: minmax(0, 1fr) 176px; }
+  .paint.side-left { grid-template-columns: 176px minmax(0, 1fr); }
+  .paint.side-right .paint-top, .paint.side-left .paint-top { grid-column: 1 / -1; }
+  .paint.side-right .canvas-wrap { grid-column: 1; grid-row: 2; }
+  .paint.side-left .canvas-wrap { grid-column: 2; grid-row: 2; }
+  .paint.side-right .palette-dock { grid-column: 2; grid-row: 2; border-radius: 26px 0 0 0; }
+  .paint.side-left .palette-dock { grid-column: 1; grid-row: 2; border-radius: 0 26px 0 0; }
+  .palette-dock.side-right, .palette-dock.side-left { display: flex; flex-direction: column; min-height: 0; padding: 12px 0 calc(var(--safe-bottom) + 10px); }
+  .palette-dock.side-right .palette-tools, .palette-dock.side-left .palette-tools { flex-direction: column; align-items: stretch; padding: 0 12px 10px; }
+  .palette-dock.side-right .tool-btns, .palette-dock.side-left .tool-btns { justify-content: space-between; flex-wrap: wrap; }
+  .palette-dock.side-right .mode-toggle, .palette-dock.side-left .mode-toggle { width: 100%; }
+  .palette-dock.side-right .mode-toggle button, .palette-dock.side-left .mode-toggle button { flex: 1; justify-content: center; padding: 8px 6px; }
+  .palette-dock.side-right .palette, .palette-dock.side-left .palette {
+    display: grid; grid-template-columns: repeat(2, 1fr); justify-items: center; overflow-y: auto; overflow-x: hidden;
+    padding: 6px 12px; gap: 12px 6px; align-content: start; min-height: 0; flex: 1;
+  }
+  .paint.side-left .float-ctrl { right: calc(var(--safe-right) + 12px); }
+}

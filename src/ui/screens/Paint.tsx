@@ -19,7 +19,7 @@ export function Paint({ id }: { id: string }) {
   return <PaintInner key={id} t={t} />;
 }
 
-const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, drawMode: false, lastRecognition: null, usingPen: false, justCompleted: false };
+const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0 };
 
 function PaintInner({ t }: { t: Template }) {
   const { settings, setSettings, refreshProgress, toggleFavorite, favorites } = useApp();
@@ -39,6 +39,7 @@ function PaintInner({ t }: { t: Template }) {
       s = new PaintSession(canvas.current, t, p, settings);
       const el = wrap.current;
       s.renderer.resize(el.clientWidth, el.clientHeight, true);
+      s.restoreView();
       ro = new ResizeObserver(() => s?.renderer.resize(el.clientWidth, el.clientHeight));
       ro.observe(el);
       setSession(s);
@@ -64,7 +65,7 @@ function PaintInner({ t }: { t: Template }) {
   );
 
   useEffect(() => {
-    if (st.lastRecognition && session && st.drawMode) setToast({ text: `Algılanan: ${st.lastRecognition}`, k: Date.now() });
+    if (st.lastRecognition && session && st.inputMode === 'brush' && t.kind === 'monochrome') setToast({ text: st.lastRecognition, k: Date.now() });
   }, [st.lastRecognition, session, st.painted]);
 
   useEffect(() => {
@@ -77,13 +78,25 @@ function PaintInner({ t }: { t: Template }) {
   const title = displayTitle(t, progressLike as never);
   const isMono = t.kind === 'monochrome';
 
+  // Fırça kalınlığı: ince / orta / kalın (renkli: hücre oranı; monokrom: mürekkep çarpanı)
+  const BRUSH = isMono ? [0.7, 1, 1.4] : [0.28, 0.42, 0.62];
+  const cur = isMono ? settings.penWidth : settings.brushSize;
+  const bi = BRUSH.reduce((best, v, k) => (Math.abs(v - cur) < Math.abs(BRUSH[best] - cur) ? k : best), 0);
+  const brushDot = 6 + bi * 5;
+  const cycleBrush = () => {
+    const next = BRUSH[(bi + 1) % BRUSH.length];
+    setSettings(isMono ? { penWidth: next } : { brushSize: next });
+  };
+  const SIDES = ['bottom', 'right', 'left'] as const;
+  const cycleSide = () => setSettings({ paletteSide: SIDES[(SIDES.indexOf(settings.paletteSide) + 1) % SIDES.length] });
+
   const download = async () => {
     if (!session) return;
     await shareOrDownload(await session.exportPng(), `${slug(t.title)}.png`);
   };
 
   return (
-    <div className="paint">
+    <div className={'paint side-' + settings.paletteSide}>
       <div className="paint-top">
         <button className="icon-btn" onClick={() => back(t.kind === 'color' ? 'dunya/color' : 'dunya/monochrome')} aria-label="Geri"><Icon name="back" /></button>
         <div className="title">
@@ -96,7 +109,6 @@ function PaintInner({ t }: { t: Template }) {
               <button className={'icon-btn' + (st.mystery ? '' : ' on')} onClick={() => session?.toggleMystery()} aria-label={st.mystery ? 'Gizemli mod açık' : 'Normal mod'} title={st.mystery ? 'Gizemli mod: resim gizli' : 'Normal mod: soluk önizleme'}>
                 <Icon name={st.mystery ? 'eyeOff' : 'eye'} />
               </button>
-              <button className="icon-btn" onClick={() => session?.undo()} disabled={!st.canUndo} aria-label="Geri al"><Icon name="undo" /></button>
             </>
           ) : (
             <>
@@ -111,7 +123,6 @@ function PaintInner({ t }: { t: Template }) {
         <canvas ref={canvas} aria-label="Boyama alanı" />
         {toast && <div className="toast" key={toast.k}>{toast.text}</div>}
         <div className="float-ctrl">
-          {!st.complete && <button className="icon-btn" onClick={() => session?.hint()} aria-label="İpucu"><Icon name="bulb" /></button>}
           <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
           <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
           <button className="icon-btn" onClick={() => session?.fit()} aria-label="Sığdır"><Icon name="fit" /></button>
@@ -119,15 +130,28 @@ function PaintInner({ t }: { t: Template }) {
       </div>
 
       {!st.complete && (
-        <div className="palette-dock">
+        <div className={'palette-dock side-' + settings.paletteSide}>
           <div className="palette-tools">
-            <span>{isMono ? 'Sembol seç, numaralı hücrelere dokun' : 'Renk seç, numaralı karelere dokun'}</span>
-            {isMono && session?.drawable && (
-              <div className="segmented">
-                <button className={!st.drawMode ? 'on' : ''} onClick={() => { session.setDrawMode(false); setSettings({ monoInput: 'tap' }); }}><Icon name="hand" className="" /> Dokun</button>
-                <button className={st.drawMode ? 'on' : ''} onClick={() => { session.setDrawMode(true); setSettings({ monoInput: 'draw' }); }}><Icon name="pen" className="" /> Çiz</button>
-              </div>
-            )}
+            <div className="segmented mode-toggle" role="radiogroup" aria-label="Boyama yöntemi">
+              <button className={st.inputMode === 'tap' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'tap'}
+                onClick={() => { session?.setInputMode('tap'); setSettings({ inputMode: 'tap' }); }}>
+                <Icon name="hand" className="" /> Dokun
+              </button>
+              <button className={st.inputMode === 'brush' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'brush'}
+                onClick={() => { session?.setInputMode('brush'); setSettings({ inputMode: 'brush' }); }}>
+                <Icon name="pen" className="" /> {isMono ? 'Çiz' : 'Boya'}
+              </button>
+            </div>
+            <div className="tool-btns">
+              {st.inputMode === 'brush' && (
+                <button className="icon-btn small" onClick={cycleBrush} aria-label="Fırça kalınlığı" title="Fırça kalınlığı">
+                  <span className="brush-dot" style={{ width: brushDot, height: brushDot }} />
+                </button>
+              )}
+              <button className="icon-btn small side-btn" onClick={cycleSide} aria-label="Paleti taşı" title="Paleti kenara taşı"><Icon name="gallery" /></button>
+              <button className="icon-btn small" onClick={() => session?.hint()} aria-label="İpucu"><Icon name="bulb" /></button>
+              <button className="icon-btn small" onClick={() => session?.undo()} disabled={!st.canUndo} aria-label="Geri al"><Icon name="undo" /></button>
+            </div>
           </div>
           <div className="palette" role="listbox" aria-label="Palet">
             {t.palette.map((entry, i) => {

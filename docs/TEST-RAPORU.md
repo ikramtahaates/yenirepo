@@ -1,3 +1,55 @@
+# Test raporu
+
+## v0.2.0 — Akıllı Manuel Boyama Motoru
+
+**Birim testleri: 75/75 ✓** (31 yeni: `tests/smart.test.ts`, yakınlaştırma aralığı)
+**Uçtan uca: 48/48 ✓** (22 yeni; iPad Pro 11 emülasyonu, CDP ile gerçek `pointerType: pen` + basınç
+ve çoklu dokunma olayları). v0.1.0'ın tüm kontrolleri regresyon olarak yeniden çalıştırıldı ve geçti.
+
+### Kabul kriterleri (istenen 10 senaryo)
+
+| # | Senaryo | Birim | Uçtan uca | Sonuç |
+|---|---|---|---|---|
+| 1 | %84 boyanan hücre otomatik tamamlanmıyor | 860/1024 bit → tamamlanmaz | %63 kısmi hücre tamamlanmaz | ✓ |
+| 2 | %85 boyanan hücre otomatik tamamlanıyor | 871/1024 bit → tamamlanır (+%70/%95/%100 sınırları) | Kalemle zikzak → A tamamlandı | ✓ |
+| 3 | Aynı alan tekrar boyandığında doluluk artmıyor | 20× ve 50× zikzak, bit sayısı sabit | Aynı zikzak 3 kez: %62,5 sabit | ✓ |
+| 4 | Kalem gri hücreye taştığında gri hücre boyanmıyor | Satır boyunca darbe, farklı numaralı hücrelerde maske yok | A'dan D'ye çizgi: D %0 | ✓ |
+| 5 | Yan yana iki uygun hücre bağımsız ilerliyor | A tamam, B ≈%31; öncelik en dolu hücrede | A tamamlandı, B %47 kaldı | ✓ |
+| 6 | Zoom sırasında yanlış hücre boyanmıyor | Yarım darbe iptali | Kıstırma öncesi/sonrası maske kümesi aynı | ✓ |
+| 7 | Kısmen boyanmış hücreler uygulama kapatılınca kaybolmuyor | Maske dışa/içe aktarma birebir | Yeniden yükleme: %79 korundu; seçili renk ve yakınlaştırma da | ✓ |
+| 8 | Otomatik tamamlanan hücre geri alınabiliyor | A ve B darbe öncesi hâline döner | “Geri al”: A tamamlanmamış, maske eski değerinde | ✓ |
+| 9 | Kalemle çizim sırasında iki parmakla zoom | — | Kalem basılıyken iki parmak: 80 → 20 px/hücre | ✓ **yalnızca Chromium'da**; iPadOS Safari'de doğrulanmadı (K-17) |
+| 10 | Büyük görsellerde kabul edilebilir performans | — | 14.650 hücre: kare 0,07–0,39 ms, fırça 0,04 ms/segment | ✓ (aşağıdaki nota bakın) |
+
+Ek kontroller: telefonda varsayılan “Dokun”, tablette “Boya/Çiz”. Kalem görüldükten sonra tek parmak
+kaydırıyor ve boyamıyor. Yöntem değişince kısmi hücre korunuyor ve dokunarak tamamlanıyor; seçim
+kaydediliyor. Basınç sırası (hafif < nötr < güçlü). Palet sağa ve sola taşınabiliyor. Monokromda tek
+çizgi bitişik üç “/” hücresini ayrı ayrı tamamlıyor. Monokrom yanlış/doğru sembol (eski test)
+geçiyor. Sembol karışıklık matrisi (6×6) tam köşegen. Kenar sıyırma filtresi çalışıyor.
+
+### Performans notu (dürüst)
+Ölçümler masaüstü CPU'da, GPU'suz (yazılımsal) Chromium canvas ile yapıldı:
+- Önbellekli kare: 14.650 hücrede 1×/3×/8×/20× yakınlaştırmada 0,07–0,39 ms.
+- **En kötü durum:** hareket durduğunda numara katmanının yeniden üretimi 18–26 ms (tek kare).
+  Gerçek iPad'in GPU destekli canvas'ında daha hızlı olması beklenir ama **ölçülmedi**.
+- Renk seçimi (gri örtü yenileme) 0,1 ms; tüm resmin yeniden çizimi 1,7 ms.
+
+### Bulunan ve düzeltilen hatalar (v0.2.0)
+1. Kalın semboller (× / ✳ / ■) tek F1 skoruyla birbirine karışıyordu → iskelet tabanlı isabet + kapsama.
+2. Tek dokunuşla konan “•” kapsama ölçüsünde düşük kalıyordu → nokta için merkez kapsaması.
+3. Monokromda açıkça yanlış çizim hücrede kalıp sonraki doğru çizimi bozuyordu → uyarı + silme.
+4. Bir çizgi komşu hücrenin köşesini sıyırınca yanlış uyarı veriyordu → sıyırma filtresi.
+5. Tek parmakla kaydırma sürerken kalem yok sayılıyordu; kalem basılıyken kaydırma modunda kalem
+   görüntüyü kaydırıyordu → kalem önceliği.
+
+### v0.2.0'da gerçek cihazda test edilemeyenler
+- iPadOS Safari'de Apple Pencil basıncı, havadaki kalem önizlemesi (hover), avuç içi davranışı.
+- Kalem ekrandayken iki parmak hareketi (Safari dokunmayı engelleyebilir; K-17).
+- Gerçek elle çizilmiş sembollerin tanınma oranı (sentetik çizimlerle test edildi).
+- Gerçek cihazda kare süreleri ve pil tüketimi.
+
+---
+
 # Test raporu — v0.1.0
 
 ## Otomatik testler

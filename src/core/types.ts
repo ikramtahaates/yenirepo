@@ -98,10 +98,21 @@ export interface Progress {
   /** Saniye cinsinden toplam aktif boyama süresi. */
   seconds: number;
   mystery: boolean;
+  /** Kısmen boyanmış hücrelerin alt piksel maskeleri (renkli manuel boyama), base64. */
+  masks?: Record<number, string>;
+  /** Henüz tanınmamış el çizimleri (monokrom manuel çizim). */
+  pending?: Record<number, InkStroke[]>;
+  /** Son seçili palet girdisi. */
+  selected?: number;
+  /** Son görünüm: hücre uzayında merkez ve "ekrana sığdır" ölçeğine göre yakınlaştırma. */
+  view?: { cx: number; cy: number; zoom: number };
   startedAt: number;
   updatedAt: number;
   completedAt?: number;
 }
+
+/** Boyama yöntemi: akıllı manuel boyama (fırça/kalem) veya dokunarak doldurma. */
+export type InputMode = 'brush' | 'tap';
 
 export interface Settings {
   theme: 'system' | 'light' | 'dark';
@@ -111,11 +122,20 @@ export interface Settings {
   /** Yeni boyamalar varsayılan olarak gizemli modda mı açılsın. */
   mysteryDefault: boolean;
   celebrations: boolean;
-  /** Kalem algılandığında tek parmak sürükleme ekranı kaydırır. */
-  penPansWithFinger: boolean;
-  /** Monokrom: kalemle çizim modu ('tap' = otomatik yerleştirme). */
-  monoInput: 'tap' | 'draw';
+  /** 'auto' = cihaza göre (tablet: brush, telefon: tap). Kullanıcı seçimi her zaman önceliklidir. */
+  inputMode: 'auto' | InputMode;
+  /** Otomatik tamamlama eşiği: 0.7 rahat, 0.85 dengeli, 0.95 hassas, 1 tamamen manuel. */
+  autoFill: number;
+  /** Fırça çapı, hücre kenarına oranla (yakınlaştırmadan bağımsız). */
+  brushSize: number;
+  /** Kalem basıncı fırça kalınlığını etkilesin (destekleyen cihazlarda). */
+  pressure: boolean;
+  /** Yalnızca kalem: parmaklar asla boyamaz, yalnızca kaydırır/yakınlaştırır. */
+  pencilOnly: 'auto' | 'on' | 'off';
+  /** Geniş ekranlarda palet konumu. */
+  paletteSide: 'bottom' | 'left' | 'right';
   keepHandInk: boolean;
+  /** Monokrom el çizimi mürekkep kalınlığı çarpanı. */
   penWidth: number;
   /** Monokrom tamamlanmış görüntü: gerçek semboller veya gri önizleme. */
   monoPreview: 'symbols' | 'gray';
@@ -128,12 +148,23 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAdvance: true,
   mysteryDefault: true,
   celebrations: true,
-  penPansWithFinger: true,
-  monoInput: 'tap',
+  inputMode: 'auto',
+  autoFill: 0.85,
+  brushSize: 0.42,
+  pressure: true,
+  pencilOnly: 'auto',
+  paletteSide: 'bottom',
   keepHandInk: true,
   penWidth: 1,
   monoPreview: 'symbols',
 };
+
+export const AUTO_FILL_LEVELS: { value: number; label: string; hint: string }[] = [
+  { value: 0.7, label: 'Rahat', hint: '%70' },
+  { value: 0.85, label: 'Dengeli', hint: '%85' },
+  { value: 0.95, label: 'Hassas', hint: '%95' },
+  { value: 1, label: 'Tamamen manuel', hint: '%100' },
+];
 
 export function isColor(t: Template): t is ColorTemplate {
   return t.kind === 'color';
