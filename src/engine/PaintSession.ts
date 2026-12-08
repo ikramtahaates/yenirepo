@@ -67,6 +67,9 @@ export class PaintSession {
   private lastRecognition: string | null = null;
   private justCompleted = false;
   private destroyed = false;
+  /** v0.5.0: "Eseri sıfırla" — oturum kaydetmeden kapanır; süren kayıt beklenir. */
+  private discarded = false;
+  private saving: Promise<unknown> = Promise.resolve();
   /** Dokunarak doldurma: sürüklemede son hücre. */
   private lastCell = -1;
   private strokeStartCell = -1;
@@ -502,6 +505,7 @@ export class PaintSession {
 
   flush = () => {
     clearTimeout(this.saveTimer);
+    if (this.discarded) return Promise.resolve();
     const p = this.progress;
     p.painted = encodeBits(this.board.painted);
     p.paintedCount = this.board.paintedCount;
@@ -522,8 +526,21 @@ export class PaintSession {
       p.view = { cx: c.cx, cy: c.cy, zoom: vp.scale / Math.max(1e-6, vp.fitScale()) };
     }
     if (this.board.complete && !p.completedAt) p.completedAt = Date.now();
-    return saveProgress(p).catch((e) => console.error('Kayıt hatası', e));
+    this.saving = saveProgress(p).catch((e) => console.error('Kayıt hatası', e));
+    return this.saving;
   };
+
+  /**
+   * Kaydetmeden kapat (eseri sıfırlamadan önce). Bundan sonra hiçbir zamanlayıcı, sayfa gizlenme
+   * olayı veya bölüm geçişi kayıt yazamaz; o ana kadar başlamış kayıt bitince döner. Böylece kayıt
+   * silindikten sonra eski ilerleme geri gelemez.
+   */
+  async discard(): Promise<void> {
+    this.discarded = true;
+    clearTimeout(this.saveTimer);
+    this.destroy();
+    await this.saving;
+  }
 
   private onVisibility = () => {
     if (document.visibilityState === 'hidden') { this.input.reset(); this.flushPendingEvaluation(); void this.flush(); }

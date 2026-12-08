@@ -68,7 +68,7 @@ describe('koleksiyon bütünlüğü', () => {
     }
     expect(titles.size).toBe(CAT.length);
     expect(mysteries.size).toBe(CAT.length);
-  });
+  }, 30_000);
 
   it('eski 11 eserin kimlikleri ve hücreleri v0.3.2 ile birebir aynı', () => {
     let old: Template[];

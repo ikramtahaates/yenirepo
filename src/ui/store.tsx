@@ -62,6 +62,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, [refreshProgress]);
 
+  // v0.5.0: başka bir sekmede "Uygulamayı sıfırla" yapılırsa bu sekme kaydetmeden yeniden başlar
+  useEffect(() => store.onExternalReset(() => { location.replace(location.pathname + location.search + '#/'); location.reload(); }), []);
+
   useEffect(() => {
     if (settings.theme !== 'system') return;
     const mq = matchMedia('(prefers-color-scheme: dark)');

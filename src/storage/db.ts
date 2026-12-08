@@ -32,7 +32,15 @@ export function db() {
 /** Testler için: bağlantıyı sıfırla. */
 export function _resetDb() {
   dbp = null;
+  writesBlocked = false;
 }
+
+/**
+ * v0.5.0: tam sıfırlama başladıktan sonra bu sekmeden hiçbir kayıt yazılmaz (sayfa yeniden
+ * yüklenene kadar). Açık bir boyama oturumunun gecikmiş kaydı silinen ilerlemeyi geri getiremez.
+ */
+let writesBlocked = false;
+export const writesAreBlocked = () => writesBlocked;
 
 // ---- İlerleme -------------------------------------------------------------
 export async function getProgress(id: string): Promise<Progress | undefined> {
@@ -42,6 +50,7 @@ export async function allProgress(): Promise<Progress[]> {
   return (await db()).getAll('progress');
 }
 export async function saveProgress(p: Progress) {
+  if (writesBlocked) return;
   await (await db()).put('progress', p);
 }
 export async function deleteProgress(id: string) {
@@ -54,6 +63,7 @@ export async function kvGet<T>(key: string, fallback: T): Promise<T> {
   return v === undefined ? fallback : (v as T);
 }
 export async function kvSet<T>(key: string, value: T) {
+  if (writesBlocked) return;
   await (await db()).put('kv', value, key);
 }
 
@@ -79,12 +89,59 @@ export async function customTemplates(): Promise<Template[]> {
   return (await db()).getAll('custom');
 }
 export async function saveCustomTemplate(t: Template) {
+  if (writesBlocked) return;
   await (await db()).put('custom', { ...t, custom: true });
 }
 export async function deleteCustomTemplate(id: string) {
   const d = await db();
   await d.delete('custom', id);
   await d.delete('progress', id);
+}
+
+// ---- Sıfırlama (v0.5.0) ---------------------------------------------------
+export interface DataSummary {
+  /** İlerleme kaydı olan eser sayısı (renkli, siyah-beyaz, bölümlü). */
+  progress: number;
+  completed: number;
+  /** Atölye'de üretilen / içe aktarılan (Bize Özel) eserler. */
+  custom: number;
+  favorites: number;
+}
+
+/** Tam sıfırlamada silinecek verilerin özeti (onay penceresinde gösterilir). */
+export async function dataSummary(): Promise<DataSummary> {
+  const d = await db();
+  const progress = (await d.getAll('progress')) as Progress[];
+  return {
+    progress: progress.length,
+    completed: progress.filter((p) => p.completedAt).length,
+    custom: await d.count('custom'),
+    favorites: ((await d.get('kv', 'favorites')) as string[] | undefined)?.length ?? 0,
+  };
+}
+
+const CHANNEL = 'renkli-anlar';
+
+/**
+ * Uygulamayı sıfırla: tüm ilerleme, ayar, favori, kişiselleştirme ve Bize Özel eserler tek bir
+ * IndexedDB işleminde silinir (ya hepsi ya hiçbiri). Uygulama dosyaları, yerleşik eserler ve
+ * çevrimdışı önbellek (Cache Storage) bu veritabanında değildir; dokunulmaz.
+ * Sonrasında bu sekmede yazma kapanır; açık diğer sekmeler haber alıp yeniden yüklenir.
+ */
+export async function resetAllData(): Promise<void> {
+  writesBlocked = true;
+  const d = await db();
+  const tx = d.transaction(['progress', 'kv', 'custom'], 'readwrite');
+  await Promise.all([tx.objectStore('progress').clear(), tx.objectStore('kv').clear(), tx.objectStore('custom').clear(), tx.done]);
+  try { const ch = new BroadcastChannel(CHANNEL); ch.postMessage({ type: 'reset' }); ch.close(); } catch { /* eski tarayıcı */ }
+}
+
+/** Başka bir sekmede sıfırlama yapılırsa: bu sekmede yazmayı kapat ve haber ver. */
+export function onExternalReset(cb: () => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => {};
+  const ch = new BroadcastChannel(CHANNEL);
+  ch.onmessage = (e) => { if (e.data?.type === 'reset') { writesBlocked = true; cb(); } };
+  return () => ch.close();
 }
 
 // ---- Kalıcılık ve yedek ---------------------------------------------------

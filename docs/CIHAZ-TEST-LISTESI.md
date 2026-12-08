@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.4.0 (test yayını)
+# Gerçek cihaz test listesi — v0.5.0 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -192,4 +192,17 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
 - [ ] O9 Görsel kalite: renkli eserler gerçek piksel sanat gibi, siyah-beyaz eserler uzaktan net
       siluetli. Beğenmediğin eserin gizemli adını not et (değiştirilebilir).
 - [ ] O10 Bize Özel eserlerin eskisi gibi gizli ve ayrı grupta.
+
+## P. v0.5.0 — Sıfırlama (önce Ayarlar → Yedek al)
+- [ ] P1 Bir eserde birkaç hücre boya → ⋯ → Eseri sıfırla → Vazgeç: hiçbir şey değişmedi.
+- [ ] P2 Aynı eserde Sıfırla: %0'dan başlıyor. Uygulamayı ana ekrandan tamamen kapatıp aç: yine %0.
+- [ ] P3 Boyadıktan hemen sonra (1 saniye içinde) sıfırla, uygulamayı kapatıp aç: eski hücreler yok.
+- [ ] P4 Siyah-beyaz eserde (Apple Pencil ile çizilmiş sembollerle) sıfırla: çizimler gitti.
+- [ ] P5 Bölüm Bölüm boyanan büyük eserde sıfırla: "Nasıl boyamak istersin?" yeniden soruluyor.
+- [ ] P6 Tamamlanmış eseri sıfırla: galeriden çıktı, favori duruyor, kartında gizemli adı var.
+- [ ] P7 Ayarlar → en alt → Uygulamayı sıfırla: listede sayılar doğru; Vazgeç güvenli.
+- [ ] P8 Devam et → SIFIRLA yaz → Her şeyi sil: ana sayfa açılıyor; tüm eserler başlanmamış; tema,
+      isim, favoriler varsayılan; Bize Özel eserler gitti; 100 eser duruyor.
+- [ ] P9 Sıfırlamadan sonra uçak modunda uygulamayı aç: açılıyor, eserler açılıp boyanıyor.
+- [ ] P10 Aldığın yedeği geri yükle: ilerlemeler geri geliyor.
 

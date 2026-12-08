@@ -214,3 +214,16 @@ gösterir. Dosyalar service worker önbelleğinde (çevrimdışı), bellekte LRU
 QC'de elendi; yerlerine güçlü siluetli CC0 eserler kondu. Üç koyu sahnede kaynağa gama uygulandı
 (motor değil, kaynak hazırlığı; katalogda "gama" notu).
 
+**K-18 · Sıfırlama veri sınırları.** Kullanıcı verisinin tamamı IndexedDB'de (`progress`, `kv`,
+`custom`); yerleşik eserler uygulama paketinde, koleksiyon dosyaları ve uygulama Cache Storage'da.
+Tam sıfırlama yalnız bu üç mağazayı tek `readwrite` işlemde temizler (`deleteDatabase` değil: açık
+bağlantılar onu bekletir ve şema yeniden kurulmak zorunda kalır). Cache Storage ve service worker'a
+dokunulmaz → çevrimdışı çalışma sürer. Tamamen sıfırlamada favoriler ve kişiselleştirme de gider;
+eser sıfırlamada favori kalır (tercih, ilerleme değil).
+
+**K-19 · "Eski ilerleme geri gelmesin" garantisi.** Boyama oturumu sayfa gizlenince, ekrandan
+çıkınca ve 0,7 sn'lik zamanlayıcıyla kaydeder. Eser sıfırlamada `PaintSession.discard()` oturumu
+kaydetmeden kapatır ve süren kaydı bekler; silme ondan sonra yapılır (IndexedDB işlem sırası). Tam
+sıfırlamada depolama katmanı yazmayı kapatır (`writesBlocked`), BroadcastChannel ile diğer sekmeler
+de kapatır ve yeniden yüklenir. Motora eklenen tek şey `discard()` (birkaç satır).
+

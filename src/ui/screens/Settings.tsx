@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AUTO_FILL_LEVELS, type Settings as S } from '../../core/types';
-import { exportBackup, importBackup, requestPersistence } from '../../storage/db';
+import { dataSummary, exportBackup, importBackup, requestPersistence, resetAllData, type DataSummary } from '../../storage/db';
+import { allTemplates } from '../../content/registry';
 import { Icon } from '../components/Icon';
 import { back, go } from '../router';
 import { useApp } from '../store';
@@ -31,6 +32,22 @@ export function Settings() {
   const [usage, setUsage] = useState('');
   const [msg, setMsg] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  /** Uygulamayı sıfırla: 1 = silinecekleri göster, 2 = son onay (SIFIRLA yaz). */
+  const [resetStep, setResetStep] = useState<0 | 1 | 2>(0);
+  const [summary, setSummary] = useState<DataSummary | null>(null);
+  const [word, setWord] = useState('');
+  const [resetting, setResetting] = useState(false);
+  const builtIn = allTemplates().filter((t) => !t.custom).length;
+  const WORD = 'SIFIRLA';
+  const wordOk = word.trim().toLocaleUpperCase('tr-TR') === WORD;
+  const openReset = async () => { setSummary(await dataSummary()); setWord(''); setResetStep(1); };
+  const doReset = async () => {
+    setResetting(true);
+    await resetAllData();
+    // Bellekteki durum (ilerleme, ayarlar, önizlemeler) da temizlensin: ana sayfadan yeniden başla
+    location.replace(location.pathname + location.search + '#/');
+    location.reload();
+  };
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted);
@@ -167,6 +184,52 @@ export function Settings() {
         </button>
         <div className="item"><span className="lbl">Sürüm<small>{__APP_VERSION__} · reklamsız · hesapsız · çevrimdışı</small></span></div>
       </Group>
+
+      <Group title="Sıfırlama">
+        <div className="item">
+          <span className="lbl">Uygulamayı sıfırla<small>Tüm ilerleme ve kişisel veriler silinir; yerleşik {builtIn} eser kalır</small></span>
+          <button className="btn small danger" onClick={openReset}><Icon name="reset" /> Sıfırla</button>
+        </div>
+      </Group>
+
+      {resetStep > 0 && summary && (
+        <div className="overlay" onClick={() => !resetting && setResetStep(0)}>
+          <div className="modal" role="alertdialog" aria-labelledby="app-reset-title" onClick={(e) => e.stopPropagation()}>
+            {resetStep === 1 ? (
+              <>
+                <h2 id="app-reset-title">Uygulamayı sıfırla</h2>
+                <p className="muted">Uygulama ilk kurulduğu hâline döner. Bu cihazdan şunlar <b>kalıcı olarak silinir</b>:</p>
+                <ul className="reset-list">
+                  <li><b>{summary.progress}</b> eserdeki ilerleme{summary.completed ? ` (${summary.completed} tamamlanmış eser ve galeri)` : ''} — renkli, siyah-beyaz ve bölüm bölüm boyamalar</li>
+                  <li><b>{summary.custom}</b> Bize Özel / Atölye eseri (fotoğraflarından üretilen ve içe aktarılan boyamalar)</li>
+                  <li><b>{summary.favorites}</b> favori ve açılan sürprizler</li>
+                  <li>Ayarlar (tema, boyama yöntemi, fırça, palet konumu…) ve kişiselleştirme (isim, karşılama mesajı)</li>
+                </ul>
+                <p className="muted tiny" style={{ marginTop: 10 }}>Korunanlar:</p>
+                <ul className="reset-list keep">
+                  <li>Yerleşik {builtIn} eser, uygulamanın kendisi ve internetsiz çalışma</li>
+                </ul>
+                <div className="row">
+                  <button className="btn soft" onClick={doExport}><Icon name="download" /> Önce yedek al</button>
+                  <button className="btn soft" onClick={() => setResetStep(0)}>Vazgeç</button>
+                  <button className="btn danger-solid" onClick={() => setResetStep(2)}>Devam et</button>
+                </div>
+                {msg && <p className="muted tiny" style={{ marginTop: 10 }}>{msg}</p>}
+              </>
+            ) : (
+              <>
+                <h2 id="app-reset-title">Son onay</h2>
+                <p className="muted">Bu işlem <b>geri alınamaz</b>. Yedeğin yoksa silinen ilerleme geri getirilemez. Onaylamak için <b>{WORD}</b> yaz.</p>
+                <input className="reset-confirm" value={word} onChange={(e) => setWord(e.target.value)} placeholder={WORD} aria-label={`Onay için ${WORD} yaz`} autoCapitalize="characters" autoComplete="off" spellCheck={false} disabled={resetting} />
+                <div className="row">
+                  <button className="btn soft" disabled={resetting} onClick={() => setResetStep(0)}>Vazgeç</button>
+                  <button className="btn danger-solid" disabled={!wordOk || resetting} onClick={doReset}>{resetting ? 'Siliniyor…' : 'Her şeyi sil'}</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

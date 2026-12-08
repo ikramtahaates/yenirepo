@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 
 const CATALOG = JSON.parse(readFileSync('src/content/generated/catalog.json', 'utf8'));
 const CATALOG_TITLES = new Set(CATALOG.map((t) => t.title));
+const LEGACY = JSON.parse(readFileSync('src/content/generated/templates.json', 'utf8'));
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const SHOTS = process.argv[3] || 'docs/screenshots';
@@ -1122,6 +1123,243 @@ async function tap(cdp, p) {
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${SHOTS}/v040-ekstrem-bolum-secimi.png` });
   check('v0.4.0 İnternetsiz: Ekstrem eser (400×400) açılıyor, bölüm seçimi sunuluyor', offBig);
+  await ctx.setOffline(false);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 10) v0.5.0 — Sıfırlama: eseri sıfırla (renkli, monokrom, bölümlü, tamamlanmış), uygulamayı sıfırla
+// ---------------------------------------------------------------------------
+/** Sayfadan bağımsız IndexedDB okuması (uygulamanın kendi bağlantısından ayrı). */
+const idb = (page) => page.evaluate(async () => {
+  const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+  const q = (store, fn) => new Promise((ok) => { const x = d.transaction(store).objectStore(store)[fn](); x.onsuccess = () => ok(x.result); });
+  const r = { progress: await q('progress', 'getAll'), kv: await q('kv', 'getAllKeys'), custom: (await q('custom', 'getAll')).length };
+  const fav = await new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get('favorites'); x.onsuccess = () => ok(x.result ?? []); });
+  d.close();
+  return { ...r, fav };
+});
+const progOf = async (page, id) => (await idb(page)).progress.find((p) => p.templateId === id);
+/** Seçili renkteki, ekranda görünen ve yanları aynı renk olan bir hücreyi gerçek dokunuşla boya. */
+async function tapPaint(page, cdp, k = 0) {
+  const i = await S(page, (k) => {
+    const s = window.__paintSession, b = s.board;
+    const ok = []; for (let i = 0; i < b.cells.length; i++) { const x = i % b.w; if (b.isPaintable(i) && x > 1 && x < b.w - 2 && b.cells[i - 1] === b.cells[i] && b.cells[i + 1] === b.cells[i]) ok.push(i); }
+    const i = ok[(k * 37) % ok.length];
+    s.select(b.cells[i]);
+    const vp = s.renderer.vp; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 36); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+    return i;
+  }, k);
+  await page.waitForTimeout(60);
+  await tap(cdp, await cellPoint(page, i));
+  await page.waitForTimeout(60);
+}
+async function openWork(page, id, w) {
+  await page.goto(`${BASE}/#/boya/${id}`);
+  await page.waitForFunction((w) => window.__paintSession && window.__paintSession.board.w === w, w, { timeout: 15000 });
+  await page.waitForTimeout(250);
+}
+async function resetWorkUI(page, { cancelFirst = false } = {}) {
+  await page.click('button[aria-label="Diğer seçenekler"]');
+  await page.click('.menu button:has-text("Eseri sıfırla")');
+  await page.waitForSelector('.modal h2:has-text("Eseri sıfırla")');
+  const text = await page.locator('.modal').innerText();
+  if (cancelFirst) {
+    await page.click('.modal button:has-text("Vazgeç")');
+    await page.waitForTimeout(200);
+    return text;
+  }
+  await page.click('.modal button:has-text("Sıfırla")');
+  await page.waitForSelector('.modal h2:has-text("Eseri sıfırla")', { state: 'detached', timeout: 5000 });
+  await page.waitForTimeout(400);
+  return text;
+}
+
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  await page.goto(BASE);
+  await page.waitForSelector('.worlds');
+
+  // A) Renkli eser: vazgeç → veri yerinde; sıfırla → 0, kayıt silindi, yeniden açılışta da 0
+  await openWork(page, 'c-balonlar', 33);
+  for (let k = 0; k < 3; k++) await tapPaint(page, cdp, k);
+  await page.waitForTimeout(1000);
+  check('v0.5.0 Hazırlık: renkli eserde 3 hücre kaydedildi', (await progOf(page, 'c-balonlar'))?.paintedCount === 3);
+  const txt = await resetWorkUI(page, { cancelFirst: true });
+  await page.screenshot({ path: `${SHOTS}/v050-eseri-sifirla.png` });
+  check('v0.5.0 Eseri sıfırla onayı silinecek ve korunacakları belirtiyor', /boyanan 3 hücre/.test(txt) && /Korunacak/.test(txt) && /geri alınamaz/.test(txt), txt.replace(/\n/g, ' ').slice(0, 160));
+  check('v0.5.0 Vazgeç: hiçbir şey silinmedi', (await progOf(page, 'c-balonlar'))?.paintedCount === 3 && (await state(page)).painted === 3);
+  await resetWorkUI(page);
+  check('v0.5.0 Renkli eser sıfırlandı (ekranda 0 hücre)', (await state(page)).painted === 0 && (await state(page)).total > 0);
+  check('v0.5.0 Renkli eserin kaydı silindi', !(await progOf(page, 'c-balonlar')));
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession);
+  await page.waitForTimeout(800);
+  check('v0.5.0 Yeniden açılınca eski ilerleme geri gelmiyor', (await state(page)).painted === 0 && !(await progOf(page, 'c-balonlar')));
+
+  // B) Yarış: boyadıktan hemen sonra (kayıt zamanlayıcısı dolmadan) sıfırla
+  await tapPaint(page, cdp, 5); await tapPaint(page, cdp, 6);
+  await resetWorkUI(page);
+  await page.waitForTimeout(1500);
+  check('v0.5.0 Boyadıktan hemen sonra sıfırlama: gecikmiş kayıt ilerlemeyi geri getirmiyor', !(await progOf(page, 'c-balonlar')) && (await state(page)).painted === 0);
+  await tapPaint(page, cdp, 7);
+  await page.waitForTimeout(1000);
+  check('v0.5.0 Sıfırlamadan sonra yeni boyama normal kaydediliyor', (await progOf(page, 'c-balonlar'))?.paintedCount === 1);
+
+  // C) Monokrom koleksiyon eseri
+  await openWork(page, 'k-m-4030920', 45);
+  await tapPaint(page, cdp, 1); await tapPaint(page, cdp, 2);
+  await page.waitForTimeout(1000);
+  const m0 = (await progOf(page, 'k-m-4030920'))?.paintedCount;
+  await resetWorkUI(page);
+  check('v0.5.0 Siyah-beyaz eser sıfırlandı', m0 === 2 && (await state(page)).painted === 0 && !(await progOf(page, 'k-m-4030920')), `önce ${m0}`);
+
+  // D) Dört bölümlü eser: 1. bölümü bitir → sıfırla → bölüm seçimi yeniden sorulur
+  await page.goto(`${BASE}/#/boya/k-c-4300726`);
+  await page.click('text=Bölüm Bölüm Boya');
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.currentPhase === 'play', null, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    const idx = []; for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) idx.push(i);
+    window.__last = idx.pop();
+    b.beginStroke(); for (const i of idx) b.tryPaint(i, b.cells[i]); b.endStroke();
+    s.select(b.cells[window.__last]);
+    const vp = s.renderer.vp, i = window.__last; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 30); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+  });
+  await page.waitForTimeout(150);
+  await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
+  await page.waitForFunction(() => window.__paintSession.board.activeSection === 1 && window.__paintSession.currentPhase === 'play', null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  const sp = await progOf(page, 'k-c-4300726');
+  check('v0.5.0 Hazırlık: bölümlü eserde 1. bölüm bitti ve kaydedildi', sp?.sections?.active === 1, JSON.stringify(sp?.sections));
+  const stxt = await resetWorkUI(page);
+  await page.waitForTimeout(300);
+  check('v0.5.0 Bölümlü eser sıfırlandı: bölüm ilerlemesi silindi, oyun biçimi yeniden soruluyor',
+    /bölüm ilerlemesi/.test(stxt) && !(await progOf(page, 'k-c-4300726')) && (await page.locator('text=Nasıl boyamak istersin?').count()) === 1);
+  await page.reload();
+  await page.waitForTimeout(1200);
+  check('v0.5.0 Bölümlü eser yeniden açılınca sıfırdan (bölüm seçimi, kayıt yok)', (await page.locator('text=Nasıl boyamak istersin?').count()) === 1 && !(await progOf(page, 'k-c-4300726')));
+
+  // E) Tamamlanmış eser: galeriden kalkar, favori korunur, gizemli adına döner
+  await openWork(page, 'k-m-2497739', 40);
+  await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    const idx = []; for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) idx.push(i);
+    window.__last = idx.pop();
+    b.beginStroke(); for (const i of idx) b.tryPaint(i, b.cells[i]); b.endStroke();
+    s.select(b.cells[window.__last]);
+    const vp = s.renderer.vp, i = window.__last; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 30); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+  });
+  await page.waitForTimeout(150);
+  await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
+  await page.waitForSelector('.modal', { timeout: 5000 });
+  await page.click('.modal button:has-text("Favori")');
+  await page.click('text=Seyret');
+  await page.waitForTimeout(900);
+  check('v0.5.0 Hazırlık: eser tamamlandı', !!(await progOf(page, 'k-m-2497739'))?.completedAt);
+  const ctxt = await resetWorkUI(page);
+  check('v0.5.0 Tamamlanmış eser sıfırlandı (onay galeriden kalkacağını söylüyor)', /galeriden kalkar/.test(ctxt) && !(await progOf(page, 'k-m-2497739')) && (await state(page)).painted === 0 && !(await state(page)).complete);
+  check('v0.5.0 Eser sıfırlanınca favori korunuyor', (await idb(page)).fav.includes('k-m-2497739'));
+  await page.goto(`${BASE}/#/dunya/monochrome`);
+  await page.waitForSelector('.tcard');
+  await page.click('.segmented button:has-text("Biten")');
+  const doneAfter = await page.locator('.tcard').count();
+  await page.click('.segmented button:has-text("Favoriler")');
+  const favTitle = await page.locator('.tcard b').first().textContent(), rec = await progOf(page, 'k-m-2497739');
+  // Ekrandan çıkınca yeni (boş) oturum 0 hücrelik kayıt bırakabilir: resim yine gizli kalır
+  check('v0.5.0 Sıfırlanan eser "Biten"den çıktı, gizemli adına döndü, hücresi boyalı değil', doneAfter === 0 && favTitle === 'Mor Gece' && (!rec || (rec.paintedCount === 0 && !rec.completedAt)), `biten=${doneAfter} ad=${favTitle} kayıt=${rec?.paintedCount}`);
+  await page.goto(`${BASE}/#/galeri`);
+  await page.waitForTimeout(600);
+  check('v0.5.0 Galeride sıfırlanan eser yok', (await page.locator('.tcard b', { hasText: 'Ay Altında Kara Kedi' }).count()) === 0);
+  await ctx.close();
+}
+
+// F) Uygulamayı sıfırla: iki aşamalı onay, açıkça listelenen veriler, ikinci sekme, çevrimdışı
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  await page.goto(BASE);
+  await page.waitForSelector('.worlds');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Kişisel veri hazırla: iki eserde ilerleme, koyu tema, favori, kişiselleştirme, bir Bize Özel eser
+  await openWork(page, 'c-balonlar', 33);
+  await tapPaint(page, cdp, 0); await tapPaint(page, cdp, 1);
+  await page.waitForTimeout(1000);
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.click('.segmented button:has-text("Koyu")');
+  await page.fill('input[placeholder="ör. Sevgilim"]', 'Test Adı');
+  const ozel = { ...LEGACY[0], id: 'ozel-e2e', title: 'Bize Özel E2E', collection: 'bize-ozel', hidden: true, custom: true };
+  await page.evaluate(async (t) => {
+    const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+    await new Promise((ok) => { const tx = d.transaction(['custom', 'kv'], 'readwrite'); tx.objectStore('custom').put(t); tx.objectStore('kv').put(['c-gunbatimi-daglar'], 'favorites'); tx.oncomplete = ok; });
+    d.close();
+  }, ozel);
+  await page.reload();
+  // İkinci sekme: açık bir boyama oturumu (kaydedilmemiş son dokunuşla)
+  const page2 = await ctx.newPage();
+  const cdp2 = await ctx.newCDPSession(page2);
+  await openWork(page2, 'c-deniz-feneri', 36);
+  await tapPaint(page2, cdp2, 0);
+  await page2.waitForTimeout(1000);
+  await tapPaint(page2, cdp2, 1); // bu kayıt zamanlayıcıda bekliyor
+  const before = await idb(page);
+  check('v0.5.0 Hazırlık: kişisel veriler mevcut', before.progress.length === 2 && before.custom === 1 && before.kv.includes('settings') && before.kv.includes('personal') && before.fav.length === 1,
+    `${before.progress.length} ilerleme, ${before.custom} özel, kv=${before.kv}`);
+
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.waitForSelector('text=Uygulamayı sıfırla');
+  const lastGroup = await page.evaluate(() => [...document.querySelectorAll('.section-head h2')].pop()?.textContent);
+  check('v0.5.0 "Uygulamayı sıfırla" Ayarlar\'ın en altında', lastGroup === 'Sıfırlama');
+  await page.click('.btn.danger:has-text("Sıfırla")');
+  await page.waitForSelector('.modal h2:has-text("Uygulamayı sıfırla")');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/v050-uygulamayi-sifirla-1.png` });
+  const t1 = await page.locator('.modal').innerText();
+  check('v0.5.0 1. onay: silinecekler sayılarıyla, korunanlar ayrıca listeleniyor',
+    /2\s*eserdeki ilerleme/.test(t1) && /1\s*Bize Özel/.test(t1) && /1\s*favori/.test(t1) && /Ayarlar/.test(t1) && /kişiselleştirme/.test(t1) && /Yerleşik 100 eser/.test(t1), t1.replace(/\n/g, ' ').slice(0, 220));
+  await page.click('.modal button:has-text("Vazgeç")');
+  check('v0.5.0 1. onayda Vazgeç: veri silinmedi', (await idb(page)).progress.length === 2);
+  await page.click('.btn.danger:has-text("Sıfırla")');
+  await page.click('.modal button:has-text("Devam et")');
+  await page.waitForSelector('.modal h2:has-text("Son onay")');
+  const delBtn = page.locator('.modal button:has-text("Her şeyi sil")');
+  const disabled0 = await delBtn.isDisabled();
+  await page.fill('.reset-confirm', 'SİL');
+  const disabled1 = await delBtn.isDisabled();
+  await page.screenshot({ path: `${SHOTS}/v050-uygulamayi-sifirla-2.png` });
+  check('v0.5.0 2. onay: doğru sözcük yazılmadan silme düğmesi kapalı', disabled0 && disabled1 && (await idb(page)).progress.length === 2);
+  await page.fill('.reset-confirm', 'sıfırla'); // küçük harf de kabul (Türkçe büyük harf: SIFIRLA)
+  check('v0.5.0 2. onay: "sıfırla" yazınca düğme açılıyor', !(await delBtn.isDisabled()));
+  await Promise.all([page.waitForEvent('load', { timeout: 15000 }), delBtn.click()]);
+  await page.waitForSelector('.worlds', { timeout: 15000 });
+  await page.waitForTimeout(2500); // ikinci sekmenin olası gecikmiş kaydı için bekle
+  const after = await idb(page);
+  check('v0.5.0 Tam sıfırlama: ilerleme, ayar, favori, kişiselleştirme ve Bize Özel eserler silindi', after.progress.length === 0 && after.custom === 0 && after.kv.length === 0, `kv=${after.kv} ilerleme=${after.progress.length}`);
+  check('v0.5.0 Tam sıfırlama sonrası ana sayfa, varsayılan tema ve ad', page.url().endsWith('#/') && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light' && (await page.locator('text=Test Adı').count()) === 0);
+  check('v0.5.0 Diğer sekmedeki açık oturum ilerlemeyi geri getirmedi', !(await progOf(page2, 'c-deniz-feneri')) && (await idb(page2)).progress.length === 0);
+  await page.goto(`${BASE}/#/dunya/color`);
+  await page.waitForSelector('.tcard');
+  const allCards = await page.locator('.tcard').count();
+  await page.click('.segmented button:has-text("Başlanmamış")');
+  check('v0.5.0 Yerleşik eserler duruyor, hepsi başlanmamış (renkli 50)', allCards === 50 && (await page.locator('.tcard').count()) === 50);
+  await page.goto(`${BASE}/#/dunya/monochrome`);
+  await page.waitForSelector('.tcard');
+  check('v0.5.0 Siyah-beyaz 50 eser duruyor; Bize Özel eser silindi', (await page.locator('.tcard').count()) === 50);
+  const cache = await page.evaluate(async () => {
+    let n = 0, all = 0;
+    for (const k of await caches.keys()) { const ks = await (await caches.open(k)).keys(); all += ks.length; n += ks.filter((r) => r.url.includes('/koleksiyon/')).length; }
+    return { n, all, sw: !!navigator.serviceWorker.controller };
+  });
+  check('v0.5.0 Çevrimdışı önbellek ve service worker korunuyor', cache.n === 89 && cache.all >= 100 && cache.sw, JSON.stringify(cache));
+  await page2.close();
+  await ctx.setOffline(true);
+  await page.goto(`${BASE}/#/boya/k-c-2936496`);
+  await page.reload();
+  const offOk = await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 10000 }).then(() => true, () => false);
+  if (offOk) { await tapPaint(page, cdp, 0); await page.waitForTimeout(1000); }
+  check('v0.5.0 Sıfırlamadan sonra internetsiz açılıp boyanıyor ve kaydediliyor', offOk && (await progOf(page, 'k-c-2936496'))?.paintedCount === 1);
   await ctx.setOffline(false);
   await ctx.close();
 }

@@ -1,5 +1,25 @@
 # Test raporu
 
+## v0.5.0 — Sıfırlama
+
+**Birim: 162/162 ✓** (9 yeni) · **Uçtan uca: 160/160 ✓** (30 yeni) · **PWA güncelleme: 8/8 ✓**
+(v0.4.0 → v0.5.0, kayıtlar korunarak)
+
+> Uçtan uca testler Linux Chromium'da iPhone **emülasyonuyla**; gerçek cihaz testi **yapılmadı**.
+
+- **Veri kaybı sınırları (birim):** eser sıfırlama yalnız o kaydı siler (diğer eserler, favori, ayar,
+  Bize Özel kalır); tam sıfırlama ilerleme, ayar, favori, kişiselleştirme, sürpriz ve Bize Özel
+  eserleri siler, şema kalır; özet sayıları doğru; sıfırlama öncesi yedek her şeyi geri getirir.
+- **Kayıt tutarlılığı:** sıfırlamadan sonra gelen kayıtlar yazılmaz; sıfırlamadan hemen önce
+  başlamış kayıt da silinir; diğer sekmeye haber gider; yeniden açılışta normal kayıt sürer.
+- **Uçtan uca:** renkli (Vazgeç → veri yerinde; Sıfırla → 0, kayıt yok, yeniden açılışta 0),
+  boyadıktan hemen sonra sıfırlama (bekleyen kayıt geri getirmiyor), siyah-beyaz, dört bölümlü
+  (1. bölüm bitmişken → kayıt yok, bölüm seçimi yeniden), tamamlanmış (galeriden çıktı, favori
+  korundu, gizemli adına döndü). Tam sıfırlama: en altta; 1. onay sayılarla listeliyor; Vazgeç
+  güvenli; yanlış sözcükte düğme kapalı; sonra tüm kullanıcı verisi boş, tema ve ad varsayılan,
+  ikinci sekmedeki açık oturum ilerlemeyi geri getirmedi, 100 eser duruyor, 89 koleksiyon dosyası
+  ve service worker önbellekte, internetsiz açılıp boyanıp kaydediliyor.
+
 ## v0.4.0 — Büyük Boyama Koleksiyonu
 
 **Birim: 153/153 ✓** (10 yeni) · **Uçtan uca: 130/130 ✓** (18 yeni, 2 güncellendi) ·

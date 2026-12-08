@@ -37,7 +37,8 @@ export function thumbUrl(t: Template, p: Progress | undefined, size = 200): stri
   const done = !!p?.completedAt;
   const reveal = done || (!t.hidden && !!p);
   if (!reveal && t.lazy) return blankThumb(t, size);
-  const key = `${t.id}|${reveal ? p?.paintedCount ?? 0 : 'x'}|${done}|${size}`;
+  // updatedAt anahtarda: eser sıfırlanıp yeniden boyanınca eski önizleme önbellekten dönmez
+  const key = `${t.id}|${reveal ? `${p?.paintedCount ?? 0}@${p?.updatedAt ?? 0}` : 'x'}|${done}|${size}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const d = decodeTemplate(t);

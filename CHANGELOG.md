@@ -1,5 +1,29 @@
 # Değişiklik günlüğü
 
+## 0.5.0 — Sıfırlama
+
+v0.4.0 korunuyor: `claude/surum-v0.4.0` dalı. Boyama motoru ve tasarım değişmedi.
+
+### Eklendi
+- **Eseri sıfırla:** boyama ekranında üç nokta menüsü (⋯) → *Eseri sıfırla*. Onay penceresi
+  silinecekleri (boyanan hücre sayısı, yarım boyanmış hücreler, el çizimleri, bölüm ilerlemesi,
+  süre, son görünüm; tamamlanmışsa galerideki hâli) ve korunacakları (eser, favori, ayarlar, diğer
+  eserler) açıkça yazar. Renkli, siyah-beyaz, dört bölümlü ve tamamlanmış eserlerde çalışır; bölümlü
+  eserde oyun biçimi yeniden sorulur. Gizemli ad korunur (gerçek ad gösterilmez).
+- **Uygulamayı sıfırla:** Ayarlar'ın en altında. İki aşamalı onay: 1) silinecek veriler sayılarıyla
+  (ilerleme / tamamlanan, Bize Özel eserler, favoriler, ayarlar ve kişiselleştirme) + korunanlar +
+  *Önce yedek al*; 2) **SIFIRLA** yazmadan silme düğmesi açılmaz.
+- Yerleşik 100 eser, uygulama dosyaları, service worker ve çevrimdışı önbellek **korunur**
+  (yalnız IndexedDB'deki kullanıcı verisi silinir, tek işlemde).
+
+### Kayıt tutarlılığı
+- Sıfırlanan eserin açık oturumu **kaydetmeden** kapanır; zamanlayıcıda bekleyen veya o an süren
+  kayıt bitmeden silme yapılmaz — eski ilerleme geri gelemez.
+- Tam sıfırlamadan sonra sayfa yeniden yüklenene kadar hiçbir kayıt yazılmaz; açık diğer sekmeler
+  haber alıp kaydetmeden yeniden başlar.
+- Önizleme önbelleği artık güncelleme zamanını da anahtar alır: sıfırlanıp yeniden boyanan eserde
+  eski önizleme dönmez.
+
 ## 0.4.0 — Büyük Boyama Koleksiyonu
 
 v0.3.2 korunuyor: `claude/surum-v0.3.2` dalı. Doğal Piksel motoru **değiştirilmedi**; eski 11

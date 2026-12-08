@@ -1,9 +1,20 @@
 # Proje durumu
 
-**Sürüm:** 0.4.0 (dal `claude/v040-koleksiyon` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
+**Sürüm:** 0.5.0 (dal `claude/v050-sifirlama`; Cloudflare yayın dalı `claude/akilli-boyama-motoru` hâlâ 0.4.0) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.5.0 özeti
+Eseri sıfırla (boyama ekranı ⋯ menüsü) ve Uygulamayı sıfırla (Ayarlar'ın en altı, iki aşamalı onay).
+Yerleşik eserler ve çevrimdışı çalışma korunur; gecikmiş kayıtlar silinen ilerlemeyi geri getiremez.
+
+## v0.5.0 bilinen eksikler
+- Sıfırlama geri alınamaz; tek güvence onay öncesi *Önce yedek al*.
+- İki sekme açıkken tam sıfırlamada diğer sekme haberi milisaniyeler içinde alır; bu çok kısa
+  aralıkta o sekmede bir kayıt yazılırsa yalnız o eserin son kaydı kalabilir (testte görülmedi;
+  iPhone'da ana ekran uygulaması tek pencere çalışır).
+- Gerçek cihazda test edilmedi.
 
 ## v0.4.0 özeti
 100 eserlik koleksiyon (50 renkli + 50 siyah-beyaz, beş kategori × 10 + 10), istenen zorluk

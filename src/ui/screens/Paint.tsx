@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { ensureTemplate, isLoaded, templateById } from '../../content/registry';
 import type { Template } from '../../core/types';
 import { PaintSession, type SessionState } from '../../engine/PaintSession';
-import { getProgress, requestPersistence } from '../../storage/db';
+import { deleteProgress, getProgress, requestPersistence } from '../../storage/db';
 import { Icon } from '../components/Icon';
 import { SymbolGlyph } from '../components/SymbolGlyph';
 import { displayTitle } from '../components/Thumb';
@@ -16,6 +17,8 @@ export function Paint({ id }: { id: string }) {
   const meta = templateById(id);
   const [full, setFull] = useState<Template | null>(meta && isLoaded(meta) ? meta : null);
   const [err, setErr] = useState('');
+  /** Eser sıfırlanınca boyama ekranı sıfırdan kurulur (eski oturum kaydetmeden kapanmıştır). */
+  const [gen, setGen] = useState(0);
   useEffect(() => {
     if (!meta || (full && full.id === id)) return;
     let alive = true;
@@ -26,12 +29,12 @@ export function Paint({ id }: { id: string }) {
     <div className="page"><div className="empty"><p>{err ? 'Bu boyama yüklenemedi. İnternete bağlanıp bir kez açınca çevrimdışı da çalışır.' : 'Bu boyama bulunamadı.'}</p><button className="btn" onClick={() => go('')}>Ana sayfa</button></div></div>
   );
   if (!full || full.id !== id) return <div className="page"><div className="empty"><p className="muted">Hazırlanıyor…</p></div></div>;
-  return <PaintInner key={id} t={full} />;
+  return <PaintInner key={`${id}:${gen}`} t={full} onReset={() => setGen((g) => g + 1)} />;
 }
 
 const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };
 
-function PaintInner({ t }: { t: Template }) {
+function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
   const { settings, setSettings, refreshProgress, toggleFavorite, favorites } = useApp();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -41,6 +44,9 @@ function PaintInner({ t }: { t: Template }) {
   /** Büyük görsel ilk kez açılıyorsa oyun biçimi sorulur. */
   const [askMode, setAskMode] = useState(false);
   const [mode, setMode] = useState<null | { sections: boolean }>(null);
+  const [menu, setMenu] = useState(false);
+  const [askReset, setAskReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     let s: PaintSession | null = null;
@@ -105,6 +111,15 @@ function PaintInner({ t }: { t: Template }) {
   const SIDES = ['bottom', 'right', 'left'] as const;
   const cycleSide = () => setSettings({ paletteSide: SIDES[(SIDES.indexOf(settings.paletteSide) + 1) % SIDES.length] });
 
+  /** Eseri sıfırla: oturum kaydetmeden kapanır → kayıt silinir → ekran sıfırdan kurulur. */
+  const resetWork = async () => {
+    setResetting(true);
+    await session?.discard();
+    await deleteProgress(t.id);
+    await refreshProgress();
+    onReset();
+  };
+
   const download = async () => {
     if (!session) return;
     await shareOrDownload(await session.exportPng(), `${slug(t.title)}.png`);
@@ -141,6 +156,18 @@ function PaintInner({ t }: { t: Template }) {
               <button className={'icon-btn' + (favorites.includes(t.id) ? ' on' : '')} onClick={() => toggleFavorite(t.id)} aria-label="Favori"><Icon name="heart" filled={favorites.includes(t.id)} /></button>
               <button className="icon-btn" onClick={download} aria-label="PNG indir"><Icon name="download" /></button>
             </>
+          )}
+          <button className={'icon-btn' + (menu ? ' on' : '')} onClick={() => setMenu(!menu)} aria-label="Diğer seçenekler" aria-haspopup="menu" aria-expanded={menu}><Icon name="more" /></button>
+          {menu && createPortal(
+            <>
+              <div className="menu-scrim" onClick={() => setMenu(false)} />
+              <div className="menu" role="menu">
+                <button role="menuitem" className="danger" disabled={!session} onClick={() => { setMenu(false); setAskReset(true); }}>
+                  <Icon name="reset" className="" /> Eseri sıfırla
+                </button>
+              </div>
+            </>,
+            document.body,
           )}
         </div>
       </div>
@@ -204,6 +231,23 @@ function PaintInner({ t }: { t: Template }) {
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {askReset && (
+        <div className="overlay" onClick={() => !resetting && setAskReset(false)}>
+          <div className="modal" role="alertdialog" aria-labelledby="reset-title" onClick={(e) => e.stopPropagation()}>
+            <h2 id="reset-title">Eseri sıfırla</h2>
+            <p className="muted"><b>{title}</b> baştan başlayacak. Bu işlem geri alınamaz.</p>
+            <ul className="reset-list">
+              <li><b>Silinecek:</b> boyanan {st.painted.toLocaleString('tr-TR')} hücre{st.partialCells ? `, yarım boyanmış ${st.partialCells} hücre` : ''}{isMono ? ', el çizimleri' : ''}{st.sections ? ', bölüm ilerlemesi' : ''}, boyama süresi ve son görünüm{st.complete ? '; tamamlanmış hâli galeriden kalkar' : ''}.</li>
+              <li><b>Korunacak:</b> eserin kendisi, favorin, ayarların ve diğer eserlerdeki ilerleme.</li>
+            </ul>
+            <div className="row">
+              <button className="btn soft" disabled={resetting} onClick={() => setAskReset(false)}>Vazgeç</button>
+              <button className="btn danger-solid" disabled={resetting} onClick={resetWork}>{resetting ? 'Sıfırlanıyor…' : 'Sıfırla'}</button>
+            </div>
           </div>
         </div>
       )}
