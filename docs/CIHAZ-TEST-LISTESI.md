@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.3.0 (test yayını)
+# Gerçek cihaz test listesi — v0.3.1 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -141,3 +141,21 @@ Kısa bir liste yeterli, örneğin:
       Doğru çizim kabul, yanlış sembol ret ediliyor mu? Özellikle ✳ / ⊠ / ■ karışıyor mu?
 - [ ] L2. (İsteğe bağlı, Mac + kablo) Safari → Geliştir → iPad → Zaman Çizelgesi: büyük görselde bellek < 300 MB.
 - [ ] L3. Uzaktan bakınca ton geçişleri (yüz, gökyüzü) yumuşak; yakından semboller net.
+
+
+## M. v0.3.1 — İllüstrasyon dönüşümü (kendi fotoğraflarınla, hiçbir yere yüklenmeden)
+- [ ] M1. Atölye açılınca yöntem "İllüstrasyon (iki aşamalı)" seçili; beş tarz görünüyor.
+- [ ] M2. 90×120 + Animasyon: yüzde gözler, kaşlar ve gülümseme okunuyor mu? Ten doğal mı (gri/turuncu değil)?
+- [ ] M3. Gözlüklü bir fotoğraf: çerçeve korunuyor mu? Sakallı/bıyıklı biri: sakal ve bıyık doğru yerde mi?
+      Bıyığı olmayan birinde ağız/burun "bıyık" gibi görünüyor mu? (görünmemeli)
+- [ ] M4. Saç rengi ve saç şekli korunuyor mu? Kıyafet rengi doğru mu?
+- [ ] M5. Kalabalık arka planlı fotoğraf: arka plan sade ve sakin bir zemine dönüşüyor mu?
+- [ ] M6. 60×80 (12–16 renk) ve 150×200 (24–32 renk): üçü de estetik mi? Hangisi daha keyifli?
+- [ ] M7. "Yöntemler" karşılaştırması: illüstrasyon (10.800 hücre) mi, doğrudan Ekstrem (120.000 hücre) mı
+      daha güzel ve boyaması daha keyifli? (başarı ölçütü — senin yargın belirleyici)
+- [ ] M8. Tarzları dene: Minimalist, Pastel, Retro, Siyah Beyaz — her biri gerçekten farklı mı?
+- [ ] M9. Orijinal / İllüstrasyon / Şablon düğmeleri ayrı ayrı gösteriyor; telefonda "Üçü" görünümü okunaklı.
+- [ ] M10. Dönüştürme süresi (90×120, İkisi): kaç saniye? Bu sırada ekran donuyor mu?
+- [ ] M11. Kaydet → boyamaya başla: illüstrasyon şablonu normal boyanıyor; kapatıp açınca ilerleme duruyor.
+- [ ] M12. Monokrom illüstrasyon şablonu: arka plan açık, yüz ve gözlük semboller ile okunuyor.
+- [ ] M13. Bir hayvan, bir manzara ve bir nesne fotoğrafı: illüstrasyon mu doğrudan mı daha iyi?

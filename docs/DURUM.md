@@ -1,9 +1,22 @@
 # Proje durumu
 
-**Sürüm:** 0.3.0 (dal `claude/v030-hd-bolumlu` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %55
+**Sürüm:** 0.3.1 (dal `claude/v031-illustrasyon`; Cloudflare test yayını hâlâ 0.3.0) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %58
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1` dalları
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0` dalları
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.3.1 özeti
+İki aşamalı illüstrasyon dönüşümü (klasik görüntü işleme): beş tarz, üç öncelikli boyut, orijinal /
+illüstrasyon / şablon ayrı önizleme, yöntem karşılaştırması, monokrom kaynağı. Portrelerde 10.800
+hücre / 24 renk illüstrasyon, 120.000 hücreli doğrudan dönüşümden çok daha sakin ve az parçalı
+(bölge 4.366 → 165). Yapay zekâ seçenekleri araştırıldı, eklenmedi (karar sende).
+
+## v0.3.1 bilinen eksikler
+- Yüz bulma sezgisel; yan profil, karanlık, çok küçük veya birden çok yüzde zayıf.
+- Gerçek fotoğrafla gözlük/sakal testi yapılamadı (yalnız sentetik portre).
+- Hayvan, nesne ve sahnelerde estetik kazanç tartışmalı; ince yapılar (kule, tel, bıyık kılı) kaybolur.
+- Yüzde bazen yanak kıvrımı koyu çizgi olarak kalır.
+- Gerçek cihazda dönüştürme süresi ve kare süresi ölçülmedi.
 
 ## v0.3.0 özeti
 HD dönüştürme (400 hücre, 96 renk, 6 profil, Oklab, ten/yüz koruması), monokrom v2 (Ton 6/8/10,

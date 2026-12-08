@@ -378,6 +378,7 @@ async function tap(cdp, p) {
   const { ctx, page } = await newCtx(devices['Pixel 7']);
   await page.goto(`${BASE}/#/atolye`);
   await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  await page.click('.segmented button:has-text("Doğrudan fotoğraf")'); // v0.3.1: varsayılan illüstrasyon; bu test v0.3.0 yolunu doğrular
   await page.setInputFiles('input[type=file]', 'content-src/raster/balonlar.png');
   // v0.3.0: dönüştürme worker'da; ilerleme bitene ve iki önizleme oluşana kadar bekle
   await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 60000 });
@@ -657,6 +658,7 @@ async function tap(cdp, p) {
   // Atölye: 3:4, Ekstrem, 96 renk, renkli + monokrom
   await page.goto(`${BASE}/#/atolye`);
   await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  await page.click('.segmented button:has-text("Doğrudan fotoğraf")');
   await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
   await page.click('.segmented button:has-text("3:4")');
   await page.click('.chip:has-text("Ekstrem")');
@@ -815,6 +817,104 @@ async function tap(cdp, p) {
   });
   const worst = Math.max(...Object.entries(perf).filter(([k]) => k.endsWith('×')).map(([, v]) => v));
   check('120.000 hücre monokrom: gerçek kare süresi < 33 ms (GPU\'suz yazılımsal canvas)', worst < 33, JSON.stringify(perf));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 7) v0.3.1 — Akıllı illüstrasyon dönüşümü (iki aşamalı)
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  const setRange = (label, v) => page.evaluate(([label, v]) => {
+    const f = [...document.querySelectorAll('.field')].find((x) => x.querySelector('label')?.textContent.startsWith(label));
+    const el = f.querySelector('input[type=range]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [label, v]);
+  const done = (n = 3) => page.waitForFunction((n) => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= n, n, { timeout: 90000 });
+  const statsTxt = async () => (await page.locator('.stats').allInnerTexts()).join(' | ');
+  const tplSig = () => page.evaluate(() => { const boxes = [...document.querySelectorAll('.preview-box canvas')]; const c = boxes[2] ?? boxes[0]; return c.toDataURL().slice(-200); });
+
+  await page.goto(`${BASE}/#/atolye`);
+  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
+  check('v0.3.1 Atölye: varsayılan yöntem illüstrasyon (iki aşamalı)', await page.locator('.segmented button.on:has-text("İllüstrasyon (iki aşamalı)")').count() === 1);
+  check('Beş illüstrasyon tarzı sunuluyor', await page.locator('.profile-grid .profile').count() === 5);
+  check('Üç öncelikli boyut sunuluyor (60×80 · 90×120 · 150×200)', await page.locator('.chip:has-text("60×80")').count() === 1 && await page.locator('.chip:has-text("90×120")').count() === 1 && await page.locator('.chip:has-text("150×200")').count() === 1);
+  await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  await page.setInputFiles('input[type=file]', 'content-src/test-images/sentetik-gozluk-sakal.png');
+  await page.click('.segmented button:has-text("3:4")');
+  const t0 = Date.now();
+  await page.waitForSelector('.progress-card', { timeout: 10000 });
+  await done(4);
+  const ms = Date.now() - t0;
+  const gap = Math.round(await page.evaluate(() => { window.__stopGap = true; return window.__gap; }));
+  const st = await statsTxt();
+  check('İllüstrasyon + şablon (renkli ve monokrom) üretiliyor: 90×120 = 10.800 hücre', st.includes('90×120') && st.includes('10.800'), `${ms} ms (iki şablon, emülasyon)`);
+  check('Orijinal, sadeleştirilmiş illüstrasyon ve boyama şablonu ayrı önizleniyor', await page.locator('text=1 · Orijinal fotoğraf').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 1 && await page.locator('text=3 · Boyama şablonu').count() === 1);
+  check('İllüstrasyon dönüşümünde arayüz donmuyor (en uzun kare aralığı < 300 ms)', gap < 300, `${gap} ms`);
+  const nCol = +(st.match(/(\d+) renk/) || [0, 99])[1];
+  check('Renk sayısı hedefte (20 + çizgi ≤ 21)', nCol <= 21 && nCol >= 8, `${nCol} renk`);
+  await page.screenshot({ path: `${SHOTS}/v031-atolye-iphone.png`, fullPage: true });
+  const colorCard = page.locator('.card', { has: page.locator('b', { hasText: 'Renkli Dünya' }) });
+  await colorCard.locator('.segmented button', { hasText: /^İllüstrasyon$/ }).click();
+  check('Yalnızca illüstrasyon görünümü', await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 1 && await page.locator('text=1 · Orijinal fotoğraf').count() === 0);
+  await colorCard.locator('.segmented button', { hasText: /^Şablon$/ }).click();
+  check('Yalnızca şablon görünümü', await page.locator('text=3 · Boyama şablonu').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 0);
+  await colorCard.locator('.segmented button', { hasText: /^Üçü$/ }).click();
+  // Monokrom: illüstrasyon kaynağı görülebiliyor
+  const monoCard = page.locator('.card', { has: page.locator('b', { hasText: 'Siyah Beyaz Dünya' }) });
+  await monoCard.locator('.segmented button', { hasText: /^İllüstrasyon$/ }).click();
+  check('Monokrom motoru illüstrasyonu kaynak olarak kullanıyor (önizlenebilir)', await page.locator('text=Kaynak: sadeleştirilmiş illüstrasyon').count() === 1);
+  await monoCard.locator('.segmented button', { hasText: /^Uzak görünüm$/ }).click();
+
+  // Tarz değişimi sonucu değiştirir
+  const sig0 = await tplSig();
+  await page.click('.profile:has-text("Retro Piksel Sanatı")');
+  await page.waitForSelector('.progress-card', { timeout: 10000 });
+  await done(4);
+  check('Tarz değişince şablon değişiyor (Animasyon → Retro)', (await tplSig()) !== sig0);
+  // Öncelikli boyut 60×80 / 14 renk
+  await page.click('.chip:has-text("60×80")');
+  await page.waitForSelector('.progress-card', { timeout: 10000 });
+  await done(4);
+  const st2 = await statsTxt();
+  const n2 = +(st2.match(/(\d+) renk/) || [0, 99])[1];
+  check('60×80 · 12–16 renk hedefi', st2.includes('60×80') && n2 <= 15, `${n2} renk`);
+
+  // Yöntem karşılaştırması: illüstrasyon ↔ doğrudan aynı boyut ↔ doğrudan Ekstrem
+  await page.click('button:has-text("Yöntemler")');
+  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.res-grid canvas').length === 3, null, { timeout: 120000 });
+  const lbl = (await page.locator('.res-grid').innerText());
+  check('Yöntem karşılaştırması: illüstrasyon · doğrudan aynı boyut · doğrudan 120.000 hücre', lbl.includes('İllüstrasyon') && lbl.includes('Doğrudan, aynı boyut') && lbl.includes('120.000'));
+
+  // Kaydet ve boya
+  await page.click('text=Bu cihaza kaydet');
+  await page.waitForSelector('text=Bu cihaza kaydedildi');
+  const saved = await page.evaluate(async () => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction('custom').objectStore('custom').getAll(); q.onsuccess = () => ok(q.result.map((t) => ({ id: t.id, kind: t.kind, source: t.source, style: t.style, w: t.width, h: t.height }))); }); });
+  const c = saved.find((t) => t.kind === 'color'), m = saved.find((t) => t.kind === 'monochrome');
+  check('Kaydedilen şablonlar illüstrasyon kaynağını ve tarzını taşıyor', !!c && !!m && c.source === 'illustration' && c.style === 'retro' && m.source === 'illustration', JSON.stringify(c));
+  await page.goto(`${BASE}/#/boya/${c.id}`);
+  await page.waitForFunction(() => window.__paintSession, null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+  const target = await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    let best = -1;
+    for (let i = 0; i < b.cells.length && best < 0; i++) { const x = i % b.w, y = Math.floor(i / b.w); if (b.cells[i] !== 255 && x > 5 && y > 5 && x < b.w - 5 && y < b.h - 5 && b.cells[i - 1] === b.cells[i] && b.cells[i + 1] === b.cells[i] && b.cells[i - b.w] === b.cells[i] && b.cells[i + b.w] === b.cells[i]) best = i; }
+    s.select(b.cells[best]);
+    const vp = s.renderer.vp; const t = vp.centerOn(best % b.w, Math.floor(best / b.w), 40); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+    return best;
+  });
+  await tap(cdp, await cellPoint(page, target));
+  await page.waitForTimeout(150);
+  check('İllüstrasyon şablonu telefonda dokunarak boyanıyor (emülasyon)', (await state(page)).painted >= 1);
+  await S(page, () => window.__paintSession.flush());
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession, null, { timeout: 15000 });
+  check('İllüstrasyon şablonunun ilerlemesi kaydediliyor', (await state(page)).painted >= 1);
+  await page.goto(`${BASE}/#/boya/${m.id}`);
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 15000 });
+  check('Monokrom illüstrasyon şablonu açılıyor', true);
   await ctx.close();
 }
 

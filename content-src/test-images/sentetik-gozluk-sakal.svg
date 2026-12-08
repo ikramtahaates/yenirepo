@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  <!-- Özgün sentetik test portresi (bu proje için çizildi): gözlük, sakal, kısa saç, yakalı gömlek,
+       dağınık arka plan. Fotoğraf benzerliği için yumuşak gradyanlar, bulanıklık ve ışık gürültüsü. -->
+  <defs>
+    <radialGradient id="skin" cx="0.42" cy="0.38" r="0.7"><stop offset="0" stop-color="#f1c6a6"/><stop offset="0.55" stop-color="#dda283"/><stop offset="1" stop-color="#a86a4f"/></radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa3a8"/><stop offset="0.5" stop-color="#6f7f78"/><stop offset="1" stop-color="#4c5650"/></linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2e4f7a"/><stop offset="0.5" stop-color="#4a73a8"/><stop offset="1" stop-color="#263f63"/></linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a22"/><stop offset="1" stop-color="#22170f"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="blur6"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="noise" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.16 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <g filter="url(#blur6)" opacity="0.9">
+    <rect x="20" y="60" width="120" height="260" fill="#b9a27a"/><rect x="40" y="90" width="18" height="200" fill="#7a4a3a"/>
+    <rect x="66" y="80" width="14" height="210" fill="#3d5a6b"/><rect x="86" y="100" width="22" height="190" fill="#c7b48c"/>
+    <rect x="470" y="40" width="110" height="330" fill="#9db58f"/><circle cx="520" cy="140" r="38" fill="#e8e2c9"/>
+    <rect x="455" y="420" width="140" height="70" fill="#7b5d47"/><circle cx="120" cy="520" r="60" fill="#5f7a4c"/>
+  </g>
+  <!-- boyun ve gövde -->
+  <path d="M235 520 L365 520 L380 640 L220 640 Z" fill="#c98e70"/>
+  <path d="M60 800 C80 660 170 610 245 600 L300 680 L355 600 C430 610 520 660 540 800 Z" fill="url(#shirt)"/>
+  <path d="M245 600 L300 680 L270 720 L222 640 Z" fill="#e9eef5"/><path d="M355 600 L300 680 L330 720 L378 640 Z" fill="#e9eef5"/>
+  <circle cx="300" cy="730" r="5" fill="#d8dde6"/><circle cx="300" cy="775" r="5" fill="#d8dde6"/>
+  <!-- kulaklar -->
+  <ellipse cx="180" cy="370" rx="22" ry="40" fill="#d39678"/><ellipse cx="420" cy="370" rx="22" ry="40" fill="#c9896c"/>
+  <!-- yüz -->
+  <ellipse cx="300" cy="350" rx="122" ry="160" fill="url(#skin)"/>
+  <!-- saç -->
+  <path d="M175 330 C165 200 230 160 300 160 C380 160 440 205 428 330 C420 270 395 235 300 232 C220 232 190 265 175 330 Z" fill="url(#hair)"/>
+  <!-- sakal ve bıyık -->
+  <path d="M182 380 C190 470 240 525 300 528 C360 525 410 470 418 380 C405 430 380 455 360 440 C345 470 255 470 240 440 C220 455 195 430 182 380 Z" fill="#3b2b22" opacity="0.92" filter="url(#soft)"/>
+  <path d="M252 425 C270 410 330 410 348 425 C330 432 270 432 252 425 Z" fill="#2c1f19"/>
+  <!-- ağız -->
+  <path d="M268 450 C285 462 315 462 332 450 C315 455 285 455 268 450 Z" fill="#8d4a42"/>
+  <!-- kaşlar -->
+  <path d="M215 292 C235 278 262 278 280 288 L278 296 C260 288 238 289 218 300 Z" fill="#2a1d17"/>
+  <path d="M320 288 C340 278 366 279 386 292 L383 300 C364 289 340 288 322 296 Z" fill="#2a1d17"/>
+  <!-- gözler -->
+  <ellipse cx="249" cy="330" rx="20" ry="10" fill="#f4efe8"/><circle cx="251" cy="330" r="8" fill="#4a3426"/><circle cx="251" cy="330" r="3.5" fill="#120c09"/><circle cx="254" cy="327" r="2" fill="#fff"/>
+  <ellipse cx="351" cy="330" rx="20" ry="10" fill="#f4efe8"/><circle cx="349" cy="330" r="8" fill="#4a3426"/><circle cx="349" cy="330" r="3.5" fill="#120c09"/><circle cx="352" cy="327" r="2" fill="#fff"/>
+  <!-- burun -->
+  <path d="M300 335 C292 370 284 388 292 396 C298 400 306 400 312 396 C318 388 308 370 300 335 Z" fill="#c5876b" opacity="0.8" filter="url(#soft)"/>
+  <!-- gözlük -->
+  <g fill="none" stroke="#1d1d22" stroke-width="7">
+    <rect x="207" y="305" width="86" height="54" rx="16"/><rect x="307" y="305" width="86" height="54" rx="16"/>
+    <path d="M293 325 C298 318 302 318 307 325"/><path d="M207 320 L178 312"/><path d="M393 320 L422 312"/>
+  </g>
+  <rect x="215" y="312" width="30" height="10" rx="5" fill="#ffffff" opacity="0.35"/>
+  <!-- ışık gürültüsü -->
+  <rect width="600" height="800" fill="#808080" filter="url(#noise)"/>
+</svg>

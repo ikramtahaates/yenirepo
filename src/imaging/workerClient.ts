@@ -2,7 +2,7 @@
 import type { Template } from '../core/types';
 import type { RgbaImage } from './image';
 
-export interface JobResult { template: Template; stats: Record<string, unknown> & { ms: number } }
+export interface JobResult { template: Template; stats: Record<string, unknown> & { ms: number }; illustration?: RgbaImage }
 type Progress = (f: number, stage: string) => void;
 
 export class ConversionWorker {
@@ -17,7 +17,7 @@ export class ConversionWorker {
       const m = e.data, p = this.pending.get(m.id);
       if (!p) return;
       if (m.type === 'progress') p.onProgress?.(m.f, m.stage);
-      else if (m.type === 'done') { this.pending.delete(m.id); p.res({ template: m.template, stats: m.stats }); }
+      else if (m.type === 'done') { this.pending.delete(m.id); p.res({ template: m.template, stats: m.stats, illustration: m.illustration }); }
       else { this.pending.delete(m.id); p.rej(new Error(m.message)); }
     };
     this.w.onerror = (e) => { for (const p of this.pending.values()) p.rej(new Error(e.message || 'Dönüştürme hatası')); this.pending.clear(); };

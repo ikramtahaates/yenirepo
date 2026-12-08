@@ -1,5 +1,37 @@
 # Test raporu
 
+## v0.3.1 — Akıllı İllüstrasyon Dönüşümü
+
+**Birim: 131/131 ✓** (13 yeni) · **Uçtan uca: 102/103** son koşuda (17 yeni kontrolün hepsi ✓; tek ✗ aşağıda, önceki koşularda 1–2 ✗)
+· **PWA güncelleme: 8/8 ✓** (v0.3.0 → v0.3.1, kayıtlar korunarak)
+
+> Tüm uçtan uca testler Linux Chromium'da iPhone/iPad **emülasyonuyla** yapıldı; gerçek cihaz,
+> Safari/WebKit ve Apple Pencil testi **yapılmadı**.
+
+### Yeni kontroller (hepsi geçti)
+Varsayılan yöntem illüstrasyon · beş tarz · üç öncelikli boyut · 90×120 = 10.800 hücre renkli +
+monokrom üretim (emülasyonda iki şablon 1,5–2,5 sn) · orijinal / illüstrasyon / şablon ayrı
+önizleme ve tek tek görünümler · dönüştürme sırasında arayüz donmuyor (en uzun kare aralığı
+83–167 ms) · renk sayısı hedefte · tarz değişimi şablonu değiştiriyor · 60×80 / 14 renk · yöntem
+karşılaştırması (illüstrasyon, doğrudan aynı boyut, doğrudan 120.000) · kaydedilen şablonda
+`source`/`style` · illüstrasyon şablonu telefonda dokunarak boyanıyor · ilerleme kaydediliyor ·
+monokrom illüstrasyon şablonu açılıyor. Birim testleri: yüz hatlarının (iki göz, ağız) hücrelere
+geçmesi, ten olmayan bölgede yüz reddi, siyah-beyaz tarzın gri ve sınırlı tonlu olması,
+belirlenimcilik, 'flat' küçültmenin ara renk üretmemesi, paket dışa/içe aktarımı, ten havuzu
+düzeltmesi.
+
+### Başarısız kontrol: yazılımsal tuvalde kare süresi (v0.3.1 değişikliği değil)
+"120.000 hücre monokrom" (ve bazı koşularda "14.655 hücre monokrom") kare süresi kontrolü 33 ms
+sınırını yer yer aştı (ör. 2× yakınlaştırmada 21–48 ms; son koşu 40,9 ms). Çizim motoruna v0.3.1'de dokunulmadı. Doğrulamak için
+**değişmemiş v0.3.0 derlemesi aynı oturumda dönüşümlü çalıştırıldı:** v0.3.0 da 85/86 ve 84/86
+verdi (aynı kontrollerde 38 ms ve 35 ms). Sabah 86/86 geçen ölçüm, şu an sanal makinenin daha
+yavaş / gürültülü olmasından etkileniyor. Gerçek cihazda (GPU ile) ölçülmeli: cihaz listesi K2.
+
+### Görüntü kalitesi
+[ILLUSTRASYON-RAPORU-v031.md](ILLUSTRASYON-RAPORU-v031.md): başarı ölçütü (10.800 hücre / 24 renk
+illüstrasyon ↔ 120.000 hücre doğrudan), tarzlar, öncelikli boyutlar, klasik yöntem karşılaştırması
+(A–E), monokrom; boyama keyfi ölçüleriyle (bölge, ortalama bölge, kırıntı, geçiş).
+
 ## v0.3.0 — HD Görüntü İşleme ve Bölümlü Boyama
 
 **Birim: 118/118 ✓** (27 yeni) · **Uçtan uca: 86/86 ✓** (27 yeni, v0.3.0 kabul paketi) ·

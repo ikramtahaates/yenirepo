@@ -8,6 +8,10 @@
  *               kaş, göz bebeği, kontur) azınlıkta ama yeterli oranda ise o detay
  *               rengi seçilir. Ayrıca hücrenin "detay önemi" (kenar gücü) döndürülür.
  *  - 'mode'   : en sık renk (retro piksel sanatı / düz renkli kaynaklar için).
+ *  - 'flat'   : düz renkli illüstrasyon kaynağı (v0.3.1): renkler AYNEN korunur (ara renk
+ *               üretilmez); hücrede en sık renk seçilir, ancak hücrenin en az
+ *               minorityMin kadarını kaplayan belirgin KOYU bir renk (çizgi, göz, kaş)
+ *               varsa o seçilir — çizgiler hücreye dönüşünce kaybolmaz.
  */
 import { srgbToLinear } from './color';
 import { linToOklab } from './oklab';
@@ -25,7 +29,7 @@ export interface CellGrid {
 }
 
 export interface DownscaleOpts {
-  method: 'area' | 'detail' | 'mode';
+  method: 'area' | 'detail' | 'mode' | 'flat';
   /** İnce koyu detayın seçilmesi için gereken en az azınlık oranı (0..1). */
   minorityMin: number;
   /** İnce koyu detay için gereken en az L farkı (Oklab L, 0..1). */
@@ -73,6 +77,23 @@ export function downscaleToCells(img: RgbaImage, crop: CropRect, w: number, h: n
       // Ortalama doğrusal ışıkta (fotometrik doğru); Oklab'a çevrilir
       const mean = linToOklab(lr / wv, lg / wv, lb / wv);
       if (o.method === 'area' || cnt < 3) { lab.set(mean, i * 3); continue; }
+      if (o.method === 'flat') {
+        const bins = new Map<number, { w: number; L: number; a: number; b: number }>();
+        for (let k = 0; k < cnt; k++) {
+          const L = buf[k * 4], a = buf[k * 4 + 1], b = buf[k * 4 + 2], wt = buf[k * 4 + 3];
+          const key = (Math.round(L * 200) * 512 + Math.round(a * 400 + 256)) * 512 + Math.round(b * 400 + 256);
+          const e = bins.get(key);
+          if (e) e.w += wt; else bins.set(key, { w: wt, L, a, b });
+        }
+        let best = null as null | { w: number; L: number; a: number; b: number };
+        for (const e of bins.values()) if (!best || e.w > best.w) best = e;
+        let pick = best!;
+        for (const e of bins.values())
+          if (e !== best && e.w / wv >= o.minorityMin && best!.L - e.L >= o.darkDelta && (pick === best || e.L < pick.L)) pick = e;
+        lab.set([pick.L, pick.a, pick.b], i * 3);
+        detail[i] = bins.size > 1 ? Math.min(1, 1 - best!.w / wv + (pick !== best ? 0.5 : 0)) : 0;
+        continue;
+      }
       if (o.method === 'mode') {
         // 1/24 Oklab adımlarında en sık renk
         const bins = new Map<number, { w: number; L: number; a: number; b: number }>();

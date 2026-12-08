@@ -10,10 +10,13 @@ Tek bir PWA içinde iki oyun modu vardır:
 | Sonuç | Canlı piksel illüstrasyon | Uzaktan gri ton, yakından gerçek mürekkep sembolleri |
 
 Fotoğraflar **Atölye**'de cihaz üzerinde (Web Worker'da) otomatik olarak her iki türe de
-dönüştürülür: altı profil, 40'tan 400 hücreye yedi seviye, 96 renge kadar. Zor ve üstü
-seviyelerde resim **dört bölüm halinde** sırayla boyanabilir.
+dönüştürülür. Varsayılan **iki aşamalı illüstrasyon dönüşümü** önce fotoğrafı sade bir
+illüstrasyona çevirir (beş tarz), sonra boyama şablonu üretir; düşük çözünürlükte daha estetik
+sonuç verir (klasik görüntü işleme, yapay zekâ değil). "Doğrudan fotoğraf" yöntemi: altı profil,
+40'tan 400 hücreye yedi seviye, 96 renge kadar. Zor ve üstü seviyelerde resim **dört bölüm
+halinde** sırayla boyanabilir.
 
-**Sürüm:** 0.3.0 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
+**Sürüm:** 0.3.1 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
 
 ## Hızlı başlangıç
 
@@ -32,6 +35,7 @@ npm run e2e          # uçtan uca testler + ekran görüntüleri (önce build + 
 npm run content      # content-src/svg/*.svg → PNG → src/content/generated/templates.json
 npx tsx scripts/compare-algorithms.ts   # algoritma karşılaştırma raporu
 npx tsx scripts/quality-report.ts       # v0.3.0 kalite raporu (docs/KALITE-RAPORU-v030.md)
+npx tsx scripts/illustration-report.ts  # v0.3.1 illüstrasyon raporu
 node scripts/update-test.mjs <eski-ref> # PWA güncelleme + kayıt koruma testi
 npm run icons        # uygulama simgeleri
 ```
@@ -49,6 +53,8 @@ npm run icons        # uygulama simgeleri
 - [docs/MIMARI.md](docs/MIMARI.md) — yazılım mimarisi ve klasör yapısı
 - [docs/KARARLAR.md](docs/KARARLAR.md) — teknik karar kaydı (sohbetler arası devamlılık için)
 - [docs/ALGORITMA-KARSILASTIRMA.md](docs/ALGORITMA-KARSILASTIRMA.md) — görüntü işleme ölçümleri
+- [docs/ILLUSTRASYON-RAPORU-v031.md](docs/ILLUSTRASYON-RAPORU-v031.md) — illüstrasyon ↔ doğrudan dönüşüm karşılaştırması
+- [docs/ILLUSTRASYON-ARASTIRMA.md](docs/ILLUSTRASYON-ARASTIRMA.md) — klasik yöntemler, yerel model ve API seçenekleri
 - [docs/KALITE-RAPORU-v030.md](docs/KALITE-RAPORU-v030.md) — v0.2.1 ↔ v0.3.0 görüntü kalitesi
 - [docs/CIHAZ-TEST-LISTESI.md](docs/CIHAZ-TEST-LISTESI.md) — gerçek iPhone/iPad test listesi
 - [docs/TEST-RAPORU.md](docs/TEST-RAPORU.md) — yapılan ve **yapılamayan** testler

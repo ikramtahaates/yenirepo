@@ -1,7 +1,9 @@
 /**
- * Atölye v0.3.0: fotoğraftan HD boyama şablonu üretme paneli.
+ * Atölye v0.3.1: fotoğraftan boyama şablonu üretme paneli.
+ *  - İllüstrasyon (varsayılan, iki aşamalı): fotoğraf → sade illüstrasyon → hücreler
+ *  - Doğrudan fotoğraf (v0.3.0 HD motoru)
  * Tüm işlem cihazda, ayrı bir iş parçacığında (Web Worker) yapılır; fotoğraf hiçbir
- * sunucuya gönderilmez. Önizlemeler oyun motorunun kendi çiziciyle üretilir.
+ * sunucuya gönderilmez. İllüstrasyon klasik görüntü işlemedir, yapay zekâ modeli değildir.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Template } from '../../core/types';
@@ -10,6 +12,7 @@ import { coverCrop, type CropRect, type RgbaImage } from '../../imaging/image';
 import { LEVELS, MAX_COLORS, MAX_LONG_SIDE, PROFILES, levelFor, sectionsAvailable, type ProfileId } from '../../imaging/profiles';
 import { MODERN_SYSTEMS, SYMBOL_SYSTEMS } from '../../modes/mono/symbols';
 import { ConversionWorker, type JobResult } from '../../imaging/workerClient';
+import { ILLUSTRATION_PRESETS, STYLES, illustrationColorsFor, type StyleId } from '../../imaging/illustrate';
 import { cellCounts, renderFinalCanvas, renderFinalRegion } from '../../engine/export';
 import { saveCustomTemplate } from '../../storage/db';
 import { createPack } from '../../storage/pack';
@@ -19,6 +22,7 @@ import { useApp } from '../store';
 import { downloadBlob, slug } from '../util';
 
 type Which = 'color' | 'mono' | 'both';
+type Method = 'illustration' | 'photo';
 const ASPECTS: [string, number | null][] = [['Orijinal', null], ['Kare', 1], ['3:4', 3 / 4], ['4:3', 4 / 3], ['9:16', 9 / 16]];
 
 /** Görseli en fazla 2048 px uzun kenara küçültüp RGBA verisini alır (400 hücrede ~5×5 alt piksel/hücre). */
@@ -59,6 +63,16 @@ function Slider({ label, value, min, max, step = 1, onChange, fmt }: { label: st
   );
 }
 
+function imageCanvas(im: RgbaImage, maxPx = 900): HTMLCanvasElement {
+  const tmp = document.createElement('canvas'); tmp.width = im.width; tmp.height = im.height;
+  tmp.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(im.data), im.width, im.height), 0, 0);
+  const k = Math.min(1, maxPx / Math.max(im.width, im.height));
+  if (k === 1) return tmp;
+  const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(tmp, 0, 0, c.width, c.height);
+  return c;
+}
+
 function CanvasBox({ canvas, label }: { canvas: HTMLCanvasElement | null; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -81,10 +95,12 @@ export function Workshop() {
   const [img, setImg] = useState<RgbaImage | null>(null);
   const [srcUrl, setSrcUrl] = useState('');
   const [which, setWhich] = useState<Which>('both');
+  const [method, setMethod] = useState<Method>('illustration');
+  const [style, setStyle] = useState<StyleId>('anime');
   const [profile, setProfile] = useState<ProfileId>('portre');
   const [levelId, setLevelId] = useState<(typeof LEVELS)[number]['id']>('zor');
   const [longSide, setLongSide] = useState(120);
-  const [colors, setColors] = useState(30);
+  const [colors, setColors] = useState(20);
   const [symbolSet, setSymbolSet] = useState('ton8');
   const [adv, setAdv] = useState<{ contrast: number; saturation: number; smooth: number | null; minRegion: number | null; dither: number; mapping: string | null; monoDither: string; invert: boolean; method: string }>(
     { contrast: 0, saturation: 0, smooth: null, minRegion: null, dither: 0, mapping: null, monoDither: 'none', invert: false, method: 'kmeans' });
@@ -99,9 +115,9 @@ export function Workshop() {
   const [personalCol, setPersonalCol] = useState(true);
   const [res, setRes] = useState<{ color?: JobResult; mono?: JobResult }>({});
   const [progress, setProgress] = useState<{ f: number; stage: string } | null>(null);
-  const [view, setView] = useState<'sonuc' | 'yan'>('sonuc');
-  const [monoView, setMonoView] = useState<'uzak' | 'yakin'>('uzak');
-  const [compare, setCompare] = useState<{ ls: number; r: JobResult; c: HTMLCanvasElement }[] | null>(null);
+  const [view, setView] = useState<'sonuc' | 'yan' | 'ill' | 'uc'>('uc');
+  const [monoView, setMonoView] = useState<'uzak' | 'yakin' | 'ill'>('uzak');
+  const [compare, setCompare] = useState<{ ls: number; r: JobResult; c: HTMLCanvasElement; label?: string }[] | null>(null);
   const [status, setStatus] = useState('');
   const worker = useRef<ConversionWorker | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -128,14 +144,29 @@ export function Workshop() {
     const l = LEVELS.find((x) => x.id === id)!;
     setLevelId(id);
     setLongSide(l.longSide);
-    setColors(Math.round((l.colors[0] + l.colors[1]) / 2));
+    const rc = method === 'illustration' ? illustrationColorsFor(l.longSide) : l.colors;
+    setColors(Math.round((rc[0] + rc[1]) / 2));
     setSymbolSet(l.longSide >= 300 ? 'ton10' : l.longSide >= 80 ? 'ton8' : 'ton6');
   };
+  const choosePreset = (p: (typeof ILLUSTRATION_PRESETS)[number]) => {
+    setLongSide(p.longSide); setLevelId(levelFor(p.longSide).id); setColors(p.colors);
+    setSymbolSet(p.longSide >= 80 ? 'ton8' : 'ton6');
+  };
+  const chooseMethod = (m: Method) => {
+    setMethod(m);
+    const rc = m === 'illustration' ? illustrationColorsFor(longSide) : levelFor(longSide).colors;
+    if (colors < rc[0] || colors > rc[1]) setColors(Math.round((rc[0] + rc[1]) / 2));
+    setView(m === 'illustration' ? 'uc' : 'sonuc');
+  };
+  const recColors = method === 'illustration' ? illustrationColorsFor(longSide) : LEVELS.find((l) => l.id === levelId)!.colors;
 
-  const optsFor = (kind: 'color' | 'monochrome', ls: number, id: string) => {
-    const base = { id, title: title || 'Anı', collection: kind === 'color' ? (personalCol ? 'bize-ozel' : 'sanat') : personalCol ? 'm-bize-ozel' : 'm-sanat', crop: crop!, longSide: ls, profile };
+  const optsFor = (kind: 'color' | 'monochrome', ls: number, id: string, m: Method = method, nColors = colors) => {
+    const collection = kind === 'color' ? (personalCol ? 'bize-ozel' : 'sanat') : personalCol ? 'm-bize-ozel' : 'm-sanat';
+    if (m === 'illustration')
+      return { id, title: title || 'Anı', collection, crop: crop!, longSide: ls, colors: nColors, style, symbolSet, illustration: true };
+    const base = { id, title: title || 'Anı', collection, crop: crop!, longSide: ls, profile };
     if (kind === 'color')
-      return { ...base, colors, method: adv.method, contrast: PROFILES[profile].color.contrast + adv.contrast, saturation: PROFILES[profile].color.saturation + adv.saturation, dither: adv.dither,
+      return { ...base, colors: nColors, method: adv.method, contrast: PROFILES[profile].color.contrast + adv.contrast, saturation: PROFILES[profile].color.saturation + adv.saturation, dither: adv.dither,
         ...(adv.smooth !== null ? { smooth: adv.smooth } : {}), ...(adv.minRegion !== null ? { minRegion: adv.minRegion } : {}) };
     return { ...base, symbolSet, contrast: adv.contrast, dither: adv.monoDither, invert: adv.invert, ...(adv.mapping ? { mapping: adv.mapping } : {}), ...(adv.smooth !== null ? { smooth: adv.smooth } : {}) };
   };
@@ -173,24 +204,33 @@ export function Workshop() {
     if (!img) return;
     const h = setTimeout(() => void run(), 450);
     return () => clearTimeout(h);
-  }, [img, which, profile, longSide, colors, symbolSet, adv, crop, title, personalCol]); // eslint-disable-line
+  }, [img, which, method, style, profile, longSide, colors, symbolSet, adv, crop, title, personalCol]); // eslint-disable-line
 
-  const compareResolutions = async () => {
+  const runCompare = async (jobs: { ls: number; m: Method; colors: number; label: string }[]) => {
     if (!img || !crop || !worker.current) return;
     const kind: 'color' | 'monochrome' = which === 'mono' ? 'monochrome' : 'color';
     const my = ++runId.current;
     worker.current.cancel();
     const out: NonNullable<typeof compare> = [];
     try {
-      for (const [k, ls] of [120, 200, 300, 400].entries()) {
-        const r = await worker.current.run(kind, img, optsFor(kind, ls, 'cmp-' + ls), (f, stage) => runId.current === my && setProgress({ f: (k + f) / 4, stage: `${ls} hücre: ${stage}` }));
+      for (const [k, j] of jobs.entries()) {
+        const r = await worker.current.run(kind, img, optsFor(kind, j.ls, 'cmp-' + k, j.m, j.colors), (f, stage) => runId.current === my && setProgress({ f: (k + f) / jobs.length, stage: `${j.label}: ${stage}` }));
         if (runId.current !== my) return;
-        out.push({ ls, r, c: renderFinalCanvas(r.template, undefined, kind === 'color' ? 400 : 2 * Math.max(r.template.width, r.template.height), false, kind === 'color' ? 1 : 2) });
+        out.push({ ls: j.ls, r, label: j.label, c: renderFinalCanvas(r.template, undefined, kind === 'color' ? 400 : 2 * Math.max(r.template.width, r.template.height), false, kind === 'color' ? 1 : 2) });
         setCompare([...out]);
       }
       setProgress(null);
     } catch { setProgress(null); }
   };
+  const compareResolutions = () => runCompare(method === 'illustration'
+    ? ILLUSTRATION_PRESETS.map((p) => ({ ls: p.longSide, m: 'illustration' as Method, colors: p.colors, label: `${p.label} · ${p.colors} renk` }))
+    : [120, 200, 300, 400].map((ls) => ({ ls, m: 'photo' as Method, colors, label: `${ls} hücre` })));
+  // Başarı ölçütü: aynı fotoğraf, iki yöntem — illüstrasyon (seçili boyut) ↔ doğrudan (aynı boyut) ↔ doğrudan 120.000 hücre
+  const compareMethods = () => runCompare([
+    { ls: longSide, m: 'illustration', colors, label: `İllüstrasyon · ${colors} renk` },
+    { ls: longSide, m: 'photo', colors, label: `Doğrudan, aynı boyut · ${colors} renk` },
+    { ls: 400, m: 'photo', colors: 80, label: 'Doğrudan Ekstrem · 80 renk' },
+  ]);
 
   const finished = (): Template[] => {
     const ts: Template[] = [];
@@ -199,7 +239,7 @@ export function Workshop() {
       ...(unlock ? { unlockDate: unlock } : {}),
       ...(hidden ? { hidden: true, mysteryTitle: 'Bize Özel Bir Anı' } : {}),
       custom: true,
-      profile,
+      ...(method === 'photo' ? { profile } : {}),
     };
     const lvl = levelFor(longSide).id;
     const c = res.color?.template, m = res.mono?.template;
@@ -223,6 +263,9 @@ export function Workshop() {
 
   // Önizleme tuvalleri (oyun motorunun çiziciyle)
   const colorCanvas = useMemo(() => (res.color ? renderFinalCanvas(res.color.template, undefined, 900, false, 1) : null), [res.color]);
+  const illImage = res.color?.illustration ?? res.mono?.illustration;
+  const illCanvas = useMemo(() => (illImage ? imageCanvas(illImage) : null), [illImage]);
+  const illCanvas2 = useMemo(() => (illImage ? imageCanvas(illImage) : null), [illImage]);
   const monoFar = useMemo(() => {
     const t = res.mono?.template;
     if (!t) return null;
@@ -268,9 +311,9 @@ export function Workshop() {
     <div className="page">
       <div className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title"><h1>Atölye</h1><div className="sub">Fotoğraftan HD gizemli boyama üret</div></div>
+        <div className="title"><h1>Atölye</h1><div className="sub">Fotoğraftan illüstrasyon ve gizemli boyama üret</div></div>
       </div>
-      <div className="notice"><Icon name="lock" className="" /> Fotoğraflar yalnızca bu cihazda, ayrı bir iş parçacığında işlenir; hiçbir yere yüklenmez. Bu bir yapay zekâ stil dönüştürmesi değildir.</div>
+      <div className="notice"><Icon name="lock" className="" /> Fotoğraflar yalnızca bu cihazda, ayrı bir iş parçacığında işlenir; hiçbir yere yüklenmez. İllüstrasyon dönüşümü kurallı (klasik) görüntü işlemedir; yapay zekâ stil aktarımı değildir.</div>
 
       <div className="two-col section">
         <div className="card" style={{ padding: 18 }}>
@@ -303,15 +346,52 @@ export function Workshop() {
           </div>
 
           <div className="field">
-            <label>Dönüştürme profili</label>
-            <div className="profile-grid">
-              {Object.values(PROFILES).map((p) => (
-                <button key={p.id} className={'profile' + (profile === p.id ? ' on' : '')} onClick={() => setProfile(p.id)} title={p.description}>
-                  <b>{p.name}</b><small>{p.description}</small>
-                </button>
-              ))}
+            <label>Dönüşüm yöntemi</label>
+            <div className="segmented">
+              <button className={method === 'illustration' ? 'on' : ''} onClick={() => chooseMethod('illustration')}>İllüstrasyon (iki aşamalı)</button>
+              <button className={method === 'photo' ? 'on' : ''} onClick={() => chooseMethod('photo')}>Doğrudan fotoğraf</button>
             </div>
+            <p className="tiny muted" style={{ margin: '6px 0 0' }}>
+              {method === 'illustration'
+                ? 'Önce fotoğraf sade bir illüstrasyona çevrilir (geniş renk alanları, temiz gölge, korunan yüz hatları), sonra boyama şablonu üretilir. Düşük çözünürlükte daha estetik ve boyaması keyifli. Klasik görüntü işlemedir, yapay zekâ modeli değildir.'
+                : 'Fotoğraf doğrudan hücrelere dönüştürülür (v0.3.0 HD motoru). Yüksek çözünürlükte fotoğrafa en yakın sonuç.'}
+            </p>
           </div>
+
+          {method === 'illustration' ? (
+            <div className="field">
+              <label>İllüstrasyon tarzı</label>
+              <div className="profile-grid">
+                {Object.values(STYLES).map((p) => (
+                  <button key={p.id} className={'profile' + (style === p.id ? ' on' : '')} onClick={() => setStyle(p.id)} title={p.description}>
+                    <b>{p.name}</b><small>{p.description}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="field">
+              <label>Dönüştürme profili</label>
+              <div className="profile-grid">
+                {Object.values(PROFILES).map((p) => (
+                  <button key={p.id} className={'profile' + (profile === p.id ? ' on' : '')} onClick={() => setProfile(p.id)} title={p.description}>
+                    <b>{p.name}</b><small>{p.description}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {method === 'illustration' && (
+            <div className="field">
+              <label>Önerilen boyutlar</label>
+              <div className="chips">
+                {ILLUSTRATION_PRESETS.map((p) => (
+                  <button key={p.id} className={'chip' + (longSide === p.longSide && colors === p.colors ? ' on' : '')} onClick={() => choosePreset(p)}>{p.label}<small>{p.range}</small></button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="field">
             <label>Zorluk seviyesi</label>
@@ -320,7 +400,7 @@ export function Workshop() {
             </div>
           </div>
           <Slider label="Çözünürlük (uzun kenar)" value={longSide} min={16} max={MAX_LONG_SIDE} step={4} onChange={(v) => { setLongSide(v); setLevelId(levelFor(v).id); }} fmt={(v) => `${v} hücre`} />
-          {which !== 'mono' && <Slider label="Renk sayısı" value={colors} min={4} max={MAX_COLORS} onChange={setColors} fmt={(v) => `${v} (öneri ${LEVELS.find((l) => l.id === levelId)!.colors.join('–')})`} />}
+          {which !== 'mono' && <Slider label="Renk sayısı" value={colors} min={4} max={MAX_COLORS} onChange={setColors} fmt={(v) => `${v} (öneri ${recColors.join('–')})`} />}
           {which !== 'color' && (
             <div className="field"><label>Sembol sistemi</label>
               <select value={symbolSet} onChange={(e) => setSymbolSet(e.target.value)}>
@@ -339,7 +419,7 @@ export function Workshop() {
             </div>
           )}
 
-          <details className="adv">
+          {method === 'photo' && <details className="adv">
             <summary>Gelişmiş ayarlar</summary>
             <Slider label="Kontrast" value={adv.contrast} min={-0.4} max={0.5} step={0.02} onChange={(v) => setAdv({ ...adv, contrast: v })} fmt={(v) => v.toFixed(2)} />
             {which !== 'mono' && <Slider label="Canlılık" value={adv.saturation} min={-0.4} max={0.4} step={0.02} onChange={(v) => setAdv({ ...adv, saturation: v })} fmt={(v) => v.toFixed(2)} />}
@@ -371,7 +451,7 @@ export function Workshop() {
                   <input type="checkbox" className="switch" checked={adv.invert} onChange={(e) => setAdv({ ...adv, invert: e.target.checked })} /></label>
               </>
             )}
-          </details>
+          </details>}
         </div>
 
         <div>
@@ -397,16 +477,31 @@ export function Workshop() {
                 <div className="card" style={{ padding: 14, marginBottom: 14 }}>
                   <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <b className="serif">Renkli Dünya</b>
-                    <div className="segmented"><button className={view === 'sonuc' ? 'on' : ''} onClick={() => setView('sonuc')}>Sonuç</button><button className={view === 'yan' ? 'on' : ''} onClick={() => setView('yan')}>Orijinal ile</button></div>
+                    {illCanvas ? (
+                      <div className="segmented">
+                        {([['uc', 'Üçü'], ['yan', 'Orijinal'], ['ill', 'İllüstrasyon'], ['sonuc', 'Şablon']] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
+                      </div>
+                    ) : (
+                      <div className="segmented"><button className={view === 'sonuc' ? 'on' : ''} onClick={() => setView('sonuc')}>Sonuç</button><button className={view === 'yan' ? 'on' : ''} onClick={() => setView('yan')}>Orijinal ile</button></div>
+                    )}
                   </div>
-                  <div className={view === 'yan' ? 'side-by-side' : ''} style={{ marginTop: 8 }}>
-                    {view === 'yan' && <CanvasBox canvas={srcCanvas} label="Orijinal" />}
-                    <CanvasBox canvas={colorCanvas} label={view === 'yan' ? 'Dönüştürülmüş' : undefined} />
-                  </div>
+                  {illCanvas ? (
+                    <div className={view === 'uc' ? 'three-up' : ''} style={{ marginTop: 8 }}>
+                      {(view === 'uc' || view === 'yan') && <CanvasBox canvas={srcCanvas} label="1 · Orijinal fotoğraf" />}
+                      {(view === 'uc' || view === 'ill') && <CanvasBox canvas={illCanvas} label="2 · Sadeleştirilmiş illüstrasyon" />}
+                      {(view === 'uc' || view === 'sonuc') && <CanvasBox canvas={colorCanvas} label="3 · Boyama şablonu (tamamlanınca)" />}
+                    </div>
+                  ) : (
+                    <div className={view === 'yan' ? 'side-by-side' : ''} style={{ marginTop: 8 }}>
+                      {view === 'yan' && <CanvasBox canvas={srcCanvas} label="Orijinal" />}
+                      <CanvasBox canvas={colorCanvas} label={view === 'yan' ? 'Dönüştürülmüş' : undefined} />
+                    </div>
+                  )}
                   <div className="stats">
                     <span>{String(res.color.stats.colors)} renk</span>
                     <span>ΔE₀₀ {(res.color.stats.meanDeltaE as number).toFixed(1)}</span>
                     <span>{String(res.color.stats.singletons)} tekil hücre</span>
+                    <span>{String(res.color.stats.regions)} bölge</span>
                     <span>{res.color.stats.ms} ms</span>
                   </div>
                 </div>
@@ -415,10 +510,16 @@ export function Workshop() {
                 <div className="card" style={{ padding: 14, marginBottom: 14 }}>
                   <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <b className="serif">Siyah Beyaz Dünya</b>
-                    <div className="segmented"><button className={monoView === 'uzak' ? 'on' : ''} onClick={() => setMonoView('uzak')}>Uzak görünüm</button><button className={monoView === 'yakin' ? 'on' : ''} onClick={() => setMonoView('yakin')}>Yakın görünüm</button></div>
+                    <div className="segmented">
+                      <button className={monoView === 'uzak' ? 'on' : ''} onClick={() => setMonoView('uzak')}>Uzak görünüm</button>
+                      <button className={monoView === 'yakin' ? 'on' : ''} onClick={() => setMonoView('yakin')}>Yakın görünüm</button>
+                      {illCanvas2 && <button className={monoView === 'ill' ? 'on' : ''} onClick={() => setMonoView('ill')}>İllüstrasyon</button>}
+                    </div>
                   </div>
                   <div style={{ marginTop: 8 }}>
-                    {monoView === 'uzak' ? <CanvasBox canvas={monoFar} label="Tamamlanınca, uzaktan (oyun motorunun genel görünümüyle aynı çizim)" /> : <CanvasBox canvas={monoNear} label="Boyama görünümü: gerçek semboller (yaklaşık 24×24 hücre)" />}
+                    {monoView === 'uzak' ? <CanvasBox canvas={monoFar} label="Tamamlanınca, uzaktan (oyun motorunun genel görünümüyle aynı çizim)" />
+                      : monoView === 'yakin' ? <CanvasBox canvas={monoNear} label="Boyama görünümü: gerçek semboller (yaklaşık 24×24 hücre)" />
+                      : <CanvasBox canvas={illCanvas2} label="Kaynak: sadeleştirilmiş illüstrasyon" />}
                   </div>
                   <div className="stats">
                     <span>{SYMBOL_SYSTEMS[res.mono.template.kind === 'monochrome' ? res.mono.template.symbolSet : 'ton8'].name}</span>
@@ -430,15 +531,18 @@ export function Workshop() {
               )}
 
               <div className="card" style={{ padding: 14, marginBottom: 14 }}>
-                <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <b className="serif">Çözünürlükleri karşılaştır</b>
-                  <button className="btn small" onClick={compareResolutions} disabled={!!progress}>120 · 200 · 300 · 400</button>
+                <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <b className="serif">Karşılaştır</b>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="btn small" onClick={compareResolutions} disabled={!!progress}>{method === 'illustration' ? '60×80 · 90×120 · 150×200' : '120 · 200 · 300 · 400'}</button>
+                    {method === 'illustration' && <button className="btn small" onClick={compareMethods} disabled={!!progress}>Yöntemler</button>}
+                  </div>
                 </div>
                 {compare && (
                   <div className="res-grid">
-                    {compare.map((x) => (
-                      <div key={x.ls}>
-                        <CanvasBox canvas={x.c} label={`${x.ls} hücre · ${x.r.template.width * x.r.template.height} · ${x.r.stats.ms} ms`} />
+                    {compare.map((x, k) => (
+                      <div key={k}>
+                        <CanvasBox canvas={x.c} label={`${x.label ?? x.ls + ' hücre'} · ${(x.r.template.width * x.r.template.height).toLocaleString('tr-TR')} hücre · ${String(x.r.stats.regions ?? '')} bölge · ${x.r.stats.ms} ms`} />
                       </div>
                     ))}
                   </div>

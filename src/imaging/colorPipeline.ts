@@ -155,10 +155,14 @@ export function convertToColor(
     for (const e of bins.values()) { sLab[q * 3] = e[0] / e[3]; sLab[q * 3 + 1] = e[1] / e[3]; sLab[q * 3 + 2] = e[2] / e[3]; sW[q] = e[3]; tot += e[3]; q++; }
     return { sLab, sW, m, tot };
   };
+  // Ten bölmesi yalnızca skinBoost > 1 iken; aksi halde tüm hücreler tek havuzda özetlenir
+  // (v0.3.1 düzeltmesi: önceden ten hücreleri renk azaltmaya hiç katılmıyor, griye düşüyordu).
+  const partition = o.skinBoost > 1;
+  if (!partition) tone.fill(0);
   const rest = summarize(0), toneS = summarize(1);
   const K = Math.max(2, Math.min(96, o.colors));
   const toneShare = toneS.tot / Math.max(1e-9, toneS.tot + rest.tot);
-  const Kt = toneS.m && o.skinBoost > 1 ? Math.max(2, Math.min(Math.round(K * 0.45), Math.round(K * Math.min(0.45, Math.max(0.15, toneShare * 1.2))))) : 0;
+  const Kt = toneS.m && partition ? Math.max(2, Math.min(Math.round(K * 0.45), Math.round(K * Math.min(0.45, Math.max(0.15, toneShare * 1.2))))) : 0;
 
   P(0.6, 'Renk azaltma');
   if ((globalThis as { __diag?: boolean }).__diag) console.log('tanı:', { ten: skin.reduce((a, b) => a + b, 0), yüz: face ? face.reduce((a, b) => a + b, 0) : 0, tonHücre: tone.reduce((a, b) => a + b, 0), Kt, K, tonPayı: toneShare.toFixed(3) });

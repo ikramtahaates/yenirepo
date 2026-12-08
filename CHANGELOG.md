@@ -1,5 +1,32 @@
 # Değişiklik günlüğü
 
+## 0.3.1 — Akıllı İllüstrasyon Dönüşümü
+
+v0.3.0 korunuyor: `claude/surum-v0.3.0` dalı. Mevcut görüntü işleme motoru, dört parçalı
+bölümlü boyama ve tüm kayıtlar değişmedi.
+
+### Eklendi
+- **İki aşamalı dönüşüm (Atölye varsayılanı):** 1) fotoğraf → sade illüstrasyon, 2) illüstrasyon
+  → mevcut piksel boyama motoru. Hedef: düşük çözünürlükte daha estetik ve boyaması keyifli eser.
+- **İllüstrasyon motoru** (`src/imaging/illustrate.ts`, klasik görüntü işleme — yapay zekâ değil):
+  kenar koruyan gürültü azaltma, graf tabanlı bölütleme, konu/arka plan ayrımı ve arka plan
+  sadeleştirme, çizgi film yüzü (göz, kaş, gülümseme, diş, dudak; ten tonları korunur),
+  düzgün hücre gölgesi, ortak uyumlu palet, hücre kalınlığında çizgiler.
+- **Beş tarz:** Animasyon İllüstrasyonu, Minimalist Portre, Pastel İllüstrasyon, Retro Piksel
+  Sanatı, Siyah Beyaz İllüstrasyon.
+- **Öncelikli boyutlar:** 60×80 (12–16 renk), 90×120 (16–24), 150×200 (24–32) tek dokunuşla.
+- **Ayrı önizleme:** orijinal fotoğraf · sadeleştirilmiş illüstrasyon · boyama şablonu (tek tek
+  veya üçü yan yana).
+- **Yöntem karşılaştırması:** illüstrasyon ↔ doğrudan (aynı boyut) ↔ doğrudan Ekstrem (120.000 hücre).
+- **Monokrom:** Siyah Beyaz Dünya şablonu da illüstrasyondan üretilebilir (arka plan açılır).
+- Şablonlarda `source: 'illustration'` ve `style` alanları (eski kayıtlar etkilenmez).
+- Rapor ve araştırma: `docs/ILLUSTRASYON-RAPORU-v031.md`, `docs/ILLUSTRASYON-ARASTIRMA.md`
+  (yerel model ve harici API seçenekleri değerlendirildi; **hiçbiri eklenmedi**).
+
+### Düzeltildi
+- Renk motoru: ten bölmesi kapalıyken (`skinBoost = 1`, ör. Retro profili) ten hücreleri renk
+  azaltmaya hiç katılmıyor, griye düşüyordu.
+
 ## 0.3.0 — HD Görüntü İşleme ve Bölümlü Boyama
 
 v0.2.1 korunuyor: `claude/surum-v0.2.1` dalı (+ yerel `v0.2.1` etiketi).

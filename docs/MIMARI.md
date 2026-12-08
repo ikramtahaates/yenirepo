@@ -95,6 +95,20 @@ Pointer Events ──► InputController ──► darbe akışı (start / move[
 Geri alma kaydı = darbenin dokunduğu her hücrenin darbe öncesi anlık görüntüsü (tamamlandı mı,
 maske, bekleyen çizim, el mürekkebi). Bu yüzden otomatik tamamlamalar da dahil her şey tek adımda geri döner.
 
+## İllüstrasyon dönüşümü (v0.3.1)
+
+- `src/imaging/illustrate.ts` — 1. aşama (klasik): `illustrate(img, crop, cw, ch, { style, colors })`
+  → `{ image, F, info, bgMask }`. Tarzlar `STYLES`, ön ayarlar `ILLUSTRATION_PRESETS`,
+  önerilen renkler `illustrationColorsFor`. İçeride: `bilateralLab`, `coarseFace`, `faceToon`,
+  `felzenszwalb`, bölge grafı (`buildRegions`, `saliency`, `mergeRegions`), `kuwahara`
+  (yalnız karşılaştırma için).
+- `src/imaging/illustrationPipeline.ts` — iki aşamayı birleştirir: `convertIllustrated(kind, img, opts)`;
+  1. aşama sonucu önbelleğe alınır ("İkisi" seçilince renkli ve monokrom aynı illüstrasyonu kullanır).
+- `downscale.ts` yeni `'flat'` yöntemi; `worker.ts` `opts.illustration` ile iki aşamalı işi çalıştırır
+  ve illüstrasyon görüntüsünü de döndürür.
+- Veri: `Template.source` (`'photo' | 'illustration'`), `Template.style`.
+- Rapor: `scripts/illustration-report.ts`.
+
 ## HD dönüştürme ve bölümlü boyama (v0.3.0)
 
 **Görüntü işleme (`src/imaging/`)**

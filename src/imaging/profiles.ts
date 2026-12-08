@@ -15,7 +15,7 @@ export type ProfileId = 'portre' | 'anime' | 'pastel' | 'retro' | 'manzara' | 'g
 export interface ColorProfileParams {
   /** Kenar koruyan yumuşatma (bilateral) gücü 0..1 (0 = kapalı). */
   smooth: number;
-  downscale: 'area' | 'detail' | 'mode';
+  downscale: 'area' | 'detail' | 'mode' | 'flat';
   minorityMin: number;
   darkDelta: number;
   edgeDelta: number;

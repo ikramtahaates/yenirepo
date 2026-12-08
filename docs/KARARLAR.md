@@ -143,4 +143,29 @@ otomatik daha küçük).
 süresi yalnızca komut kaydını ölçer. v0.3.0'dan itibaren kare süresi `getImageData(1×1)` ile
 çizim zorlanarak ölçülür. v0.2.x raporlarındaki < 1,5 ms gibi değerler bu nedenle iyimserdi.
 
+**K-33 · İllüstrasyon klasik görüntü işlemeyle (v0.3.1).** Yapay zekâ modeli eklenmedi:
+yerel modellerin lisansı/boyutu/üslup taklidi ve harici API'lerin gizlilik/ücret sorunları
+nedeniyle karar sana bırakıldı (ILLUSTRASYON-ARASTIRMA.md). Arayüzde "yapay zekâ değildir"
+açıkça yazar.
+
+**K-34 · Eşikler hücre biriminde.** Çalışma görüntüsü hücre başına F×F piksel (≈ 200 bin piksel);
+bölütleme ölçeği, en küçük bölge, çizgi kalınlığı hücre cinsinden. 60×80 ile 150×200 aynı görünür
+sadeleşmeyi verir; telefonda süre sınırlı kalır.
+
+**K-35 · Yüz özel işlenir, bölütlenmez.** Bölütleme yüzde ya ayrıntıyı siliyor ya lekeli
+bırakıyordu. Yüz derisi maskesi + uyarlamalı yüzdelik ton sınıfları (ten, gölge, ışık, koyu hat,
+dudak, diş) çizgi film yüzü verir. Ağız bölgesindeki koyu hatlar dudak tonuna, burundakiler ten
+gölgesine çevrilir ("bıyık" etkisi önlenir). Yüz, göz hizasında iki koyu hat yoksa kabul edilmez.
+
+**K-36 · Yüz tonları paletin sabit üyeleri.** Ortak K-Means paletinde ten arka plana/kıyafete
+karışıp griye dönüyordu. Ten, yüz hattı, dudak ve (18+ renkte) diğer yüz tonları sabit; az renkte
+ten ışığı ana tene katılır; yüze komşu bölgeler (saç) palette öncelikli.
+
+**K-37 · Konu yoksa arka plan ayrıca sadeleşmez.** Yüz bulunmadığında (manzara, nesne) tüm resim
+aynı ölçüde sadeleşir; güçlü arka plan sadeleştirme yalnız belirgin bir konu (kişi) varken.
+
+**K-38 · 2. aşamada 'flat' küçültme.** İllüstrasyon renkleri aynen korunur (ara renk yok), en az
+%24 kaplayan belirgin koyu renk (çizgi, göz) hücreyi alır. Böylece şablon paleti illüstrasyon
+paletiyle aynıdır.
+
 **K-13 · Yayın önerisi: Cloudflare Pages (+ istenirse Cloudflare Access).** Ayrıntı: YAYINLAMA.md.
