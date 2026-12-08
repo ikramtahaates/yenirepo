@@ -1,0 +1,83 @@
+# Mimari
+
+## Teknoloji yığını
+
+| Katman | Seçim | Neden |
+|---|---|---|
+| Arayüz | React 19 + TypeScript | Ekranlar/durum için olgun; motor React'tan bağımsız |
+| Derleme | Vite 8 | Hızlı, statik çıktı, PWA eklentisi |
+| PWA | vite-plugin-pwa (Workbox, generateSW, `prompt`) | Manifest + tam önbellek + onaylı güncelleme |
+| Çizim | HTML5 Canvas 2D | Binlerce DOM öğesi yerine tek tuval; WebGL'e şimdilik gerek yok (ölçüm: kare < 1,5 ms) |
+| Kayıt | IndexedDB (`idb`, ~1 KB) | Büyük ikili ilerleme verisi, localStorage sınırı yok |
+| Stil | Düz CSS + CSS değişkenleri | Tailwind'e gerek görülmedi: tema değişkenleri tek dosyada, sıfır çalışma zamanı |
+| Yazı tipi | Fraunces + Nunito (gömülü, OFL) | Çevrimdışı, dış istek yok (gizlilik) |
+| Test | Vitest + fake-indexeddb, Playwright (emülasyon) | |
+
+Bilinçli olarak **eklenmeyenler:** Web Worker (dönüştürme 1024 px'e küçültülmüş görselde < 100 ms),
+OffscreenCanvas, WebAssembly, PixiJS. Gerekirse eklenecek yerler aşağıda işaretli.
+
+## Klasör yapısı
+
+```
+src/
+  core/            Veri modeli (types.ts) ve kodlama (RLE, bit dizisi, zorluk)
+  engine/          ORTAK MOTOR — React'tan bağımsız
+    Viewport.ts      yakınlaştırma/kaydırma matematiği
+    Board.ts         oyun durumu: boyama, geri alma, ipucu, olaylar
+    Renderer.ts      canvas çizimi (önbellek katmanı, vurgu maskesi, numara katmanı)
+    InputController  Pointer Events: dokunma/kalem/fare, kıstırma, avuç içi reddi
+    painters.ts      MODA ÖZGÜ hücre çizimi (ColorPainter, MonoPainter) ← yeni tür = yeni painter
+    PaintSession.ts  hepsini bağlar + kayıt + kalem tanıma
+    export.ts        PNG ve kolaj
+    feedback.ts      Web Audio sesleri, titreşim
+  modes/mono/      Sembol sistemleri + kalibrasyon, el çizimi tanıyıcı
+  imaging/         GÖRÜNTÜ İŞLEME (saf TS; tarayıcıda ve Node'da çalışır)
+    color.ts         sRGB/Lab, CIEDE2000
+    image.ts         kırpma, doğrusal ışıkta alan ortalamalı küçültme
+    quantize.ts      K-Means++, Median Cut, renk birleştirme
+    cleanup.ts       bölge etiketleme, küçük bölge temizliği
+    colorPipeline.ts renkli şablon hattı
+    monoPipeline.ts  monokrom hattı (CLAHE, eşleme, dither)
+    preview.ts       canvas'sız önizleme (betikler/testler)
+  storage/         IndexedDB (db.ts), kişisel paketler (pack.ts, AES-GCM)
+  content/         koleksiyonlar, kayıt defteri, generated/templates.json
+  config/          personal.ts — kişiselleştirme
+  ui/              React ekranları ve bileşenleri, styles.css
+content-src/       yerleşik özgün çizimlerin SVG kaynakları + katalog
+scripts/           içerik üretimi, simgeler, e2e, algoritma karşılaştırma
+tests/             birim testleri
+docs/              belgeler, önizlemeler, ekran görüntüleri
+```
+
+## Veri modeli (özet)
+
+```ts
+Template { id, kind: 'color'|'monochrome', geometry: 'square'|..., width, height,
+           cells: base64(RLE(palet indeksi | 255=numarasız)), palette,
+           title, mysteryTitle?, collection, revealMessage?, unlockDate?, hidden?, twinId? }
+ColorTemplate.palette = [{ hex }]
+MonoTemplate.palette  = [{ symbol, ink }], symbolSet
+Progress { templateId, kind, painted: base64(bit dizisi), ink?, seconds, mystery, completedAt? }
+```
+
+İki modun ilerlemesi, favorisi ve galerisi doğal olarak bağımsızdır: aynı kaynaktan üretilmiş ikizler
+farklı `id` taşır (`c-…`, `m-…`) ve yalnızca `twinId` ile birbirini gösterir.
+
+## Çizim motoru
+
+- **Önbellek katmanı:** tüm resim hücre başına R piksel (renkli: 1, monokrom: 8–24) ekran dışı
+  bir canvas'ta. Boyanan hücre yalnızca kendi kutusunu yeniden çizer. Her kare tek `drawImage`.
+- **Yakın plan:** ölçek R×1,25'i geçince görünen hücreler vektörel çizilir (keskin semboller).
+- **Vurgu:** hücre başına 1 piksellik maske, tema rengine boyanıp ölçeklenir.
+- **Numaralar:** rakam atlası → ekran boyutlu katman; hareket sırasında eski katman dönüştürülür,
+  hareket bitince (~140 ms) keskin hâli üretilir; boyanan hücre katmandan silinir.
+  Ölçüm (56×56, yazılımsal Chromium): 28 ms → 0,4 ms/kare.
+- Çizim yalnızca değişiklik olduğunda `requestAnimationFrame` ile yapılır (pil dostu).
+
+## Yeni bir oyun türü eklemek
+
+1. `core/types.ts` → `GameKind`/`Geometry`'ye ekle.
+2. `engine/painters.ts` → yeni `CellPainter`.
+3. Kare dışı geometri için `Viewport.cellIndexAt` ve `Renderer.drawGrid` geometriye göre soyutlanır
+   (şu an yalnızca kare; hex/üçgen için `GeometryAdapter` arayüzü önerilir).
+4. `imaging/` → yeni dönüştürme hattı, Atölye'ye seçenek.

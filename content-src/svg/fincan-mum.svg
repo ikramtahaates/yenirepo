@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a7a7a"/><stop offset="1" stop-color="#c2c2c2"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9a9a9a"/><stop offset="0.35" stop-color="#f6f6f6"/><stop offset="1" stop-color="#8a8a8a"/>
+    </linearGradient>
+    <linearGradient id="candle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cfcfcf"/><stop offset="0.4" stop-color="#ffffff"/><stop offset="1" stop-color="#a8a8a8"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="400" fill="url(#wall)"/>
+  <circle cx="350" cy="120" r="110" fill="url(#glow)"/>
+  <rect y="290" width="480" height="110" fill="#3a3a3a"/>
+  <rect y="290" width="480" height="8" fill="#5a5a5a"/>
+  <g fill="#2a2a2a"><rect x="40" y="330" width="120" height="3"/><rect x="220" y="360" width="160" height="3"/><rect x="300" y="320" width="120" height="3"/></g>
+  <rect x="280" y="262" width="150" height="34" rx="4" fill="#1e1e1e"/>
+  <rect x="286" y="268" width="140" height="10" fill="#dcdcdc"/>
+  <rect x="290" y="236" width="130" height="28" rx="4" fill="#686868"/>
+  <rect x="296" y="242" width="120" height="8" fill="#eeeeee"/>
+  <rect x="320" y="140" width="64" height="98" rx="6" fill="url(#candle)"/>
+  <ellipse cx="352" cy="140" rx="32" ry="8" fill="#e6e6e6"/>
+  <rect x="350" y="120" width="4" height="20" fill="#1a1a1a"/>
+  <path d="M352,72 Q336,104 344,118 Q352,128 360,118 Q368,104 352,72 Z" fill="#ffffff"/>
+  <path d="M352,96 Q346,110 350,118 Q354,122 356,116 Q358,108 352,96 Z" fill="#9a9a9a"/>
+  <ellipse cx="160" cy="300" rx="104" ry="20" fill="#d8d8d8"/>
+  <ellipse cx="160" cy="296" rx="80" ry="12" fill="#ababab"/>
+  <path fill="url(#cup)" d="M90,196 L230,196 Q228,286 160,292 Q92,286 90,196 Z"/>
+  <path fill="none" stroke="#bcbcbc" stroke-width="16" d="M226,214 Q272,214 266,246 Q260,272 218,268"/>
+  <ellipse cx="160" cy="196" rx="70" ry="14" fill="#efefef"/>
+  <ellipse cx="160" cy="198" rx="60" ry="9" fill="#2e2e2e"/>
+  <ellipse cx="150" cy="197" rx="22" ry="3.5" fill="#6a6a6a"/>
+  <g fill="none" stroke="#f4f4f4" stroke-width="8" stroke-linecap="round" opacity="0.95">
+    <path d="M140,178 C126,156 152,144 136,116"/><path d="M178,174 C164,150 192,138 176,100"/>
+  </g>
+</svg>

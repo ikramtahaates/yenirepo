@@ -1,0 +1,39 @@
+import type { Progress, Template } from '../../core/types';
+import { DIFFICULTY_LABEL } from '../../core/codec';
+import { isLocked } from '../../content/registry';
+import { go } from '../router';
+import { useApp } from '../store';
+import { Icon } from './Icon';
+import { displayTitle, Thumb } from './Thumb';
+
+export function TemplateCard({ t, p, index, wide }: { t: Template; p?: Progress; index?: number; wide?: boolean }) {
+  const { favorites } = useApp();
+  const locked = isLocked(t);
+  const pct = p ? Math.floor((p.paintedCount / Math.max(1, p.total)) * 100) : 0;
+  return (
+    <button className={'tcard' + (wide ? ' wide' : '')} onClick={() => !locked && go('boya/' + encodeURIComponent(t.id))} aria-label={displayTitle(t, p, index)}>
+      <div className="thumb">
+        <Thumb t={t} p={p} />
+        {!p || (t.hidden && !p.completedAt) ? <span className="q" aria-hidden>?</span> : null}
+        {p?.completedAt ? <span className="badge">✓ Bitti</span> : null}
+        {favorites.includes(t.id) ? <span className="fav"><Icon name="heart" filled /></span> : null}
+        {locked ? (
+          <div className="lock-overlay">
+            <div>
+              <Icon name="lock" className="" />
+              <div>{new Date(t.unlockDate + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} tarihinde açılacak</div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      <div className="meta">
+        <b>{displayTitle(t, p, index)}</b>
+        <span>
+          {t.width}×{t.height} · {t.palette.length} {t.kind === 'color' ? 'renk' : 'sembol'}
+          {t.difficulty ? ` · ${DIFFICULTY_LABEL[t.difficulty]}` : ''}
+        </span>
+        {p && !p.completedAt ? <div className="bar"><i style={{ width: pct + '%' }} /></div> : null}
+      </div>
+    </button>
+  );
+}

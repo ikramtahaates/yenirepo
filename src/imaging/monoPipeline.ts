@@ -1,0 +1,330 @@
+/**
+ * Monokrom sembol şablonu üretim hattı:
+ *  kırp → çalışma çözünürlüğüne küçült → algısal parlaklık (L*)
+ *  → otomatik seviye (yüzdelik germe) → isteğe bağlı CLAHE / keskinleştirme
+ *  → ızgaraya ortalama → ton eşleme (düzgün / histogram / gerçek ton)
+ *  → isteğe bağlı titreşim (sıralı / hata dağıtma) → tek hücre benek temizliği
+ *  → sembol numaraları
+ */
+import { BLANK, type MonoTemplate } from '../core/types';
+import { difficultyFor, encodeCells } from '../core/codec';
+import { srgbToLinear, yToL } from './color';
+import { coverCrop, gridSize, resizeArea, type CropRect, type RgbaImage } from './image';
+import { calibrate, inkToGray, SYMBOL_SYSTEMS } from '../modes/mono/symbols';
+import { rgbToLab } from './color';
+
+export interface MonoOptions {
+  longSide: number;
+  aspect?: number;
+  crop?: CropRect;
+  symbolSet: string;
+  /** Sembol sisteminden kullanılacak seviye sayısı (varsayılan: hepsi). */
+  levels?: number;
+  /** -1..1 genel kontrast */
+  contrast: number;
+  /** -1..1 parlaklık */
+  brightness: number;
+  /** Yüzdelik germe (otomatik seviye) */
+  autoLevels: boolean;
+  /** 0..1 yerel kontrast (CLAHE) karışım gücü */
+  clahe: number;
+  /** 0..1 keskinleştirme (unsharp mask) */
+  sharpen: number;
+  /** Ton eşleme yöntemi */
+  mapping: 'uniform' | 'equalize' | 'tone';
+  dither: 'none' | 'ordered' | 'diffusion';
+  /** 0..1 titreşim gücü */
+  ditherStrength: number;
+  /** Tek hücrelik, komşularından yalnızca 1 seviye farklı benekleri temizle */
+  despeckle: boolean;
+  /** Bu L* değerinin üstündeki hücreler numarasız kağıt olur (0 = kapalı) */
+  paperAbove: number;
+  transparentAsBlank: boolean;
+  /** Tonları ters çevir (negatif) */
+  invert: boolean;
+}
+
+export const DEFAULT_MONO_OPTIONS: MonoOptions = {
+  longSide: 56,
+  symbolSet: 'classic6',
+  contrast: 0.1,
+  brightness: 0,
+  autoLevels: true,
+  clahe: 0.35,
+  sharpen: 0.3,
+  mapping: 'equalize',
+  dither: 'none',
+  ditherStrength: 0.5,
+  despeckle: true,
+  paperAbove: 0,
+  transparentAsBlank: true,
+  invert: false,
+};
+
+export interface MonoResult {
+  template: MonoTemplate;
+  /** Izgara L* değerleri (0..100) */
+  reference: Float32Array;
+  stats: { meanToneError: number; singletons: number; distribution: number[]; ms: number };
+}
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
+
+/** Sınırlı kontrastlı uyarlamalı histogram eşitleme (L* 0..100 üzerinde). */
+export function clahe(L: Float32Array, w: number, h: number, tiles = 4, clip = 2.5): Float32Array {
+  const BINS = 64;
+  const tw = w / tiles, th = h / tiles;
+  const maps: Float32Array[] = [];
+  for (let ty = 0; ty < tiles; ty++)
+    for (let tx = 0; tx < tiles; tx++) {
+      const hist = new Float32Array(BINS);
+      let cnt = 0;
+      for (let y = Math.floor(ty * th); y < Math.floor((ty + 1) * th); y++)
+        for (let x = Math.floor(tx * tw); x < Math.floor((tx + 1) * tw); x++) {
+          hist[Math.min(BINS - 1, Math.floor((L[y * w + x] / 100) * BINS))]++;
+          cnt++;
+        }
+      const limit = Math.max(1, (clip * cnt) / BINS);
+      let excess = 0;
+      for (let b = 0; b < BINS; b++) if (hist[b] > limit) { excess += hist[b] - limit; hist[b] = limit; }
+      for (let b = 0; b < BINS; b++) hist[b] += excess / BINS;
+      const map = new Float32Array(BINS);
+      let acc = 0;
+      for (let b = 0; b < BINS; b++) { acc += hist[b]; map[b] = (acc / Math.max(1, cnt)) * 100; }
+      maps.push(map);
+    }
+  const out = new Float32Array(L.length);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const b = Math.min(BINS - 1, Math.floor((L[y * w + x] / 100) * BINS));
+      // Komşu karo haritaları arasında çift doğrusal enterpolasyon
+      const gx = Math.max(0, Math.min(tiles - 1.001, x / tw - 0.5));
+      const gy = Math.max(0, Math.min(tiles - 1.001, y / th - 0.5));
+      const x0 = Math.floor(gx), y0 = Math.floor(gy);
+      const x1 = Math.min(tiles - 1, x0 + 1), y1 = Math.min(tiles - 1, y0 + 1);
+      const fx = gx - x0, fy = gy - y0;
+      const v =
+        maps[y0 * tiles + x0][b] * (1 - fx) * (1 - fy) + maps[y0 * tiles + x1][b] * fx * (1 - fy) +
+        maps[y1 * tiles + x0][b] * (1 - fx) * fy + maps[y1 * tiles + x1][b] * fx * fy;
+      out[y * w + x] = v;
+    }
+  return out;
+}
+
+function blur3(L: Float32Array, w: number, h: number): Float32Array {
+  const out = new Float32Array(L.length);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let s = 0, c = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const wt = dx === 0 && dy === 0 ? 4 : dx === 0 || dy === 0 ? 2 : 1;
+          s += L[yy * w + xx] * wt; c += wt;
+        }
+      out[y * w + x] = s / c;
+    }
+  return out;
+}
+
+function percentile(values: Float32Array, mask: Uint8Array, p: number): number {
+  const arr: number[] = [];
+  values.forEach((v, i) => { if (mask[i]) arr.push(v); });
+  if (!arr.length) return 0;
+  arr.sort((a, b) => a - b);
+  return arr[Math.min(arr.length - 1, Math.max(0, Math.floor(p * (arr.length - 1))))];
+}
+
+export function convertToMono(
+  img: RgbaImage, opts: Partial<MonoOptions> & { id: string; title: string; collection: string },
+): MonoResult {
+  const t0 = performance.now();
+  const o: MonoOptions = { ...DEFAULT_MONO_OPTIONS, ...opts };
+  const sys = SYMBOL_SYSTEMS[o.symbolSet];
+  if (!sys) throw new Error('Bilinmeyen sembol sistemi');
+  const syms = calibrate(o.symbolSet);
+  const nLevels = Math.max(2, Math.min(syms.length, o.levels ?? syms.length));
+  // Seviye sayısı azaltılırsa sistemden eşit aralıklı semboller seçilir (uçlar dahil).
+  const chosen = Array.from({ length: nLevels }, (_, i) => Math.round((i * (syms.length - 1)) / (nLevels - 1)));
+
+  const aspect = o.aspect ?? (o.crop ? o.crop.w / o.crop.h : img.width / img.height);
+  const crop = o.crop ?? coverCrop(img.width, img.height, aspect);
+  const { w, h } = gridSize(crop.w, crop.h, o.longSide);
+  const F = Math.max(1, Math.min(3, Math.floor(Math.min(crop.w / w, crop.h / h))));
+  const W = w * F, H = h * F;
+  const work = resizeArea(img, crop, W, H);
+
+  // Algısal parlaklık
+  let L = new Float32Array(W * H);
+  const alphaW = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const d = work.data;
+    const Y = 0.2126 * srgbToLinear(d[i * 4]) + 0.7152 * srgbToLinear(d[i * 4 + 1]) + 0.0722 * srgbToLinear(d[i * 4 + 2]);
+    L[i] = yToL(Y);
+    alphaW[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
+    if (!o.transparentAsBlank && !alphaW[i]) { L[i] = 100; alphaW[i] = 1; }
+  }
+  if (o.invert) for (let i = 0; i < L.length; i++) L[i] = 100 - L[i];
+
+  if (o.autoLevels) {
+    const lo = percentile(L, alphaW, 0.01), hi = percentile(L, alphaW, 0.99);
+    const span = Math.max(10, hi - lo);
+    for (let i = 0; i < L.length; i++) L[i] = Math.max(0, Math.min(100, ((L[i] - lo) / span) * 100));
+  }
+  if (o.clahe > 0) {
+    const eq = clahe(L, W, H, Math.max(2, Math.round(Math.min(W, H) / 40)), 2.2);
+    for (let i = 0; i < L.length; i++) L[i] = L[i] * (1 - o.clahe) + eq[i] * o.clahe;
+  }
+  if (o.sharpen > 0) {
+    const bl = blur3(L, W, H);
+    for (let i = 0; i < L.length; i++) L[i] = Math.max(0, Math.min(100, L[i] + (L[i] - bl[i]) * o.sharpen * 1.5));
+  }
+  // Kontrast (orta tona göre S eğrisi) ve parlaklık
+  const k = 1 + o.contrast;
+  for (let i = 0; i < L.length; i++) L[i] = Math.max(0, Math.min(100, 50 + (L[i] - 50) * k + o.brightness * 30));
+
+  // Izgaraya ortalama
+  const n = w * h;
+  const G = new Float32Array(n);
+  const mask = new Uint8Array(n);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let s = 0, c = 0;
+      for (let dy = 0; dy < F; dy++)
+        for (let dx = 0; dx < F; dx++) {
+          const p = (y * F + dy) * W + x * F + dx;
+          if (alphaW[p]) { s += L[p]; c++; }
+        }
+      G[y * w + x] = c ? s / c : 100;
+      mask[y * w + x] = c * 2 >= F * F ? 1 : 0;
+    }
+
+  // Ton eşleme: her hücre için sürekli seviye değeri v ∈ [0, nLevels-1] (0 = en açık)
+  const toneL = chosen.map((ci) => {
+    const g = inkToGray(syms[ci].ink);
+    return rgbToLab(g, g, g)[0];
+  });
+  const v = new Float32Array(n);
+  if (o.mapping === 'equalize') {
+    // Histogram eşitleme (CDF tabanlı): eşit parlaklıktaki hücreler aynı seviyede kalır,
+    // böylece düz alanlar yapay olarak bölünmez. Aşırı germeyi önlemek için
+    // eşitlenmiş değer doğrusal değerle %60/%40 karıştırılır.
+    const BINS = 256;
+    const hist = new Float64Array(BINS);
+    let cnt = 0;
+    for (let i = 0; i < n; i++) if (mask[i]) { hist[Math.min(BINS - 1, Math.floor((G[i] / 100) * BINS))]++; cnt++; }
+    const cdf = new Float64Array(BINS);
+    let acc = 0;
+    for (let b = 0; b < BINS; b++) { const half = hist[b] / 2; cdf[b] = (acc + half) / Math.max(1, cnt); acc += hist[b]; }
+    for (let i = 0; i < n; i++) {
+      const eq = cdf[Math.min(BINS - 1, Math.floor((G[i] / 100) * BINS))];
+      const lin = G[i] / 100;
+      v[i] = (1 - (0.6 * eq + 0.4 * lin)) * (nLevels - 1);
+    }
+  } else if (o.mapping === 'tone') {
+    // Gerçek render tonuna en yakın (fotometrik olarak doğru, daha "açık" sonuç)
+    const lo = toneL[nLevels - 1], hi = toneL[0];
+    for (let i = 0; i < n; i++) {
+      const target = lo + (G[i] / 100) * (hi - lo);
+      let j = 0;
+      while (j < nLevels - 1 && toneL[j + 1] >= target) j++;
+      if (j >= nLevels - 1) { v[i] = nLevels - 1; continue; }
+      const a = toneL[j], b = toneL[j + 1];
+      v[i] = j + (a - target) / Math.max(1e-6, a - b);
+    }
+  } else {
+    for (let i = 0; i < n; i++) v[i] = (1 - G[i] / 100) * (nLevels - 1);
+  }
+
+  // Niceleme + titreşim
+  let levels: Uint8Array = new Uint8Array(n);
+  const err = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    const ltr = y % 2 === 0;
+    for (let xi = 0; xi < w; xi++) {
+      const x = o.dither === 'diffusion' && !ltr ? w - 1 - xi : xi;
+      const i = y * w + x;
+      let val = v[i];
+      if (o.dither === 'ordered') val += BAYER4[(x % 4) + (y % 4) * 4] * o.ditherStrength;
+      if (o.dither === 'diffusion') val += err[i];
+      const q = Math.max(0, Math.min(nLevels - 1, Math.round(val)));
+      levels[i] = q;
+      if (o.dither === 'diffusion' && mask[i]) {
+        const e = (val - q) * o.ditherStrength;
+        const dir = ltr ? 1 : -1;
+        const add = (xx: number, yy: number, f: number) => {
+          if (xx >= 0 && xx < w && yy < h) err[yy * w + xx] += e * f;
+        };
+        add(x + dir, y, 7 / 16); add(x - dir, y + 1, 3 / 16); add(x, y + 1, 5 / 16); add(x + dir, y + 1, 1 / 16);
+      }
+    }
+  }
+
+  if (o.despeckle) levels = despeckle(levels, w, h);
+
+  // Hücreler: palet indeksi = seviye; kağıt alanları BLANK
+  const cells = new Uint8Array(n);
+  let toneErr = 0, cnt = 0;
+  for (let i = 0; i < n; i++) {
+    if (!mask[i] || (o.paperAbove > 0 && G[i] >= o.paperAbove)) { cells[i] = BLANK; continue; }
+    cells[i] = levels[i];
+    toneErr += Math.abs(v[i] - levels[i]);
+    cnt++;
+  }
+  // Kullanılmayan seviyeleri koru: sembol numaraları sistemle tutarlı kalsın (0..n-1)
+  const distribution = new Array(nLevels).fill(0);
+  cells.forEach((c) => { if (c !== BLANK) distribution[c]++; });
+  let singletons = 0;
+  for (let i = 0; i < n; i++) {
+    if (cells[i] === BLANK) continue;
+    const x = i % w, y = (i / w) | 0;
+    const same = [x > 0 && cells[i - 1] === cells[i], x < w - 1 && cells[i + 1] === cells[i], y > 0 && cells[i - w] === cells[i], y < h - 1 && cells[i + w] === cells[i]];
+    if (!same.some(Boolean)) singletons++;
+  }
+  const total = cnt;
+  const template: MonoTemplate = {
+    id: opts.id,
+    kind: 'monochrome',
+    geometry: 'square',
+    title: opts.title,
+    collection: opts.collection,
+    width: w,
+    height: h,
+    symbolSet: o.symbolSet,
+    palette: chosen.map((ci) => ({ symbol: syms[ci].id, ink: Math.round(syms[ci].ink * 1000) / 1000 })),
+    cells: encodeCells(cells),
+    difficulty: difficultyFor(total, nLevels + 6),
+  };
+  return {
+    template,
+    reference: G,
+    stats: { meanToneError: cnt ? toneErr / cnt : 0, singletons, distribution, ms: Math.round(performance.now() - t0) },
+  };
+}
+
+/** Komşularının çoğunluğundan yalnızca 1 seviye farklı yalnız hücreleri çoğunluğa çeker. */
+export function despeckle(levels: Uint8Array, w: number, h: number): Uint8Array {
+  const out = levels.slice();
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const me = levels[i];
+      const counts = new Map<number, number>();
+      let same = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const v = levels[yy * w + xx];
+          if (v === me) same++;
+          counts.set(v, (counts.get(v) ?? 0) + 1);
+        }
+      if (same > 0) continue;
+      let best = me, bc = 0;
+      for (const [v, c] of counts) if (c > bc) { bc = c; best = v; }
+      if (Math.abs(best - me) === 1 && bc >= 4) out[i] = best;
+    }
+  return out;
+}

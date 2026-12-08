@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="400" height="480">
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.35" r="0.8">
+      <stop offset="0" stop-color="#f6f6f6"/><stop offset="1" stop-color="#b4b4b4"/>
+    </radialGradient>
+    <radialGradient id="petal" cx="0.5" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#7a7a7a"/><stop offset="1" stop-color="#2e2e2e"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg)"/>
+  <path fill="none" stroke="#2c2c2c" stroke-width="12" stroke-linecap="round" d="M200,250 Q190,340 210,470"/>
+  <path fill="#5e5e5e" d="M198,350 Q130,300 92,330 Q130,380 198,360 Z"/>
+  <path fill="none" stroke="#2a2a2a" stroke-width="4" d="M196,354 Q150,336 104,332"/>
+  <path fill="#6e6e6e" d="M206,400 Q280,350 318,380 Q280,430 206,410 Z"/>
+  <path fill="none" stroke="#2a2a2a" stroke-width="4" d="M208,404 Q262,384 308,380"/>
+  <g fill="#3a3a3a"><polygon points="192,300 180,296 192,290"/><polygon points="212,440 224,436 212,430"/></g>
+  <path fill="url(#petal)" d="M110,170 Q100,250 200,270 Q300,250 290,170 Q270,230 200,236 Q130,230 110,170 Z"/>
+  <path fill="#5a5a5a" d="M118,150 Q110,90 170,80 Q130,120 150,190 Q120,190 118,150 Z"/>
+  <path fill="#5a5a5a" d="M282,150 Q290,90 230,80 Q270,120 250,190 Q280,190 282,150 Z"/>
+  <path fill="#8e8e8e" d="M140,200 Q120,120 200,110 Q280,120 260,200 Q240,236 200,238 Q160,236 140,200 Z"/>
+  <path fill="#bcbcbc" d="M160,180 Q150,130 200,126 Q250,130 240,180 Q230,210 200,212 Q170,210 160,180 Z"/>
+  <path fill="none" stroke="#3a3a3a" stroke-width="5" stroke-linecap="round" d="M172,170 Q176,140 204,140 Q230,142 226,168 Q222,190 200,190 Q182,188 186,170 Q190,156 204,158 Q214,162 210,172"/>
+  <path fill="none" stroke="#444444" stroke-width="4" stroke-linecap="round" d="M146,202 Q170,226 200,226 Q232,226 254,202"/>
+  <path fill="none" stroke="#e4e4e4" stroke-width="4" stroke-linecap="round" d="M128,196 Q150,240 200,250"/>
+  <path fill="#d8d8d8" d="M168,84 Q200,64 232,84 Q200,100 168,84 Z"/>
+</svg>

@@ -1,0 +1,28 @@
+{
+  "$comment": "Yerleşik içerik kataloğu. Her kaynak SVG'den renkli ve/veya monokrom şablon üretilir. Kişisel fotoğraflar BURAYA EKLENMEZ (bkz. docs/GIZLILIK.md).",
+  "items": [
+    { "source": "gunbatimi-daglar",
+      "color": { "id": "c-gunbatimi-daglar", "title": "Dağlarda Gün Batımı", "collection": "doga", "longSide": 48, "colors": 16 } },
+    { "source": "balonlar",
+      "color": { "id": "c-balonlar", "title": "Sıcak Hava Balonları", "collection": "doga", "longSide": 44, "colors": 16 } },
+    { "source": "pencerede-kahve",
+      "color": { "id": "c-pencerede-kahve", "title": "Pencere Kenarında Kahve", "collection": "cozy", "longSide": 44, "colors": 18 } },
+    { "source": "deniz-feneri",
+      "color": { "id": "c-deniz-feneri", "title": "Alacakaranlıkta Deniz Feneri", "collection": "doga", "longSide": 48, "colors": 16 } },
+    { "source": "gunbatiminda-iki-kisi",
+      "color": { "id": "c-gunbatiminda-iki-kisi", "title": "Gün Batımında İki Kişi", "collection": "romantik", "longSide": 40, "colors": 12,
+                 "revealMessage": "Her gün batımında aklıma ilk sen geliyorsun. ♡" } },
+    { "source": "uyuyan-kedi",
+      "color": { "id": "c-uyuyan-kedi", "title": "Mışıl Mışıl Kedi", "collection": "hayvanlar", "longSide": 40, "colors": 14 },
+      "mono":  { "id": "m-uyuyan-kedi", "title": "Mışıl Mışıl Kedi", "collection": "m-hayvanlar", "longSide": 56, "symbolSet": "classic6", "mapping": "uniform" } },
+    { "source": "ay-isigi",
+      "mono": { "id": "m-ay-isigi", "title": "Ay Işığı", "collection": "m-sanat", "longSide": 56, "symbolSet": "classic6", "mapping": "uniform" } },
+    { "source": "baykus",
+      "mono": { "id": "m-baykus", "title": "Gece Bekçisi Baykuş", "collection": "m-hayvanlar", "longSide": 56, "symbolSet": "classic6" } },
+    { "source": "gul",
+      "mono": { "id": "m-gul", "title": "Tek Gül", "collection": "m-botanik", "longSide": 56, "symbolSet": "classic6",
+                "revealMessage": "Bu gül hiç solmayacak; tıpkı sana olan sevgim gibi." } },
+    { "source": "fincan-mum",
+      "mono": { "id": "m-fincan-mum", "title": "Kahve ve Mum Işığı", "collection": "m-cozy", "longSide": 56, "symbolSet": "hatch8" } }
+  ]
+}

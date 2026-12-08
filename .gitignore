@@ -1,0 +1,9 @@
+node_modules
+dist
+dev-dist
+*.log
+.DS_Store
+# Kişisel fotoğraflar ve özel paketler ASLA depoya girmesin
+private/
+*.renkli
+content-src/raster/

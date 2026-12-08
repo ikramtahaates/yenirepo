@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <defs>
+    <radialGradient id="sky" cx="0.62" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#6e6e6e"/><stop offset="0.35" stop-color="#383838"/><stop offset="1" stop-color="#0c0c0c"/>
+    </radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2c2c"/><stop offset="1" stop-color="#080808"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.4" cy="0.38" r="0.65">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d4d4d4"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="url(#sky)"/>
+  <g fill="#e8e8e8"><circle cx="40" cy="50" r="3"/><circle cx="110" cy="120" r="2.5"/><circle cx="170" cy="40" r="3"/><circle cx="60" cy="210" r="2.5"/><circle cx="430" cy="60" r="3"/><circle cx="450" cy="230" r="2.5"/><circle cx="210" cy="180" r="2"/></g>
+  <circle cx="300" cy="150" r="96" fill="#9a9a9a" opacity="0.35"/>
+  <circle cx="300" cy="150" r="76" fill="url(#moon)"/>
+  <g fill="#b9b9b9"><circle cx="275" cy="130" r="15"/><circle cx="325" cy="175" r="11"/><circle cx="318" cy="118" r="8"/><circle cx="270" cy="182" r="7"/></g>
+  <path fill="#1c1c1c" d="M0,320 L50,290 L95,305 L150,270 L205,300 L240,295 L240,330 L0,330 Z"/>
+  <path fill="#262626" d="M300,330 L340,300 L390,312 L440,288 L480,300 L480,330 Z"/>
+  <rect y="328" width="480" height="152" fill="url(#sea)"/>
+  <g fill="#d9d9d9">
+    <rect x="248" y="336" width="104" height="6" rx="3"/><rect x="262" y="352" width="76" height="6" rx="3"/>
+    <rect x="240" y="368" width="120" height="7" rx="3.5" opacity="0.8"/><rect x="270" y="386" width="60" height="6" rx="3"/>
+    <rect x="252" y="404" width="96" height="7" rx="3.5" opacity="0.7"/><rect x="276" y="424" width="48" height="6" rx="3"/>
+    <rect x="258" y="444" width="84" height="7" rx="3.5" opacity="0.6"/><rect x="284" y="464" width="32" height="6" rx="3"/>
+  </g>
+  <g fill="#5a5a5a"><rect x="40" y="380" width="70" height="4" rx="2"/><rect x="120" y="430" width="80" height="4" rx="2"/><rect x="390" y="400" width="60" height="4" rx="2"/></g>
+  <path fill="#0a0a0a" d="M120,372 L190,372 L178,386 L132,386 Z"/>
+  <path fill="#efefef" d="M156,368 L156,312 L186,366 Z"/>
+  <path fill="#bdbdbd" d="M152,368 L152,322 L128,366 Z"/>
+  <rect x="153" y="306" width="4" height="66" fill="#0a0a0a"/>
+</svg>

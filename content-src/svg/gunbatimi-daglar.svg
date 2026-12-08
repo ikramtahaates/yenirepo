@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="480" height="360">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#241a57"/>
+      <stop offset="0.3" stop-color="#6b3a8e"/>
+      <stop offset="0.55" stop-color="#e0608c"/>
+      <stop offset="0.78" stop-color="#ff9a5c"/>
+      <stop offset="1" stop-color="#ffd27a"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb46e"/>
+      <stop offset="0.5" stop-color="#d9608c"/>
+      <stop offset="1" stop-color="#5a3483"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="270" fill="url(#sky)"/>
+  <g fill="#fff6d8">
+    <circle cx="40" cy="30" r="3"/><circle cx="120" cy="18" r="2.5"/><circle cx="205" cy="42" r="3"/>
+    <circle cx="330" cy="22" r="3"/><circle cx="420" cy="48" r="2.5"/><circle cx="455" cy="15" r="3"/>
+    <circle cx="80" cy="70" r="2"/><circle cx="380" cy="80" r="2"/>
+  </g>
+  <circle cx="240" cy="205" r="92" fill="#ffd98a" opacity="0.45"/>
+  <circle cx="240" cy="205" r="64" fill="#fff1b8"/>
+  <polygon fill="#a2559f" points="0,215 50,178 95,200 160,135 215,190 270,160 300,175 360,120 420,178 480,150 480,270 0,270"/>
+  <polygon fill="#f0d7ef" points="160,135 140,155 152,152 160,160 170,150 180,154"/>
+  <polygon fill="#f0d7ef" points="360,120 342,140 352,137 362,146 372,136 381,140"/>
+  <polygon fill="#653c8f" points="0,245 60,210 120,238 185,190 250,236 320,200 395,240 480,208 480,275 0,275"/>
+  <rect y="265" width="480" height="60" fill="url(#lake)"/>
+  <g fill="#ffe9a8">
+    <rect x="200" y="270" width="80" height="5" rx="2.5"/>
+    <rect x="212" y="283" width="56" height="4" rx="2"/>
+    <rect x="222" y="296" width="36" height="4" rx="2"/>
+    <rect x="230" y="309" width="20" height="3" rx="1.5"/>
+  </g>
+  <path fill="#251a3f" d="M0,300 Q120,285 220,318 T480,305 L480,360 L0,360 Z"/>
+  <g fill="#160f2b">
+    <polygon points="40,330 62,250 84,330"/><polygon points="46,290 62,236 78,290"/>
+    <polygon points="85,335 100,280 115,335"/>
+    <polygon points="380,332 404,240 428,332"/><polygon points="388,286 404,226 420,286"/>
+    <polygon points="432,336 448,276 464,336"/>
+  </g>
+  <g fill="none" stroke="#2b1d4a" stroke-width="4" stroke-linecap="round">
+    <path d="M150,95 l10,8 l10,-8"/><path d="M180,80 l8,6 l8,-6"/><path d="M300,100 l9,7 l9,-7"/>
+  </g>
+</svg>

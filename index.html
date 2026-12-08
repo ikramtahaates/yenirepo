@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Renkli Anlar</title>
+    <meta name="description" content="Sana özel, reklamsız, çevrimdışı çalışan sayılarla boyama." />
+    <meta name="theme-color" content="#f8f3ee" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- iOS ana ekran uygulaması -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Renkli Anlar" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
+    <style>
+      /* Açılış ekranı: JS yüklenmeden görünür, iOS standalone'da beyaz flaşı önler */
+      html, body { background: #f8f3ee; }
+      @media (prefers-color-scheme: dark) { html, body { background: #1b1720; } }
+      #splash { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; background: inherit; transition: opacity .45s ease, visibility .45s; }
+      #splash.gone { opacity: 0; visibility: hidden; }
+      #splash svg { width: 84px; height: 84px; animation: breathe 1.6s ease-in-out infinite; }
+      @keyframes breathe { 50% { transform: scale(1.06); } }
+    </style>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#f6dbe7"/><g transform="translate(12 14)"><rect x="4" y="0" width="8" height="8" rx="2" fill="#e45c86"/><rect x="28" y="0" width="8" height="8" rx="2" fill="#e45c86"/><rect x="0" y="8" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="8" y="8" width="8" height="8" rx="2" fill="#b893f0"/><rect x="16" y="8" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="24" y="8" width="8" height="8" rx="2" fill="#b893f0"/><rect x="32" y="8" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="4" y="16" width="8" height="8" rx="2" fill="#ffcf6e"/><rect x="12" y="16" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="20" y="16" width="8" height="8" rx="2" fill="#7fd1e8"/><rect x="28" y="16" width="8" height="8" rx="2" fill="#ffcf6e"/><rect x="10" y="24" width="8" height="8" rx="2" fill="#e45c86"/><rect x="22" y="24" width="8" height="8" rx="2" fill="#e45c86"/><rect x="16" y="30" width="8" height="6" rx="2" fill="#e45c86"/></g></svg>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

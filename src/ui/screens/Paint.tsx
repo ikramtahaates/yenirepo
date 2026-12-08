@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { templateById } from '../../content/registry';
+import type { Template } from '../../core/types';
+import { PaintSession, type SessionState } from '../../engine/PaintSession';
+import { getProgress, requestPersistence } from '../../storage/db';
+import { Icon } from '../components/Icon';
+import { SymbolGlyph } from '../components/SymbolGlyph';
+import { displayTitle } from '../components/Thumb';
+import { Celebration } from '../components/Celebration';
+import { back, go } from '../router';
+import { useApp } from '../store';
+import { formatDuration, shareOrDownload, slug } from '../util';
+
+export function Paint({ id }: { id: string }) {
+  const t = templateById(id);
+  if (!t) return (
+    <div className="page"><div className="empty"><p>Bu boyama bulunamadı.</p><button className="btn" onClick={() => go('')}>Ana sayfa</button></div></div>
+  );
+  return <PaintInner key={id} t={t} />;
+}
+
+const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, drawMode: false, lastRecognition: null, usingPen: false, justCompleted: false };
+
+function PaintInner({ t }: { t: Template }) {
+  const { settings, setSettings, refreshProgress, toggleFavorite, favorites } = useApp();
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [session, setSession] = useState<PaintSession | null>(null);
+  const [toast, setToast] = useState<{ text: string; k: number } | null>(null);
+  const [finalUrl, setFinalUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let s: PaintSession | null = null;
+    let ro: ResizeObserver | null = null;
+    let cancelled = false;
+    void requestPersistence();
+    getProgress(t.id).then((p) => {
+      if (cancelled || !canvas.current || !wrap.current) return;
+      s = new PaintSession(canvas.current, t, p, settings);
+      const el = wrap.current;
+      s.renderer.resize(el.clientWidth, el.clientHeight, true);
+      ro = new ResizeObserver(() => s?.renderer.resize(el.clientWidth, el.clientHeight));
+      ro.observe(el);
+      setSession(s);
+    });
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+      s?.destroy();
+      void refreshProgress();
+    };
+  }, [t.id]);
+
+  useEffect(() => { session?.updateSettings(settings); }, [session, settings]);
+  useEffect(() => {
+    const mo = new MutationObserver(() => session?.applyTheme());
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => mo.disconnect();
+  }, [session]);
+
+  const st = useSyncExternalStore(
+    (cb) => (session ? session.subscribe(cb) : () => {}),
+    () => (session ? cacheState(session) : EMPTY),
+  );
+
+  useEffect(() => {
+    if (st.lastRecognition && session && st.drawMode) setToast({ text: `Algılanan: ${st.lastRecognition}`, k: Date.now() });
+  }, [st.lastRecognition, session, st.painted]);
+
+  useEffect(() => {
+    if (!st.justCompleted || !session) return;
+    session.exportPng().then((b) => setFinalUrl(URL.createObjectURL(b)));
+  }, [st.justCompleted, session]);
+
+  const pct = Math.floor((st.painted / Math.max(1, st.total)) * 100);
+  const progressLike = st.complete ? { completedAt: 1 } : { mystery: st.mystery };
+  const title = displayTitle(t, progressLike as never);
+  const isMono = t.kind === 'monochrome';
+
+  const download = async () => {
+    if (!session) return;
+    await shareOrDownload(await session.exportPng(), `${slug(t.title)}.png`);
+  };
+
+  return (
+    <div className="paint">
+      <div className="paint-top">
+        <button className="icon-btn" onClick={() => back(t.kind === 'color' ? 'dunya/color' : 'dunya/monochrome')} aria-label="Geri"><Icon name="back" /></button>
+        <div className="title">
+          <b>{title}</b>
+          <span>{st.complete ? 'Tamamlandı ♡' : `%${pct} · ${st.total - st.painted} hücre kaldı`}</span>
+        </div>
+        <div className="actions">
+          {!st.complete ? (
+            <>
+              <button className={'icon-btn' + (st.mystery ? '' : ' on')} onClick={() => session?.toggleMystery()} aria-label={st.mystery ? 'Gizemli mod açık' : 'Normal mod'} title={st.mystery ? 'Gizemli mod: resim gizli' : 'Normal mod: soluk önizleme'}>
+                <Icon name={st.mystery ? 'eyeOff' : 'eye'} />
+              </button>
+              <button className="icon-btn" onClick={() => session?.undo()} disabled={!st.canUndo} aria-label="Geri al"><Icon name="undo" /></button>
+            </>
+          ) : (
+            <>
+              <button className={'icon-btn' + (favorites.includes(t.id) ? ' on' : '')} onClick={() => toggleFavorite(t.id)} aria-label="Favori"><Icon name="heart" filled={favorites.includes(t.id)} /></button>
+              <button className="icon-btn" onClick={download} aria-label="PNG indir"><Icon name="download" /></button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="canvas-wrap" ref={wrap}>
+        <canvas ref={canvas} aria-label="Boyama alanı" />
+        {toast && <div className="toast" key={toast.k}>{toast.text}</div>}
+        <div className="float-ctrl">
+          {!st.complete && <button className="icon-btn" onClick={() => session?.hint()} aria-label="İpucu"><Icon name="bulb" /></button>}
+          <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
+          <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
+          <button className="icon-btn" onClick={() => session?.fit()} aria-label="Sığdır"><Icon name="fit" /></button>
+        </div>
+      </div>
+
+      {!st.complete && (
+        <div className="palette-dock">
+          <div className="palette-tools">
+            <span>{isMono ? 'Sembol seç, numaralı hücrelere dokun' : 'Renk seç, numaralı karelere dokun'}</span>
+            {isMono && session?.drawable && (
+              <div className="segmented">
+                <button className={!st.drawMode ? 'on' : ''} onClick={() => { session.setDrawMode(false); setSettings({ monoInput: 'tap' }); }}><Icon name="hand" className="" /> Dokun</button>
+                <button className={st.drawMode ? 'on' : ''} onClick={() => { session.setDrawMode(true); setSettings({ monoInput: 'draw' }); }}><Icon name="pen" className="" /> Çiz</button>
+              </div>
+            )}
+          </div>
+          <div className="palette" role="listbox" aria-label="Palet">
+            {t.palette.map((entry, i) => {
+              const left = st.remaining[i] ?? 0;
+              const cls = 'swatch' + (isMono ? ' mono' : '') + (i === st.selected ? ' sel' : '') + (left === 0 ? ' done' : '');
+              return (
+                <button key={i} className={cls} onClick={() => session?.select(i)} role="option" aria-selected={i === st.selected} aria-label={`${isMono ? i : i + 1} numara, ${left} kaldı`}>
+                  {isMono && t.kind === 'monochrome' ? (
+                    <span className="dot"><SymbolGlyph system={t.symbolSet} id={(entry as { symbol: string }).symbol} /><span className="num">{i}</span></span>
+                  ) : (
+                    <span className="dot" style={{ background: (entry as { hex: string }).hex, color: textOn((entry as { hex: string }).hex) }}>{i + 1}</span>
+                  )}
+                  <span className="left">{left || '✓'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {st.justCompleted && session && (
+        <>
+          {settings.celebrations && <Celebration />}
+          <div className="overlay" onClick={() => session.ackCompletion()}>
+            <div className="modal" onClick={(e) => e.stopPropagation()}>
+              <h2>{t.title}</h2>
+              <p className="muted tiny">Tamamlandı · {formatDuration(session.seconds)}</p>
+              {finalUrl && <img className="final" src={finalUrl} alt={t.title} />}
+              {t.revealMessage && <div className="note">{t.revealMessage}</div>}
+              <div className="row">
+                <button className="btn" onClick={download}><Icon name="download" /> PNG kaydet</button>
+                <button className="btn soft" onClick={() => toggleFavorite(t.id)}><Icon name="heart" filled={favorites.includes(t.id)} /> Favori</button>
+                <button className="btn primary" onClick={() => session.ackCompletion()}>Seyret</button>
+              </div>
+              {t.twinId && <p className="tiny muted" style={{ marginTop: 14 }}>Bu resmin {t.kind === 'color' ? 'siyah-beyaz sembol' : 'renkli piksel'} versiyonu da var. <a href={`#/boya/${t.twinId}`}>Onu da boya →</a></p>}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// useSyncExternalStore aynı referansı bekler: durum değişmedikçe aynı nesneyi döndür
+const stateCache = new WeakMap<PaintSession, { key: string; st: SessionState }>();
+function cacheState(s: PaintSession): SessionState {
+  const st = s.getState();
+  const key = JSON.stringify(st);
+  const hit = stateCache.get(s);
+  if (hit && hit.key === key) return hit.st;
+  stateCache.set(s, { key, st });
+  return st;
+}
+
+function textOn(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return l > 150 ? '#2a2230' : '#ffffff';
+}

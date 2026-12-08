@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" width="360" height="480">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6cc3ec"/>
+      <stop offset="0.6" stop-color="#bfe6f5"/>
+      <stop offset="1" stop-color="#ffe3d6"/>
+    </linearGradient>
+    <clipPath id="b1"><path d="M90,190 A90,90 0 1 1 270,190 C270,262 215,282 208,318 L152,318 C145,282 90,262 90,190 Z"/></clipPath>
+    <clipPath id="b2"><path d="M30,330 A38,38 0 1 1 106,330 C106,360 83,368 80,384 L56,384 C53,368 30,360 30,330 Z"/></clipPath>
+    <clipPath id="b3"><path d="M250,90 A48,48 0 1 1 346,90 C346,128 317,138 313,158 L283,158 C279,138 250,128 250,90 Z"/></clipPath>
+  </defs>
+  <rect width="360" height="480" fill="url(#sky)"/>
+  <g fill="#ffffff">
+    <circle cx="40" cy="80" r="22"/><circle cx="70" cy="70" r="28"/><circle cx="100" cy="84" r="20"/><rect x="40" y="80" width="62" height="24" rx="12"/>
+    <circle cx="260" cy="250" r="20"/><circle cx="290" cy="238" r="27"/><circle cx="322" cy="252" r="19"/><rect x="258" y="250" width="66" height="22" rx="11"/>
+  </g>
+  <g clip-path="url(#b1)">
+    <rect x="80" y="90" width="200" height="240" fill="#f2c94c"/>
+    <rect x="80" y="90" width="38" height="240" fill="#e8503a"/>
+    <rect x="152" y="90" width="56" height="240" fill="#e8503a"/>
+    <rect x="242" y="90" width="38" height="240" fill="#e8503a"/>
+    <rect x="80" y="268" width="200" height="14" fill="#7a3b8f"/>
+    <path d="M90,190 A90,90 0 0 1 150,105 C120,140 115,170 118,200 Z" fill="#ffffff" opacity="0.22"/>
+  </g>
+  <g stroke="#6b4a32" stroke-width="3">
+    <line x1="156" y1="318" x2="160" y2="345"/><line x1="204" y1="318" x2="200" y2="345"/>
+  </g>
+  <rect x="155" y="343" width="50" height="30" rx="5" fill="#9a6a44"/>
+  <rect x="155" y="343" width="50" height="7" fill="#6b4a32"/>
+  <g clip-path="url(#b2)">
+    <rect x="20" y="280" width="100" height="110" fill="#2bb3a3"/>
+    <rect x="50" y="280" width="16" height="110" fill="#fbf3d8"/>
+    <rect x="20" y="280" width="12" height="110" fill="#fbf3d8"/>
+    <rect x="86" y="280" width="12" height="110" fill="#fbf3d8"/>
+  </g>
+  <rect x="58" y="390" width="20" height="13" rx="3" fill="#9a6a44"/>
+  <g clip-path="url(#b3)">
+    <rect x="240" y="30" width="120" height="140" fill="#b07cc6"/>
+    <rect x="270" y="30" width="18" height="140" fill="#f49ac1"/>
+    <rect x="308" y="30" width="18" height="140" fill="#f49ac1"/>
+  </g>
+  <rect x="288" y="162" width="20" height="13" rx="3" fill="#9a6a44"/>
+  <path d="M0,430 Q90,395 180,425 T360,415 L360,480 L0,480 Z" fill="#7cc47f"/>
+  <path d="M0,455 Q120,430 240,460 T360,450 L360,480 L0,480 Z" fill="#4f9a5a"/>
+  <g fill="#2f6b3c">
+    <circle cx="300" cy="420" r="12"/><rect x="297" y="426" width="6" height="14" fill="#6b4a32"/>
+    <circle cx="40" cy="440" r="10"/><rect x="37" y="445" width="6" height="12" fill="#6b4a32"/>
+  </g>
+</svg>
