@@ -9,12 +9,34 @@ import { useEffect, useRef } from 'react';
 import { decodeBits, decodeTemplate, hexToRgb } from '../../core/codec';
 import { BLANK, type Progress, type Template } from '../../core/types';
 import { inkToGraySrgb } from '../../modes/mono/symbols';
+import { ensureTemplate } from '../../content/registry';
 
 const cache = new Map<string, string>();
+
+/** Başlanmamış eser: resmi ele vermeyen kağıt dokusu (hücre verisi gerekmez). */
+function blankThumb(t: Template, size: number): string {
+  const key = `blank|${t.width}x${t.height}|${size}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const cell = Math.max(1, Math.floor(size / Math.max(t.width, t.height)));
+  const c = document.createElement('canvas');
+  c.width = t.width * cell; c.height = t.height * cell;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(t.width, t.height);
+  for (let i = 0; i < t.width * t.height; i++) { const x = i % t.width, y = (i / t.width) | 0; img.data.set((x + y) % 2 ? [246, 240, 236, 255] : [250, 246, 242, 255], i * 4); }
+  const tmp = document.createElement('canvas'); tmp.width = t.width; tmp.height = t.height;
+  tmp.getContext('2d')!.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(tmp, 0, 0, c.width, c.height);
+  const url = c.toDataURL();
+  cache.set(key, url);
+  return url;
+}
 
 export function thumbUrl(t: Template, p: Progress | undefined, size = 200): string {
   const done = !!p?.completedAt;
   const reveal = done || (!t.hidden && !!p);
+  if (!reveal && t.lazy) return blankThumb(t, size);
   const key = `${t.id}|${reveal ? p?.paintedCount ?? 0 : 'x'}|${done}|${size}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -55,7 +77,15 @@ export function thumbUrl(t: Template, p: Progress | undefined, size = 200): stri
 export function Thumb({ t, p, size = 200 }: { t: Template; p?: Progress; size?: number }) {
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
-    if (ref.current) ref.current.src = thumbUrl(t, p, size);
+    const el = ref.current;
+    if (!el) return;
+    const reveal = !!p?.completedAt || (!t.hidden && !!p);
+    if (!t.lazy || !reveal) { el.src = thumbUrl(t, p, size); return; }
+    // Koleksiyon eseri, başlanmış: hücreler gerektiğinde yüklenir
+    let alive = true;
+    el.src = blankThumb(t, size);
+    ensureTemplate(t).then((full) => { if (alive && ref.current) ref.current.src = thumbUrl(full, p, size); }).catch(() => {});
+    return () => { alive = false; };
   }, [t, p, size]);
   return <img ref={ref} alt="" draggable={false} />;
 }

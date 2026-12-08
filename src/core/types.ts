@@ -65,7 +65,17 @@ export interface TemplateBase {
    *  v0.3.2: 'natural' = Doğal Piksel motoru. */
   source?: 'photo' | 'illustration' | 'natural';
   style?: string;
+  /** v0.4.0: koleksiyon kategorisi (yoksa eski collection alanından türetilir). */
+  category?: CategoryId;
+  /** v0.4.0: hücre verisi ayrı dosyada; gerektiğinde yüklenir (cells boş gelir). */
+  lazy?: boolean;
+  /** v0.4.0: kaynak bilgisi (lisans, yazar, bağlantı). */
+  license?: string;
+  author?: string;
+  sourceUrl?: string;
 }
+
+export type CategoryId = 'romantik' | 'minik-dostlar' | 'doga' | 'huzurlu' | 'hayal';
 
 export interface ColorTemplate extends TemplateBase {
   kind: 'color';

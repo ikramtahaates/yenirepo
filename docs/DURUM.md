@@ -1,9 +1,28 @@
 # Proje durumu
 
-**Sürüm:** 0.3.2 (dal `claude/v032-dogal-piksel` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %60
+**Sürüm:** 0.4.0 (dal `claude/v040-koleksiyon` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.4.0 özeti
+100 eserlik koleksiyon (50 renkli + 50 siyah-beyaz, beş kategori × 10 + 10), istenen zorluk
+dağılımı, gizemli adlar, durum/kategori/zorluk filtreleri, rastgele gizemli eser, tembel yükleme ve
+tam çevrimdışı önbellek. Motor değişmedi. Katalog: `docs/KATALOG-v040.md`.
+
+## v0.4.0 bilinen eksikler
+- Kaynaklar StockCake'in **önizleme** boyutundaki görselleri (uzun kenar 640–944 px). Tam çözünürlük
+  indirme StockCake hesabıyla oturum açmayı gerektiriyor; MCP üzerinden oturum açılamadı. Bu yüzden
+  Usta (300) ve Ekstrem (400) eserlerde hücre sayısı kaynağın gerçek ayrıntısından fazla: ek hücreler
+  daha fazla ayrıntı değil, daha geniş renk alanları ve JPEG kaynaklı tekil hücreler demek.
+- Renkli Uzman ve üstünde tekil hücre oranı %8–22 (piksel sanatın ince dokusu + JPEG); "Hafif"
+  temizlik açık ama bilinçli olarak yalnız görünmez farkları birleştirir.
+- Altı koyu gece sahnesinde tonlar zayıftı; üçü daha aydınlık eserlerle değiştirildi, üçünde kaynakta
+  gölgeler açıldı (gama 1,6; yalnız siyah-beyaz, motor değil kaynak hazırlığı).
+- Favori, eskisi gibi yalnız tamamlanan eserde (yeni düğme eklenmedi).
+- Eski 4 siyah-beyaz "Orta" eser 2.632–3.136 hücre; yeni Orta eserler ~6.400 hücre (eski eserlerin
+  hücreleri değiştirilmedi).
+- Gerçek cihazda test edilmedi.
 
 ## v0.3.2 özeti
 Gerçek iPhone testinde illüstrasyon motoru yüzleri bozduğu için ana motor değişti: **Doğal Piksel**

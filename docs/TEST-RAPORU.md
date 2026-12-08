@@ -1,5 +1,33 @@
 # Test raporu
 
+## v0.4.0 — Büyük Boyama Koleksiyonu
+
+**Birim: 153/153 ✓** (10 yeni) · **Uçtan uca: 130/130 ✓** (18 yeni, 2 güncellendi) ·
+**PWA güncelleme: 8/8 ✓** (yayındaki v0.3.2 → v0.4.0, kayıtlar korunarak)
+
+> Uçtan uca testler Linux Chromium'da iPhone/iPad **emülasyonuyla** yapıldı; gerçek cihaz,
+> Safari/WebKit ve Apple Pencil testi **yapılmadı**.
+
+### Birim (`tests/v040.test.ts`)
+- 100 eser, 50/50, beş kategori × (10 + 10), kimlikler benzersiz.
+- Zorluk dağılımı tam 10/20/30/20/12/6/2; seviye ortalama hücre sayıları artan; Zor ve üstü uzun
+  kenar ≥ 120 (bölümlü boyama).
+- Her koleksiyon eseri: dosyası var, hücre sayısı doğru, kullanılmayan renk yok, CC0 lisansı ve
+  kaynak adresi var, gizemli ad gerçek addan farklı; adlar benzersiz.
+- Eski 11 eserin kimlik ve hücreleri v0.3.2 (54ffc3b) ile birebir aynı.
+- Tembel yükleme: tek istek (eşzamanlı istekler birleşir), LRU 24, çevrimdışı hata mesajı.
+- Durum ve rastgele gizem seçimi.
+
+### Uçtan uca (bölüm 9, iPhone 13 emülasyonu)
+- Dünya ekranı hiçbir hücre dosyası indirmeden açılıyor; başlanmamış eserlerde gerçek ad yok.
+- Kategori, zorluk ve birlikte filtreleme; durum filtreleri (Başlanmamış 49 / Devam eden 1 / Biten 1
+  / Favoriler 1); rastgele gizemli eser.
+- Koleksiyon eseri ilk açılışta yükleniyor, dokunarak boyanıyor, yeniden açınca ilerleme korunuyor;
+  küçük eser tamamlanınca gerçek adı ("Ay Altında Kara Kedi") açılıyor ve favoriye ekleniyor.
+- 89 dosya service worker önbelleğinde; internetsiz, daha önce hiç açılmamış siyah-beyaz eser ve
+  400×400 Ekstrem eser (bölüm seçimiyle) açılıyor.
+- Eski testlerdeki eser sayıları 6 → 50 ve 5 → 50 olarak güncellendi.
+
 ## v0.3.2 — Doğal Piksel Motoru
 
 **Birim: 143/143 ✓** (12 yeni) · **Uçtan uca: 112/112 ✓** (9 yeni) · **PWA güncelleme: 8/8 ✓**

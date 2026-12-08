@@ -1,0 +1,90 @@
+# kategori|tür|stockcake id|seviye|başlık (tamamlanınca)|gizemli başlık|not
+romantik|color|4333609|uzman|Kiraz Ağacı Altında Piknik|Pembe Bir Öğleden Sonra|
+romantik|color|5415983|usta|Deniz Feneri Kıyısında|Kıyıdaki Sessizlik|
+romantik|color|5246286|orta|Atkılı Gün Batımı|Sıcak Bir Akşam|
+romantik|color|2936496|kolay|Palmiyeler Arasında|Turuncu Ufuk|
+romantik|color|4300726|zor|Çatlak Vazoda Kır Çiçekleri|Pencere Önündeki Renkler|
+romantik|color|4198554|zor|Cam Vazoda Şakayıklar|Yeşil Bir Düş|
+romantik|color|4237909|uzman|Sarılan Ağaçlar Vadisi|Alacakaranlık Masalı|
+romantik|color|5367078|orta|Pembe Ağacın Altında|Bahar Sözü|
+romantik|color|3651109|cok-kolay|Öpüşen Güvercinler|Gökyüzü Mavisi|
+romantik|monochrome|2461620|orta|Ay Işığında Öpücük|Gecenin Sırrı|
+romantik|monochrome|3574278|orta|Kayalıklarda Dolunay|Gümüş Gece|
+romantik|monochrome|4030920|kolay|Tepedeki Dolunay|Tepenin Ardı|
+romantik|monochrome|2529625|orta|Gül Yaprakları Yağarken|Düşen Yapraklar|
+romantik|monochrome|3593565|kolay|Kamp Ateşinde İki Kişi|Küçük Bir Işık|
+romantik|monochrome|3865705|cok-kolay|Ufka Birlikte|Uzun Yol|
+romantik|monochrome|3656232|orta|Tepede Kalp Atışı|Yavaşça Batan|
+romantik|monochrome|5319926|zor|Uçurumda El Ele|Mor Dağlar|
+romantik|monochrome|3950570|kolay|Ay Altında Dans|Bir Akşam Melodisi|
+romantik|monochrome|3741318|cok-kolay|Kalpli Öpücük|Pembe Bir An|
+minik|color|1970876|zor|Pencere Kenarında Dostlar|Güneşli Bir Köşe|
+minik|color|4846129|orta|Dostlar Kulesi|Bulutların Altında|
+minik|color|2544383|orta|İki Kedi Bir Pencere|Gökyüzüne Bakış|
+minik|color|5155088|uzman|Ormandaki Açıklık|Derenin Kenarı|
+minik|color|2860497|kolay|Dallardaki Şarkı|Renkli Bir Sabah|
+minik|color|3532423|orta|Yuvadaki Ardıç Kuşu|Dallardan Bir Ev|temizlik
+minik|color|1872504|cok-kolay|Mutlu Yavru Köpek|Küçük Bir Sevinç|
+minik|color|2101141|cok-kolay|Pamuk Tavşan|Beyaz Bir Bulut|
+minik|color|5229799|kolay|Lamba Işığında Uyku|Mor Akşam|
+minik|monochrome|3797800|orta|Ay Işığı Penceresi|Gece Penceresi|gama=1.6
+minik|monochrome|5087811|kolay|Yıldızlı Yorgan|Sessiz Oda|
+minik|monochrome|4975052|zor|Tül Perde Ardında|Işıklı Perde|
+minik|monochrome|2772254|orta|Sabah Işığında Kedi|Altın Hüzme|
+minik|monochrome|4056843|kolay|Güneş Hüzmesi|Öğle Sessizliği|
+minik|monochrome|5398378|orta|Zıplayan Yaban Tavşanı|Bir Sıçrayış|
+minik|monochrome|1851807|kolay|Dalda Bekleyen Karga|Turuncu Akşam|
+minik|monochrome|2497739|cok-kolay|Ay Altında Kara Kedi|Mor Gece|
+doga|color|5339890|zor|Dağ Gölünde Fener|Mor Göl|
+doga|color|4965213|uzman|Söğütlü Göl|Durgun Su|
+doga|color|5251583|ekstrem|Vadideki Kulübe|Nehrin Kıvrımı|
+doga|color|4179636|zor|Sonbahar Patikası|Kıvrılan Yol|
+doga|color|3798560|orta|Karlı Kulübe|Soğuk Bir Gece|
+doga|color|5176475|orta|Gün Batımında Orka|Köpüklü Dalgalar|
+doga|color|5342557|usta|Dağ Yolunda Kırmızı Pelerin|Taş Merdivenler|
+doga|monochrome|3317091|orta|Alacakaranlıkta Zirve|Sivri Gölge|
+doga|monochrome|2861241|zor|İskeledeki Fener|Yansıma|
+doga|monochrome|5092250|orta|Sisli Deniz Feneri|Uçurumun Ucu|
+doga|monochrome|3766027|zor|Kuzey Işıkları|Dans Eden Gökyüzü|
+doga|monochrome|2782456|kolay|Gün Batımına Uçanlar|Sakin Ufuk|
+doga|monochrome|3212330|orta|Zirvenin Eteğinde|Yüksek Yerler|
+doga|monochrome|5237571|uzman|Sisli Orman Yolu|Yalnız Yürüyüş|
+doga|monochrome|4678634|usta|Sabah Sisi|Göl Kıyısı|
+doga|monochrome|3430658|zor|Yaprak Halısı|Ağaçların Arası|
+huzurlu|color|2619505|zor|Yağmurlu Gece Köşesi|Damlaların Sesi|
+huzurlu|color|2383870|uzman|Kitap ve Yağmur|Pencere Kenarı|
+huzurlu|color|3716241|zor|Koltuk ve Lamba|Sıcak Köşe|
+huzurlu|color|5228422|usta|Mum Işığında Kütüphane|Raflar Arasında|
+huzurlu|color|4414746|orta|Gün Doğarken Kahve|Yeşil Tepeler|
+huzurlu|color|5414662|orta|Köşedeki Kafe|Akşamüstü|
+huzurlu|color|4842776|kolay|Çiçekçi Dükkânı|Çizgili Tente|
+huzurlu|color|5291782|uzman|Sakin Bir Sabah|Pastel Oda|alt-yazi-kirp
+huzurlu|color|4275958|orta|Pencere Önünde Buket|Kafesli Pencere|
+huzurlu|monochrome|5400391|zor|Mum ve Açık Kitap|Yağmurlu Masa|
+huzurlu|monochrome|3471655|orta|Gece Yazısı|Eski Sayfalar|gama=1.6
+huzurlu|monochrome|5361845|kolay|Hilal ve Fincan|Gece Molası|
+huzurlu|monochrome|3825191|kolay|Gece Kahvesi|Lacivert Gökyüzü|
+huzurlu|monochrome|4256944|cok-kolay|Buharlı Fincan|Küçük Bir Masa|
+huzurlu|monochrome|3216225|uzman|Güneşli Mutfak Köşesi|Sabah Telaşı|
+huzurlu|monochrome|5135687|uzman|Cam Çatılı Bahçe|Yeşil Katlar|
+huzurlu|monochrome|3382147|orta|Masa Lambası|Gece Çalışması|
+huzurlu|monochrome|4554981|zor|Sayfalardaki Işık|Uçuşan Kıvılcımlar|gama=1.6
+hayal|color|2123919|kolay|Hilalde Uyuyan Kedi|Yıldızların Arası|
+hayal|color|2154158|orta|Gün Batımında Kule|Altın Gökyüzü|
+hayal|color|4404631|zor|Mantarlı Orman|Yeşil Işık|
+hayal|color|4218829|uzman|Büyülü Göl Kıyısı|Parıltılı Su|
+hayal|color|2526748|zor|Bulutlardaki Köy|Pamuk Ufuk|
+hayal|color|3012030|orta|Uçan Şato|Mavi Rüya|
+hayal|color|4626616|usta|Masal Adaları|Pembe Bulutlar|
+hayal|color|5246882|uzman|Meşe Palamudu Evi|Sonbahar Masalı|
+hayal|color|3251079|ekstrem|Gökyüzü Krallığı|Altın Köprüler|
+hayal|color|3600043|zor|Kristal Patika|Gizli Yol|
+hayal|monochrome|2698618|orta|Ay ve Kule|Işıklı Patika|
+hayal|monochrome|1887723|kolay|Mor Sisli Şato|Sisin İçinde|
+hayal|monochrome|2215935|zor|Gece Yarısı Kuleleri|Eğri Dallar|
+hayal|monochrome|2555581|orta|Işıklı Pencereler|Akşam Silueti|
+hayal|monochrome|3529847|uzman|Bulutlu Kale|Fırtına Öncesi|
+hayal|monochrome|3699150|zor|Dev Ay|Turkuaz Gece|
+hayal|monochrome|3497716|usta|Ağaç Ev Köyü|Dallarda Bir Dünya|
+hayal|monochrome|2604493|zor|Kutup Işığı Adaları|Süzülen Topraklar|cubuk-kirp
+hayal|monochrome|2468025|cok-kolay|Aydaki Kedi|Tatlı Uyku|cubuk-kirp

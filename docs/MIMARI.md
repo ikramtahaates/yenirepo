@@ -95,6 +95,23 @@ Pointer Events ──► InputController ──► darbe akışı (start / move[
 Geri alma kaydı = darbenin dokunduğu her hücrenin darbe öncesi anlık görüntüsü (tamamlandı mı,
 maske, bekleyen çizim, el mürekkebi). Bu yüzden otomatik tamamlamalar da dahil her şey tek adımda geri döner.
 
+## Koleksiyon ve tembel yükleme (v0.4.0)
+
+```
+content-src/koleksiyon/secim.txt        kategori|tür|kaynak|seviye|başlık|gizemli başlık|not
+content-src/koleksiyon/kaynaklar.json   lisans + kaynak adresi
+content-src/koleksiyon/kaynak/*.jpg     CC0 kaynak görseller
+        │  npx tsx scripts/build-collection.ts   (Doğal Piksel: convertNatural, değişmeden)
+        ▼
+src/content/generated/catalog.json      üst bilgi (cells: '', lazy: true) → pakette
+public/koleksiyon/<id>.json             { cells } → yalnız açılınca, service worker önbelleğinde
+docs/KATALOG-v040.md + docs/katalog/    inceleme kataloğu (önizlemeler yalnız belgede)
+```
+
+`registry.ensureTemplate(t)` hücreleri yükler (eşzamanlı istekler birleşir, LRU 24). `Paint`,
+`Thumb`, `Gallery` bunu kullanır. Kategoriler `content/categories.ts`; eski koleksiyon kimlikleri
+kategorilere eşlenir. Filtre yardımcıları `content/pick.ts` (durum, rastgele gizem).
+
 ## Doğal Piksel motoru (v0.3.2)
 
 - `src/imaging/natural.ts` — ImageMagick 6.9.12 algoritmalarının TypeScript karşılığı:

@@ -190,3 +190,27 @@ CC0, CC BY 2.0 ve özgün çizimlerden oluşur; gerçek kişi fotoğrafları PyP
 çıkarılır, depoya eklenmez (raporda yalnız küçük karşılaştırma görüntüleri).
 
 **K-13 · Yayın önerisi: Cloudflare Pages (+ istenirse Cloudflare Access).** Ayrıntı: YAYINLAMA.md.
+
+**K-14 · v0.4.0 koleksiyonu: StockCake CC0 önizlemeleri, Doğal Piksel ile.** Kaynak: StockCake
+(tamamı yapay zekâ ile üretilmiş, CC0 1.0; `get_license_info` ile doğrulandı). StockCake sayfaları
+bot doğrulaması arkasında; MCP aramasıyla aday toplandı, önizleme dosyaları `images.stockcake.com`
+üzerinden indirildi. Tam çözünürlük için oturum gerekiyor ve açılamadı. Kullanım koşulları: rakip
+stok servisi kurmak için toplu derleme ve StockCake'in onayı izlenimi yasak — boyama uygulaması
+stok görsel dağıtmaz; görseller yalnız boyama şablonu olarak (hücre verisi) kullanılır, ham JPEG'ler
+uygulamada yok. 179 aday temaslı sayfalarda gözle elendi (yazı, piksel olmayan, el, kalabalık,
+benzer tekrarlar, bilinen yapılara benzerlik).
+
+**K-15 · Zorluk = hücre hedefi + renk + sembol.** Uzun kenar yerine hücre hedefi (Çok Kolay 1.600,
+Kolay 3.600, Orta 6.400, Zor 14.400, Uzman 40.000, Usta 90.000, Ekstrem 160.000) en-boy oranından
+bağımsız tutarlı zorluk verir. En-boy 9:16…16:9 korunur; Ekstrem 3:4…4:3'e kırpılır (hedefe ulaşmak
+için). Uzman ve üstünde yalnız görünmez (ΔE₀₀ < 4) tekil hücre temizliği.
+
+**K-16 · Tembel yükleme.** Üst bilgi (`catalog.json`, 85 KB) pakette; hücreler eser başına ayrı
+JSON. Liste ekranı hiçbir hücre dosyası indirmez; başlanmamış kart hücresiz "kağıt" önizlemesi
+gösterir. Dosyalar service worker önbelleğinde (çevrimdışı), bellekte LRU 24. Eski 11 eser
+`templates.json`'da değişmeden kalır (kayıt uyumluluğu).
+
+**K-17 · Siyah-beyazda zayıf eserler değiştirildi.** Çok koyu ya da küçük boyutta okunmayan 9 eser
+QC'de elendi; yerlerine güçlü siluetli CC0 eserler kondu. Üç koyu sahnede kaynağa gama uygulandı
+(motor değil, kaynak hazırlığı; katalogda "gama" notu).
+

@@ -5,7 +5,10 @@
 // NOT: Bu testler masaüstü Chromium'da iPhone/iPad/Android EMÜLASYONU ile çalışır.
 // Gerçek iOS Safari, gerçek Apple Pencil ve gerçek cihaz performansı burada ölçülemez.
 import { chromium, devices } from './lib/pw.mjs';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+const CATALOG = JSON.parse(readFileSync('src/content/generated/catalog.json', 'utf8'));
+const CATALOG_TITLES = new Set(CATALOG.map((t) => t.title));
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const SHOTS = process.argv[3] || 'docs/screenshots';
@@ -62,8 +65,9 @@ async function tap(cdp, p) {
   await page.waitForSelector('.tcard');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/iphone-renkli-dunya.png` });
-  check('Renkli dünyada 6 boyama', (await page.locator('.tcard').count()) === 6, String(await page.locator('.tcard').count()));
-  check('Başlıklar sürprizi bozmuyor', (await page.locator('.tcard b', { hasText: 'Gizemli Resim' }).count()) === 6);
+  check('Renkli dünyada 50 boyama (v0.4.0 koleksiyonu dahil)', (await page.locator('.tcard').count()) === 50, String(await page.locator('.tcard').count()));
+  check('Başlıklar sürprizi bozmuyor (eski 6 eser "Gizemli Resim", yeni eserler gizemli adlarıyla)', (await page.locator('.tcard b', { hasText: 'Gizemli Resim' }).count()) === 6
+    && (await page.locator('.tcard b').allTextContents()).every((x) => !CATALOG_TITLES.has(x)));
 
   // Açılıştan HEMEN sonra dokunma (v0.2.0'da açılış ekranı ~0,5 sn dokunuşları yutuyordu)
   {
@@ -303,7 +307,7 @@ async function tap(cdp, p) {
   await page.waitForSelector('.tcard');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/ipad-dikey-siyah-beyaz-dunya.png` });
-  check('Siyah Beyaz Dünya 5 boyama', (await page.locator('.tcard').count()) === 5);
+  check('Siyah Beyaz Dünya 50 boyama', (await page.locator('.tcard').count()) === 50);
 
   await page.goto(`${BASE}/#/boya/m-baykus`);
   await page.waitForFunction(() => window.__paintSession);
@@ -1007,6 +1011,118 @@ async function tap(cdp, p) {
   await page.goto(`${BASE}/#/boya/${m.id}`);
   await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 90, null, { timeout: 15000 });
   check('Doğal Piksel monokrom şablonu açılıyor (Ton 8)', true);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 9) v0.4.0 — Büyük Boyama Koleksiyonu: filtreler, gizem, tembel yükleme, kayıt, çevrimdışı
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  const lazyReq = [];
+  page.on('request', (r) => { if (r.url().includes('/koleksiyon/')) lazyReq.push(r.url()); });
+  await page.goto(`${BASE}/#/dunya/color`);
+  await page.waitForSelector('.tcard');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/v040-renkli-dunya.png` });
+  check('v0.4.0 Dünya ekranı hücre verisi indirmeden açılıyor (önizlemeler hafif)', lazyReq.length === 0, `${lazyReq.length} istek`);
+  check('v0.4.0 Durum filtreleri: Tümü / Başlanmamış / Devam eden / Biten / Favoriler',
+    (await page.locator('.segmented button').allTextContents()).join('|') === 'Tümü|Başlanmamış|Devam eden|Biten|Favoriler');
+  const titles = await page.locator('.tcard b').allTextContents();
+  check('v0.4.0 Başlanmamış eserlerde gerçek ad görünmüyor', titles.every((x) => !CATALOG_TITLES.has(x)) && titles.includes('Turuncu Ufuk'));
+
+  await page.selectOption('select[aria-label="Kategori"]', 'romantik');
+  check('v0.4.0 Kategori filtresi (Romantik Anlar: 10 renkli)', (await page.locator('.tcard').count()) === 10);
+  await page.selectOption('select[aria-label="Zorluk"]', 'zor');
+  const romZor = CATALOG.filter((t) => t.kind === 'color' && t.category === 'romantik' && t.difficulty === 'zor').length;
+  check('v0.4.0 Kategori + zorluk filtresi birlikte', (await page.locator('.tcard').count()) === romZor, `${romZor} eser`);
+  await page.selectOption('select[aria-label="Kategori"]', 'all');
+  await page.selectOption('select[aria-label="Zorluk"]', 'ekstrem');
+  check('v0.4.0 Zorluk filtresi (Ekstrem: 2 renkli)', (await page.locator('.tcard').count()) === 2);
+  await page.selectOption('select[aria-label="Zorluk"]', 'all');
+
+  // Rastgele gizem
+  await page.click('button[aria-label="Rastgele gizemli eser"]');
+  await page.waitForTimeout(300);
+  check('v0.4.0 Rastgele gizemli eser açılıyor', /#\/boya\//.test(page.url()), page.url().split('#')[1]);
+
+  // Koleksiyon eseri gerektiğinde yüklenir ve boyanır
+  await page.goto(`${BASE}/#/boya/k-c-2936496`);
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 15000 });
+  check('v0.4.0 Koleksiyon eseri ilk açılışta yükleniyor (60×60)', lazyReq.some((u) => u.includes('k-c-2936496.json')));
+  await page.waitForTimeout(300);
+  const target = await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    let best = -1;
+    for (let i = 0; i < b.cells.length && best < 0; i++) { const x = i % b.w, y = Math.floor(i / b.w); if (b.isPaintable(i) && x > 3 && y > 3 && x < b.w - 3 && y < b.h - 3 && b.cells[i - 1] === b.cells[i] && b.cells[i + 1] === b.cells[i]) best = i; }
+    s.select(b.cells[best]);
+    const vp = s.renderer.vp; const t = vp.centerOn(best % b.w, Math.floor(best / b.w), 40); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.viewMoved();
+    return best;
+  });
+  await tap(cdp, await cellPoint(page, target));
+  await page.waitForTimeout(200);
+  check('v0.4.0 Koleksiyon eseri dokunarak boyanıyor (emülasyon)', (await state(page)).painted === 1);
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 15000 });
+  check('v0.4.0 Koleksiyon eserinde ilerleme kaydediliyor', (await state(page)).painted === 1);
+
+  await page.goto(`${BASE}/#/dunya/color`);
+  await page.waitForSelector('.tcard');
+  await page.click('.segmented button:has-text("Devam eden")');
+  check('v0.4.0 "Devam eden" filtresi: başlanan eser gizemli adıyla görünüyor', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Turuncu Ufuk');
+  await page.click('.segmented button:has-text("Başlanmamış")');
+  check('v0.4.0 "Başlanmamış" filtresi', (await page.locator('.tcard').count()) === 49);
+
+  // Küçük bir siyah-beyaz koleksiyon eserini bitir: gerçek ad yalnız tamamlanınca açılır; favoriye ekle
+  await page.goto(`${BASE}/#/boya/k-m-2497739`);
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 40, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await S(page, () => {
+    const s = window.__paintSession, b = s.board;
+    const idx = []; for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) idx.push(i);
+    window.__last = idx.pop();
+    b.beginStroke(); for (const i of idx) b.tryPaint(i, b.cells[i]); b.endStroke();
+    s.select(b.cells[window.__last]);
+    const vp = s.renderer.vp, i = window.__last; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 30); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.invalidate();
+  });
+  await page.waitForTimeout(150);
+  await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
+  await page.waitForSelector('.modal', { timeout: 5000 });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${SHOTS}/v040-tamamlandi.png` });
+  check('v0.4.0 Tamamlanınca gerçek ad açılıyor ("Ay Altında Kara Kedi")', await page.locator('.modal h2', { hasText: 'Ay Altında Kara Kedi' }).count() === 1);
+  await page.click('.modal button:has-text("Favori")');
+  await page.waitForTimeout(400);
+  await page.goto(`${BASE}/#/dunya/monochrome`);
+  await page.waitForSelector('.tcard');
+  await page.click('.segmented button:has-text("Biten")');
+  check('v0.4.0 "Biten" filtresi: gerçek adıyla görünüyor', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Ay Altında Kara Kedi');
+  await page.click('.segmented button:has-text("Favoriler")');
+  check('v0.4.0 Favoriler filtresi', (await page.locator('.tcard').count()) === 1);
+  await page.click('.segmented button:has-text("Tümü")');
+
+  // Çevrimdışı: hiç açılmamış eserler önbellekten açılıyor
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const precached = await page.evaluate(async () => {
+    const keys = await caches.keys();
+    let n = 0;
+    for (const k of keys) n += (await (await caches.open(k)).keys()).filter((r) => r.url.includes('/koleksiyon/')).length;
+    return n;
+  });
+  check('v0.4.0 89 koleksiyon dosyası çevrimdışı önbellekte', precached === 89, String(precached));
+  await ctx.setOffline(true);
+  await page.goto(`${BASE}/#/boya/k-m-4030920`);
+  await page.reload();
+  const offMono = await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 45, null, { timeout: 10000 }).then(() => true, () => false);
+  check('v0.4.0 İnternetsiz: daha önce açılmamış siyah-beyaz eser açılıyor', offMono);
+  await page.goto(`${BASE}/#/boya/k-c-5251583`);
+  const offBig = await page.waitForFunction(() => document.body.innerText.includes('Bölüm Bölüm Boya') || (window.__paintSession && window.__paintSession.board.w > 100), null, { timeout: 15000 }).then(() => true, () => false);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${SHOTS}/v040-ekstrem-bolum-secimi.png` });
+  check('v0.4.0 İnternetsiz: Ekstrem eser (400×400) açılıyor, bölüm seçimi sunuluyor', offBig);
+  await ctx.setOffline(false);
   await ctx.close();
 }
 

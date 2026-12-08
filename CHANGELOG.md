@@ -1,5 +1,33 @@
 # Değişiklik günlüğü
 
+## 0.4.0 — Büyük Boyama Koleksiyonu
+
+v0.3.2 korunuyor: `claude/surum-v0.3.2` dalı. Doğal Piksel motoru **değiştirilmedi**; eski 11
+eserin kimlikleri, hücreleri ve tüm kullanıcı kayıtları aynı.
+
+### Eklendi
+- **100 eserlik koleksiyon:** 50 renkli + 50 siyah-beyaz; beş kategori (Romantik Anlar, Minik
+  Dostlar, Doğa ve Manzara, Huzurlu Köşeler, Hayal Dünyası), her birinde 10 renkli + 10 siyah-beyaz.
+  89 yeni eser StockCake'in CC0 (kamu malı) piksel sanat görsellerinden Doğal Piksel motoruyla
+  dönüştürüldü; her eserin kaynağı ve lisansı kayıtlı (`docs/KATALOG-v040.md`).
+- **Zorluk dağılımı:** Çok Kolay 10 · Kolay 20 · Orta 30 · Zor 20 · Uzman 12 · Usta 6 · Ekstrem 2.
+  Seviye hücre hedefi (1.600 → 160.000), en fazla renk (12 → 72) ve sembol takımı (Ton 6/8/10)
+  birlikte belirler. Zor ve üstü dört bölümlü boyamayı sunar.
+- **Gizem:** tamamlanmamış eserler hiçbir yerde gösterilmez; her yeni eserin sonucu ele vermeyen
+  özgün Türkçe gizemli adı var, gerçek adı yalnız tamamlanınca açılır. Kartlarda hücre sayısı,
+  renk/sembol sayısı, zorluk ve ilerleme.
+- **Koleksiyon ekranı:** durum filtresi (Tümü / Başlanmamış / Devam eden / Biten / Favoriler),
+  kategori ve zorluk seçim kutuları, ✦ rastgele gizemli eser (önce başlanmamışlardan). Eserler
+  kategoriye göre gruplu, kolaydan zora sıralı. Kişisel (Bize Özel) eserler eskisi gibi gizli.
+- **Performans:** yeni eserlerin hücre verisi ayrı dosyalarda (`public/koleksiyon/*.json`, toplam
+  1,9 MB) ve yalnız açılınca yüklenir; bellekte en fazla 24 eser tutulur. Başlanmamış kartlar hücre
+  verisi gerektirmez. Ekran dışındaki bölümler çizilmez (`content-visibility`). Tüm dosyalar
+  çevrimdışı önbellekte (111 dosya, 2,4 MB).
+- `scripts/build-collection.ts`: seçim listesi → Doğal Piksel → şablonlar + inceleme kataloğu.
+
+### Değişti
+- Eski 11 eserin **yalnız zorluk etiketi** yeni ölçeğe göre güncellendi (ör. 40×40 → Çok Kolay).
+
 ## 0.3.2 — Doğal Piksel Motoru
 
 v0.3.1 korunuyor: `claude/surum-v0.3.1` ve deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`.

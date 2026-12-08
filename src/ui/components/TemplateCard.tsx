@@ -29,7 +29,7 @@ export function TemplateCard({ t, p, index, wide }: { t: Template; p?: Progress;
       <div className="meta">
         <b>{displayTitle(t, p, index)}</b>
         <span>
-          {t.width}×{t.height} · {t.palette.length} {t.kind === 'color' ? 'renk' : 'sembol'}
+          {(t.width * t.height).toLocaleString('tr-TR')} hücre · {t.palette.length} {t.kind === 'color' ? 'renk' : 'sembol'}
           {t.difficulty ? ` · ${DIFFICULTY_LABEL[t.difficulty]}` : ''}
         </span>
         {p && !p.completedAt ? <div className="bar"><i style={{ width: pct + '%' }} /></div> : null}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collectionById } from '../../content/collections';
-import { allTemplates } from '../../content/registry';
+import { allTemplates, ensureTemplate } from '../../content/registry';
+import { categoryById, categoryOf } from '../../content/categories';
 import type { Progress, Template } from '../../core/types';
 import { canvasToBlob, renderCollage, renderFinalCanvas } from '../../engine/export';
 import { deleteProgress } from '../../storage/db';
@@ -30,7 +31,7 @@ export function Gallery({ initial }: { initial?: string }) {
   const favUnfinished = tab === 'fav' ? allTemplates().filter((t) => favorites.includes(t.id) && !progress.get(t.id)?.completedAt) : [];
 
   const collage = async () => {
-    const items = done.filter(({ t }) => sel.includes(t.id));
+    const items = await Promise.all(done.filter(({ t }) => sel.includes(t.id)).map(async (x) => ({ ...x, t: await ensureTemplate(x.t) })));
     if (!items.length) return;
     const c = renderCollage(items);
     await shareOrDownload(await canvasToBlob(c, 'image/jpeg', 0.92), 'renkli-anlar-kolaj.jpg');
@@ -106,11 +107,11 @@ export function Gallery({ initial }: { initial?: string }) {
 function Viewer({ t, p, fav, gray, onFav, onClose, onRepaint }: { t: Template; p: Progress; fav: boolean; gray: boolean; onFav(): void; onClose(): void; onRepaint(): void }) {
   const [url, setUrl] = useState<string>('');
   useEffect(() => {
-    let u = '';
-    canvasToBlob(renderFinalCanvas(t, p, 1400, gray && t.kind === 'monochrome')).then((b) => { u = URL.createObjectURL(b); setUrl(u); });
-    return () => { if (u) URL.revokeObjectURL(u); };
+    let u = '', alive = true;
+    ensureTemplate(t).then((full) => canvasToBlob(renderFinalCanvas(full, p, 1400, gray && t.kind === 'monochrome'))).then((b) => { if (!alive) return; u = URL.createObjectURL(b); setUrl(u); }).catch(() => {});
+    return () => { alive = false; if (u) URL.revokeObjectURL(u); };
   }, [t, p, gray]);
-  const save = async () => shareOrDownload(await canvasToBlob(renderFinalCanvas(t, p, 2400, gray && t.kind === 'monochrome')), `${slug(t.title)}.png`);
+  const save = async () => shareOrDownload(await canvasToBlob(renderFinalCanvas(await ensureTemplate(t), p, 2400, gray && t.kind === 'monochrome')), `${slug(t.title)}.png`);
   return (
     <div className="viewer">
       <div className="topbar">
@@ -120,7 +121,7 @@ function Viewer({ t, p, fav, gray, onFav, onClose, onRepaint }: { t: Template; p
       </div>
       <div className="stage">{url && <img src={url} alt={t.title} />}</div>
       <div className="info">
-        {collectionById(t.collection)?.name ?? 'Özel'} · {formatDate(p.completedAt!)} · {formatDuration(p.seconds)}
+        {collectionById(t.collection)?.private ? collectionById(t.collection)!.name : (categoryById(categoryOf(t) ?? '')?.name ?? collectionById(t.collection)?.name ?? 'Özel')} · {formatDate(p.completedAt!)} · {formatDuration(p.seconds)}
         {t.revealMessage && <p className="serif" style={{ fontStyle: 'italic', color: 'var(--ink)' }}>“{t.revealMessage}”</p>}
       </div>
       <div className="row" style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 12, flexWrap: 'wrap' }}>

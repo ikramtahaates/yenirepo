@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.3.2 (test yayını)
+# Gerçek cihaz test listesi — v0.4.0 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -175,3 +175,21 @@ Kısa bir liste yeterli, örneğin:
 - [ ] N9. Monokrom (İkisi): ton geçişleri doğal, yüz okunuyor, semboller ayırt ediliyor mu? Ton 6 / 8 / 10 dene.
 - [ ] N10. Kaydet → Bölüm Bölüm boya: boyama, yakınlaştırma, kalem ve geçişler eskisi gibi çalışıyor.
 - [ ] N11. v0.3.1'de kaydettiğin şablonlar ve yarım kalmış boyamalar güncellemeden sonra yerinde.
+
+## O. v0.4.0 — Büyük Boyama Koleksiyonu (iPhone + iPad)
+Ayarlar'ın en altında **0.4.0** görünmeli.
+- [ ] O1 Güncelleme bildirimine dokun → yarım kalmış boyamaların ve tamamlananların aynen duruyor.
+- [ ] O2 Renkli Dünya: 50 eser, Siyah Beyaz Dünya: 50 eser. Başlıklar ve kartlar resmi ele vermiyor.
+- [ ] O3 Durum (Tümü / Başlanmamış / Devam eden / Biten / Favoriler), kategori ve zorluk seçimleri
+      doğru eserleri gösteriyor; seçim kutuları iPhone'da rahat açılıyor.
+- [ ] O4 ✦ düğmesi rastgele, başlanmamış bir eser açıyor.
+- [ ] O5 Listeyi hızlıca aşağı yukarı kaydır: takılma, boş kart, çökme yok (iPhone ve iPad).
+- [ ] O6 Her seviyeden birer eser aç (Çok Kolay → Ekstrem): açılış süresi, yakınlaştırma ve boyama
+      akıcı. Ekstrem (400×400) ve Usta eserlerde bölüm seçimi çıkıyor; iPhone'da uygulama kapanmıyor.
+- [ ] O7 Uçak modunda hiç açmadığın 3 eser aç: hepsi açılıp boyanabiliyor.
+- [ ] O8 Bir Çok Kolay eseri bitir: gerçek adı ve resmi yalnız tamamlanınca görünüyor; favoriye ekle
+      → Favoriler filtresinde çıkıyor.
+- [ ] O9 Görsel kalite: renkli eserler gerçek piksel sanat gibi, siyah-beyaz eserler uzaktan net
+      siluetli. Beğenmediğin eserin gizemli adını not et (değiştirilebilir).
+- [ ] O10 Bize Özel eserlerin eskisi gibi gizli ve ayrı grupta.
+

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { templateById } from '../../content/registry';
+import { ensureTemplate, isLoaded, templateById } from '../../content/registry';
 import type { Template } from '../../core/types';
 import { PaintSession, type SessionState } from '../../engine/PaintSession';
 import { getProgress, requestPersistence } from '../../storage/db';
@@ -13,11 +13,20 @@ import { formatDuration, shareOrDownload, slug } from '../util';
 import { sectionsAvailable } from '../../imaging/profiles';
 
 export function Paint({ id }: { id: string }) {
-  const t = templateById(id);
-  if (!t) return (
-    <div className="page"><div className="empty"><p>Bu boyama bulunamadı.</p><button className="btn" onClick={() => go('')}>Ana sayfa</button></div></div>
+  const meta = templateById(id);
+  const [full, setFull] = useState<Template | null>(meta && isLoaded(meta) ? meta : null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!meta || (full && full.id === id)) return;
+    let alive = true;
+    ensureTemplate(meta).then((t) => alive && setFull(t)).catch((e) => alive && setErr((e as Error).message));
+    return () => { alive = false; };
+  }, [id]); // eslint-disable-line
+  if (!meta || err) return (
+    <div className="page"><div className="empty"><p>{err ? 'Bu boyama yüklenemedi. İnternete bağlanıp bir kez açınca çevrimdışı da çalışır.' : 'Bu boyama bulunamadı.'}</p><button className="btn" onClick={() => go('')}>Ana sayfa</button></div></div>
   );
-  return <PaintInner key={id} t={t} />;
+  if (!full || full.id !== id) return <div className="page"><div className="empty"><p className="muted">Hazırlanıyor…</p></div></div>;
+  return <PaintInner key={id} t={full} />;
 }
 
 const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };

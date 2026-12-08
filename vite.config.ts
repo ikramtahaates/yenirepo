@@ -35,7 +35,7 @@ export default defineConfig({
       },
       workbox: {
         // Tüm uygulama + yerleşik boyamalar önbelleğe alınır: ilk açılıştan sonra tamamen çevrimdışı.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}', 'koleksiyon/*.json'],
         // Yalnızca Türkçe için gereken yazı tipi alt kümeleri (latin, latin-ext)
         globIgnores: ['**/*cyrillic*', '**/*vietnamese*', '**/*greek*'],
         navigateFallback: 'index.html',

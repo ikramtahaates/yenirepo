@@ -1,0 +1,137 @@
+# Renkli Anlar v0.4.0 — Koleksiyon kataloğu
+
+`npx tsx scripts/build-collection.ts` ile üretildi. Motor: Doğal Piksel (v0.3.2, değiştirilmedi). Kaynak: StockCake önizleme görselleri, lisans CC0-1.0 (yapay zekâ ile üretilmiş, atıf gerekmez).
+
+Bu sayfa yalnız inceleme içindir; uygulamada tamamlanmamış boyamalar asla gösterilmez.
+
+![docs/katalog/romantik-renkli.jpg](katalog/romantik-renkli.jpg)
+
+![docs/katalog/romantik-sb.jpg](katalog/romantik-sb.jpg)
+
+![docs/katalog/minik-dostlar-renkli.jpg](katalog/minik-dostlar-renkli.jpg)
+
+![docs/katalog/minik-dostlar-sb.jpg](katalog/minik-dostlar-sb.jpg)
+
+![docs/katalog/doga-renkli.jpg](katalog/doga-renkli.jpg)
+
+![docs/katalog/doga-sb.jpg](katalog/doga-sb.jpg)
+
+![docs/katalog/huzurlu-renkli.jpg](katalog/huzurlu-renkli.jpg)
+
+![docs/katalog/huzurlu-sb.jpg](katalog/huzurlu-sb.jpg)
+
+![docs/katalog/hayal-renkli.jpg](katalog/hayal-renkli.jpg)
+
+![docs/katalog/hayal-sb.jpg](katalog/hayal-sb.jpg)
+
+## Tüm koleksiyon
+
+Notlar: *gama* = koyu gece sahnesinde gölgeler kaynakta açıldı (yalnız siyah-beyaz); *temizlik* = yalnız görünmez (ΔE₀₀ < 4) tekil hücre temizliği; Uzman ve üstünde temizlik varsayılan açık.
+
+| Şablon | Kategori | Tür | Seviye | Başlık (tamamlanınca) | Gizemli başlık | Izgara | Hücre | Renk/ton | Bölge | Tekil % | Not | Kaynak | Lisans |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| k-c-4333609 | Romantik Anlar | Renkli | Uzman | Kiraz Ağacı Altında Piknik | Pembe Bir Öğleden Sonra | 150×268 | 40.200 | 37 | 8436 | 13.9 |  | [StockCake 4333609](https://images.stockcake.com/public/7/4/b/74ba5a3a-6487-4203-8221-46ebf73cc7f9_large/romantic-pixel-picnic-stockcake.jpg) | CC0-1.0 |
+| k-c-5415983 | Romantik Anlar | Renkli | Usta | Deniz Feneri Kıyısında | Kıyıdaki Sessizlik | 400×225 | 90.000 | 56 | 21682 | 14.7 |  | [StockCake 5415983](https://images.stockcake.com/public/1/1/4/1147455b-8a1b-4940-bc13-5f8ed299ed76_large/lighthouse-sunset-picnic-stockcake.jpg) | CC0-1.0 |
+| k-c-5246286 | Romantik Anlar | Renkli | Orta | Atkılı Gün Batımı | Sıcak Bir Akşam | 107×60 | 6.420 | 19 | 803 | 7.3 |  | [StockCake 5246286](https://images.stockcake.com/public/d/f/2/df2d6ddb-ba5b-4e26-aed1-b063c81782a9_large/sunset-pixel-romance-stockcake.jpg) | CC0-1.0 |
+| k-c-2936496 | Romantik Anlar | Renkli | Kolay | Palmiyeler Arasında | Turuncu Ufuk | 60×60 | 3.600 | 15 | 228 | 2.9 |  | [StockCake 2936496](https://images.stockcake.com/public/9/b/8/9b89aeb3-3c27-420f-97af-91a803d0e949_large/sunset-beach-romance-stockcake.jpg) | CC0-1.0 |
+| k-c-4300726 | Romantik Anlar | Renkli | Zor | Çatlak Vazoda Kır Çiçekleri | Pencere Önündeki Renkler | 120×120 | 14.400 | 31 | 2920 | 12.9 |  | [StockCake 4300726](https://images.stockcake.com/public/d/6/6/d66d0349-ee10-4034-8150-8f7fc97f6063_large/pixelated-floral-beauty-stockcake.jpg) | CC0-1.0 |
+| k-c-4198554 | Romantik Anlar | Renkli | Zor | Cam Vazoda Şakayıklar | Yeşil Bir Düş | 120×120 | 14.400 | 29 | 2911 | 12.6 |  | [StockCake 4198554](https://images.stockcake.com/public/7/5/2/752bb617-9446-4ac4-bc00-e4c337a3875a_large/pixel-art-flowers-stockcake.jpg) | CC0-1.0 |
+| k-c-4237909 | Romantik Anlar | Renkli | Uzman | Sarılan Ağaçlar Vadisi | Alacakaranlık Masalı | 265×151 | 40.015 | 40 | 9417 | 13.5 |  | [StockCake 4237909](https://images.stockcake.com/public/d/6/3/d6342570-0ac1-4753-9450-dee74189cf6b_large/romantic-pixel-valley-stockcake.jpg) | CC0-1.0 |
+| k-c-5367078 | Romantik Anlar | Renkli | Orta | Pembe Ağacın Altında | Bahar Sözü | 80×80 | 6.400 | 24 | 1349 | 12.6 |  | [StockCake 5367078](https://images.stockcake.com/public/6/f/3/6f3136cd-4731-4350-b1ca-fee384d3378a_large/sunset-pixel-romance-stockcake.jpg) | CC0-1.0 |
+| k-c-3651109 | Romantik Anlar | Renkli | Çok Kolay | Öpüşen Güvercinler | Gökyüzü Mavisi | 40×40 | 1.600 | 7 | 60 | 1.9 |  | [StockCake 3651109](https://images.stockcake.com/public/5/e/3/5e371681-7578-43b4-8b34-097496620cdf_large/love-birds-kiss-stockcake.jpg) | CC0-1.0 |
+| k-m-2461620 | Romantik Anlar | Siyah-beyaz | Orta | Ay Işığında Öpücük | Gecenin Sırrı | 61×106 | 6.466 | 8 | 279 | 3.1 |  | [StockCake 2461620](https://images.stockcake.com/public/6/e/c/6ec8c33d-365c-4d3e-8c9c-a7a2aeb7df6e_large/moonlit-love-silhouettes-stockcake.jpg) | CC0-1.0 |
+| k-m-3574278 | Romantik Anlar | Siyah-beyaz | Orta | Kayalıklarda Dolunay | Gümüş Gece | 60×106 | 6.360 | 8 | 596 | 4.9 |  | [StockCake 3574278](https://images.stockcake.com/public/e/a/b/eab185e4-889a-4ddb-b4ca-0128930e47b4_large/moonlit-beach-romance-stockcake.jpg) | CC0-1.0 |
+| k-m-4030920 | Romantik Anlar | Siyah-beyaz | Kolay | Tepedeki Dolunay | Tepenin Ardı | 45×80 | 3.600 | 6 | 75 | 1.1 |  | [StockCake 4030920](https://images.stockcake.com/public/f/d/f/fdf17b78-27fe-4146-967d-b52a7136dadd_large/moonlit-love-story-stockcake.jpg) | CC0-1.0 |
+| k-m-2529625 | Romantik Anlar | Siyah-beyaz | Orta | Gül Yaprakları Yağarken | Düşen Yapraklar | 61×106 | 6.466 | 8 | 145 | 1.1 |  | [StockCake 2529625](https://images.stockcake.com/public/c/e/3/ce3c3487-6112-45c7-8c92-3efb0f016620_large/moonlit-lovers-embrace-stockcake.jpg) | CC0-1.0 |
+| k-m-3593565 | Romantik Anlar | Siyah-beyaz | Kolay | Kamp Ateşinde İki Kişi | Küçük Bir Işık | 45×79 | 3.555 | 6 | 254 | 5.1 |  | [StockCake 3593565](https://images.stockcake.com/public/9/5/6/9564249c-7fe9-4f5f-9091-8ae5f900ed49_large/love-under-stars-stockcake.jpg) | CC0-1.0 |
+| k-m-3865705 | Romantik Anlar | Siyah-beyaz | Çok Kolay | Ufka Birlikte | Uzun Yol | 30×54 | 1.620 | 6 | 91 | 2.7 |  | [StockCake 3865705](https://images.stockcake.com/public/1/6/8/1686f373-5cb0-44cb-acfc-1d935e63437c_large/together-toward-forever-stockcake.jpg) | CC0-1.0 |
+| k-m-3656232 | Romantik Anlar | Siyah-beyaz | Orta | Tepede Kalp Atışı | Yavaşça Batan | 106×60 | 6.360 | 8 | 107 | 0.7 |  | [StockCake 3656232](https://images.stockcake.com/public/a/5/2/a5276064-9426-4ef0-8e37-6f36a62d5f88_large/heartbeat-sunset-together-stockcake.jpg) | CC0-1.0 |
+| k-m-5319926 | Romantik Anlar | Siyah-beyaz | Zor | Uçurumda El Ele | Mor Dağlar | 90×160 | 14.400 | 8 | 538 | 1.9 |  | [StockCake 5319926](https://images.stockcake.com/public/e/d/a/edacebec-2958-42cb-bad0-66eb8a770813_large/pixel-sunset-romance-stockcake.jpg) | CC0-1.0 |
+| k-m-3950570 | Romantik Anlar | Siyah-beyaz | Kolay | Ay Altında Dans | Bir Akşam Melodisi | 79×45 | 3.555 | 6 | 197 | 3.2 |  | [StockCake 3950570](https://stockcake.com/i/moonlit-dance-romance_3950570_1818487) | CC0-1.0 |
+| k-m-3741318 | Romantik Anlar | Siyah-beyaz | Çok Kolay | Kalpli Öpücük | Pembe Bir An | 40×40 | 1.600 | 6 | 84 | 3.5 |  | [StockCake 3741318](https://stockcake.com/i/pixelated-love-story_3741318_1756593) | CC0-1.0 |
+| k-c-1970876 | Minik Dostlar | Renkli | Zor | Pencere Kenarında Dostlar | Güneşli Bir Köşe | 159×91 | 14.469 | 32 | 1936 | 7.7 |  | [StockCake 1970876](https://images.stockcake.com/public/3/0/2/3026ee8f-fbbe-443a-8773-3d681314c3de_large/pets-window-watching-stockcake.jpg) | CC0-1.0 |
+| k-c-4846129 | Minik Dostlar | Renkli | Orta | Dostlar Kulesi | Bulutların Altında | 60×107 | 6.420 | 22 | 953 | 9.6 |  | [StockCake 4846129](https://images.stockcake.com/public/e/2/1/e2180b39-4c0a-4b3c-a67f-6e52389f9ccb_large/pixel-animal-tower-stockcake.jpg) | CC0-1.0 |
+| k-c-2544383 | Minik Dostlar | Renkli | Orta | İki Kedi Bir Pencere | Gökyüzüne Bakış | 61×106 | 6.466 | 24 | 630 | 5.9 |  | [StockCake 2544383](https://images.stockcake.com/public/6/9/c/69ca7c03-262a-4f6f-8198-f1c291b53eee_large/feline-window-friends-stockcake.jpg) | CC0-1.0 |
+| k-c-5155088 | Minik Dostlar | Renkli | Uzman | Ormandaki Açıklık | Derenin Kenarı | 200×200 | 40.000 | 37 | 11034 | 17.2 |  | [StockCake 5155088](https://images.stockcake.com/public/f/2/e/f2e29f6f-6d94-40a5-b7a9-e40533031ea4_large/pixel-art-forest-stockcake.jpg) | CC0-1.0 |
+| k-c-2860497 | Minik Dostlar | Renkli | Kolay | Dallardaki Şarkı | Renkli Bir Sabah | 45×79 | 3.555 | 15 | 457 | 8.3 |  | [StockCake 2860497](https://images.stockcake.com/public/5/5/d/55d2e453-52be-4a50-95e4-1aef17ef9fd2_large/colorful-bird-chorus-stockcake.jpg) | CC0-1.0 |
+| k-c-3532423 | Minik Dostlar | Renkli | Orta | Yuvadaki Ardıç Kuşu | Dallardan Bir Ev | 80×80 | 6.400 | 24 | 2753 | 30.1 | temizlik | [StockCake 3532423](https://images.stockcake.com/public/4/1/5/41587c04-4ad6-4671-8aac-275c43737eae_large/robin-nest-pixel-stockcake.jpg) | CC0-1.0 |
+| k-c-1872504 | Minik Dostlar | Renkli | Çok Kolay | Mutlu Yavru Köpek | Küçük Bir Sevinç | 40×40 | 1.600 | 10 | 200 | 8.3 |  | [StockCake 1872504](https://images.stockcake.com/public/2/e/9/2e92dac2-3e0b-47f5-b3a8-54d986f836e5_large/adorable-pixel-puppy-stockcake.jpg) | CC0-1.0 |
+| k-c-2101141 | Minik Dostlar | Renkli | Çok Kolay | Pamuk Tavşan | Beyaz Bir Bulut | 40×40 | 1.600 | 10 | 133 | 4.8 |  | [StockCake 2101141](https://images.stockcake.com/public/0/2/4/024c729e-62f7-4664-840b-a96ec78896c8_large/pixelated-kawaii-bunny-stockcake.jpg) | CC0-1.0 |
+| k-c-5229799 | Minik Dostlar | Renkli | Kolay | Lamba Işığında Uyku | Mor Akşam | 80×45 | 3.600 | 11 | 105 | 1.1 |  | [StockCake 5229799](https://images.stockcake.com/public/5/e/4/5e4f0061-a8d5-40d6-8afd-6229903e14e3_large/sleepy-pixel-cat-stockcake.jpg) | CC0-1.0 |
+| k-m-3797800 | Minik Dostlar | Siyah-beyaz | Orta | Ay Işığı Penceresi | Gece Penceresi | 80×80 | 6.400 | 8 | 241 | 2.5 | gama=1.6 | [StockCake 3797800](https://images.stockcake.com/public/5/4/b/54b1f948-0631-4e43-95ec-b85e1175a89e_large/moonlit-feline-dreams-stockcake.jpg) | CC0-1.0 |
+| k-m-5087811 | Minik Dostlar | Siyah-beyaz | Kolay | Yıldızlı Yorgan | Sessiz Oda | 79×45 | 3.555 | 6 | 280 | 3.9 |  | [StockCake 5087811](https://images.stockcake.com/public/6/f/9/6f914af6-9808-4deb-be12-913dd9aeed9d_large/moonlit-pixel-cat-stockcake.jpg) | CC0-1.0 |
+| k-m-4975052 | Minik Dostlar | Siyah-beyaz | Zor | Tül Perde Ardında | Işıklı Perde | 91×159 | 14.469 | 8 | 1711 | 6.2 |  | [StockCake 4975052](https://images.stockcake.com/public/7/8/1/781e5191-6367-46b7-890a-d39865629bc9_large/cozy-cat-napping-stockcake.jpg) | CC0-1.0 |
+| k-m-2772254 | Minik Dostlar | Siyah-beyaz | Orta | Sabah Işığında Kedi | Altın Hüzme | 61×106 | 6.466 | 8 | 280 | 1.8 |  | [StockCake 2772254](https://images.stockcake.com/public/d/3/c/d3ce5e3b-b670-4caf-826a-2ab7aa509153_large/sunlit-cat-resting-stockcake.jpg) | CC0-1.0 |
+| k-m-4056843 | Minik Dostlar | Siyah-beyaz | Kolay | Güneş Hüzmesi | Öğle Sessizliği | 80×45 | 3.600 | 6 | 206 | 2.6 |  | [StockCake 4056843](https://images.stockcake.com/public/b/a/1/ba133905-9fcf-4817-8655-20af7b2d46e5_large/sunlit-cat-serenity-stockcake.jpg) | CC0-1.0 |
+| k-m-5398378 | Minik Dostlar | Siyah-beyaz | Orta | Zıplayan Yaban Tavşanı | Bir Sıçrayış | 80×80 | 6.400 | 8 | 453 | 4.1 |  | [StockCake 5398378](https://images.stockcake.com/public/4/5/c/45c30f40-3520-4d9b-baf3-c2ab7ab42468_large/pixel-art-hare-stockcake.jpg) | CC0-1.0 |
+| k-m-1851807 | Minik Dostlar | Siyah-beyaz | Kolay | Dalda Bekleyen Karga | Turuncu Akşam | 45×79 | 3.555 | 6 | 142 | 2.5 |  | [StockCake 1851807](https://stockcake.com/i/crow-meets-sunset_1851807_1276002) | CC0-1.0 |
+| k-m-2497739 | Minik Dostlar | Siyah-beyaz | Çok Kolay | Ay Altında Kara Kedi | Mor Gece | 40×40 | 1.600 | 6 | 24 | 1.2 |  | [StockCake 2497739](https://stockcake.com/i/midnight-cat-watches_2497739_1406836) | CC0-1.0 |
+| k-c-5339890 | Doğa ve Manzara | Renkli | Zor | Dağ Gölünde Fener | Mor Göl | 89×160 | 14.240 | 32 | 1633 | 6.6 |  | [StockCake 5339890](https://images.stockcake.com/public/f/7/0/f70556f4-8090-4d06-b1cf-b281cb1fd1ee_large/twilight-pixel-lake-stockcake.jpg) | CC0-1.0 |
+| k-c-4965213 | Doğa ve Manzara | Renkli | Uzman | Söğütlü Göl | Durgun Su | 200×200 | 40.000 | 38 | 8484 | 12.5 |  | [StockCake 4965213](https://images.stockcake.com/public/d/f/0/df07c9ce-df37-4238-8acc-b28e4f81e4d9_large/peaceful-lakeside-sunset-stockcake.jpg) | CC0-1.0 |
+| k-c-5251583 | Doğa ve Manzara | Renkli | Ekstrem | Vadideki Kulübe | Nehrin Kıvrımı | 400×400 | 160.000 | 65 | 46404 | 18.5 |  | [StockCake 5251583](https://images.stockcake.com/public/f/a/6/fa66d6e6-117c-4416-8bcc-a75b8c935440_large/pixel-valley-sunset-stockcake.jpg) | CC0-1.0 |
+| k-c-4179636 | Doğa ve Manzara | Renkli | Zor | Sonbahar Patikası | Kıvrılan Yol | 120×120 | 14.400 | 31 | 3006 | 12.0 |  | [StockCake 4179636](https://images.stockcake.com/public/6/5/6/656d8197-dc80-4ee6-97b5-4d4b067127ce_large/pixel-autumn-trail-stockcake.jpg) | CC0-1.0 |
+| k-c-3798560 | Doğa ve Manzara | Renkli | Orta | Karlı Kulübe | Soğuk Bir Gece | 80×80 | 6.400 | 21 | 1522 | 16.0 |  | [StockCake 3798560](https://images.stockcake.com/public/8/3/c/83c88e58-c121-43e8-af58-ca40cf3650f1_large/cozy-winter-night-stockcake.jpg) | CC0-1.0 |
+| k-c-5176475 | Doğa ve Manzara | Renkli | Orta | Gün Batımında Orka | Köpüklü Dalgalar | 80×80 | 6.400 | 24 | 1660 | 15.4 |  | [StockCake 5176475](https://images.stockcake.com/public/8/6/1/8615fa76-27b1-491e-bcf1-d10bb83163e3_large/pixel-art-orca-stockcake.jpg) | CC0-1.0 |
+| k-c-5342557 | Doğa ve Manzara | Renkli | Usta | Dağ Yolunda Kırmızı Pelerin | Taş Merdivenler | 225×400 | 90.000 | 51 | 28923 | 21.7 |  | [StockCake 5342557](https://images.stockcake.com/public/2/a/b/2abe28ab-a3ae-40c7-ab0e-0226ca8b1e3a_large/twilight-mountain-journey-stockcake.jpg) | CC0-1.0 |
+| k-m-3317091 | Doğa ve Manzara | Siyah-beyaz | Orta | Alacakaranlıkta Zirve | Sivri Gölge | 61×106 | 6.466 | 8 | 379 | 3.4 |  | [StockCake 3317091](https://images.stockcake.com/public/7/7/d/77d685c6-537c-4dd0-bf54-bbb0600594f5_large/pixelated-mountain-majesty-stockcake.jpg) | CC0-1.0 |
+| k-m-2861241 | Doğa ve Manzara | Siyah-beyaz | Zor | İskeledeki Fener | Yansıma | 120×120 | 14.400 | 8 | 390 | 1.7 |  | [StockCake 2861241](https://images.stockcake.com/public/4/9/4/494b7265-8da1-4030-90ad-de44231ee902_large/lakeside-pixel-twilight-stockcake.jpg) | CC0-1.0 |
+| k-m-5092250 | Doğa ve Manzara | Siyah-beyaz | Orta | Sisli Deniz Feneri | Uçurumun Ucu | 80×80 | 6.400 | 8 | 203 | 1.9 |  | [StockCake 5092250](https://images.stockcake.com/public/3/7/b/37b63555-0a14-4f0b-9118-2263a283f713_large/lonely-pixel-lighthouse-stockcake.jpg) | CC0-1.0 |
+| k-m-3766027 | Doğa ve Manzara | Siyah-beyaz | Zor | Kuzey Işıkları | Dans Eden Gökyüzü | 160×90 | 14.400 | 8 | 907 | 3.3 |  | [StockCake 3766027](https://images.stockcake.com/public/d/a/a/daad347f-3555-4209-927e-71cea54f695e_large/cozy-winter-cabin-stockcake.jpg) | CC0-1.0 |
+| k-m-2782456 | Doğa ve Manzara | Siyah-beyaz | Kolay | Gün Batımına Uçanlar | Sakin Ufuk | 79×45 | 3.555 | 6 | 102 | 1.4 |  | [StockCake 2782456](https://stockcake.com/i/pixelated-sunset-birds_2782456_1574331) | CC0-1.0 |
+| k-m-3212330 | Doğa ve Manzara | Siyah-beyaz | Orta | Zirvenin Eteğinde | Yüksek Yerler | 60×107 | 6.420 | 8 | 348 | 4.2 |  | [StockCake 3212330](https://images.stockcake.com/public/6/2/b/62be5ddb-7ecf-4f41-ae3c-cb6bf73d4b14_large/peaceful-pixel-peak-stockcake.jpg) | CC0-1.0 |
+| k-m-5237571 | Doğa ve Manzara | Siyah-beyaz | Uzman | Sisli Orman Yolu | Yalnız Yürüyüş | 150×268 | 40.200 | 10 | 8413 | 11.9 |  | [StockCake 5237571](https://images.stockcake.com/public/8/c/3/8c35d651-a628-4dda-bfab-b3d1d99c30a9_large/autumn-forest-path-stockcake.jpg) | CC0-1.0 |
+| k-m-4678634 | Doğa ve Manzara | Siyah-beyaz | Usta | Sabah Sisi | Göl Kıyısı | 227×397 | 90.119 | 10 | 6585 | 4.1 |  | [StockCake 4678634](https://images.stockcake.com/public/f/1/d/f1d7173c-7b08-4607-b2ee-f684b3b65f03_large/misty-morning-waters-stockcake.jpg) | CC0-1.0 |
+| k-m-3430658 | Doğa ve Manzara | Siyah-beyaz | Zor | Yaprak Halısı | Ağaçların Arası | 160×90 | 14.400 | 8 | 1020 | 3.7 |  | [StockCake 3430658](https://images.stockcake.com/public/b/8/5/b850e9ad-2732-4d80-b3b2-c45b6e9ada76_large/autumn-forest-path-stockcake.jpg) | CC0-1.0 |
+| k-c-2619505 | Huzurlu Köşeler | Renkli | Zor | Yağmurlu Gece Köşesi | Damlaların Sesi | 120×120 | 14.400 | 31 | 1840 | 6.8 |  | [StockCake 2619505](https://images.stockcake.com/public/0/c/7/0c7fab37-fe12-4a71-8cd2-8555370111ce_large/rainy-night-refuge-stockcake.jpg) | CC0-1.0 |
+| k-c-2383870 | Huzurlu Köşeler | Renkli | Uzman | Kitap ve Yağmur | Pencere Kenarı | 200×200 | 40.000 | 37 | 2953 | 4.1 |  | [StockCake 2383870](https://images.stockcake.com/public/0/c/8/0c8a8ca2-b227-43a1-b663-bf4519b5e1b7_large/rainy-reading-retreat-stockcake.jpg) | CC0-1.0 |
+| k-c-3716241 | Huzurlu Köşeler | Renkli | Zor | Koltuk ve Lamba | Sıcak Köşe | 120×120 | 14.400 | 30 | 1894 | 6.4 |  | [StockCake 3716241](https://images.stockcake.com/public/5/2/0/5205ab74-453c-4cf1-8009-7acc8648c02e_large/rainy-day-retreat-stockcake.jpg) | CC0-1.0 |
+| k-c-5228422 | Huzurlu Köşeler | Renkli | Usta | Mum Işığında Kütüphane | Raflar Arasında | 300×300 | 90.000 | 55 | 16857 | 8.5 |  | [StockCake 5228422](https://images.stockcake.com/public/f/7/9/f79141df-8395-4a36-9e62-e7f41205ec52_large/pixel-art-library-stockcake.jpg) | CC0-1.0 |
+| k-c-4414746 | Huzurlu Köşeler | Renkli | Orta | Gün Doğarken Kahve | Yeşil Tepeler | 80×80 | 6.400 | 21 | 1159 | 11.2 |  | [StockCake 4414746](https://images.stockcake.com/public/7/4/c/74cd1a41-9ce0-4868-a21d-23e54f800b3a_large/cozy-coffee-dawn-stockcake.jpg) | CC0-1.0 |
+| k-c-5414662 | Huzurlu Köşeler | Renkli | Orta | Köşedeki Kafe | Akşamüstü | 80×80 | 6.400 | 24 | 1247 | 10.3 |  | [StockCake 5414662](https://images.stockcake.com/public/a/3/1/a31ed7aa-7401-469e-9ada-950875c8d923_large/cozy-pixel-cafe-stockcake.jpg) | CC0-1.0 |
+| k-c-4842776 | Huzurlu Köşeler | Renkli | Kolay | Çiçekçi Dükkânı | Çizgili Tente | 60×60 | 3.600 | 14 | 636 | 9.3 |  | [StockCake 4842776](https://images.stockcake.com/public/b/4/0/b4007a4b-8f61-45a2-a84d-169363c314a5_large/pixel-flower-shop-stockcake.jpg) | CC0-1.0 |
+| k-c-5291782 | Huzurlu Köşeler | Renkli | Uzman | Sakin Bir Sabah | Pastel Oda | 158×254 | 40.132 | 39 | 4598 | 5.8 | alt-yazi-kirp | [StockCake 5291782](https://images.stockcake.com/public/1/b/8/1b81f28c-8249-4c55-ba32-4cffa4ec1a5f_large/cozy-pixel-morning-stockcake.jpg) | CC0-1.0 |
+| k-c-4275958 | Huzurlu Köşeler | Renkli | Orta | Pencere Önünde Buket | Kafesli Pencere | 80×80 | 6.400 | 22 | 1582 | 15.8 |  | [StockCake 4275958](https://images.stockcake.com/public/e/0/c/e0ca6749-1ab4-4e94-9522-7e428a952d3c_large/pixelated-flower-bouquet-stockcake.jpg) | CC0-1.0 |
+| k-m-5400391 | Huzurlu Köşeler | Siyah-beyaz | Zor | Mum ve Açık Kitap | Yağmurlu Masa | 160×90 | 14.400 | 8 | 374 | 1.5 |  | [StockCake 5400391](https://images.stockcake.com/public/e/8/3/e8372de4-4608-44bd-9c49-315015626c37_large/rainy-candlelit-reading-stockcake.jpg) | CC0-1.0 |
+| k-m-3471655 | Huzurlu Köşeler | Siyah-beyaz | Orta | Gece Yazısı | Eski Sayfalar | 107×60 | 6.420 | 8 | 403 | 3.2 | gama=1.6 | [StockCake 3471655](https://images.stockcake.com/public/f/0/b/f0b7891f-05cc-42fb-a979-9b6523f6d359_large/scholar-s-midnight-workspace-stockcake.jpg) | CC0-1.0 |
+| k-m-5361845 | Huzurlu Köşeler | Siyah-beyaz | Kolay | Hilal ve Fincan | Gece Molası | 60×60 | 3.600 | 6 | 187 | 2.1 |  | [StockCake 5361845](https://images.stockcake.com/public/8/d/5/8d5a9d34-8b04-4097-8435-d001088d98c3_large/cozy-pixel-coffee-stockcake.jpg) | CC0-1.0 |
+| k-m-3825191 | Huzurlu Köşeler | Siyah-beyaz | Kolay | Gece Kahvesi | Lacivert Gökyüzü | 60×60 | 3.600 | 6 | 275 | 3.3 |  | [StockCake 3825191](https://images.stockcake.com/public/d/a/f/dafa1f20-51c6-40c8-962b-ea138f6aac00_large/cozy-pixel-nights-stockcake.jpg) | CC0-1.0 |
+| k-m-4256944 | Huzurlu Köşeler | Siyah-beyaz | Çok Kolay | Buharlı Fincan | Küçük Bir Masa | 40×40 | 1.600 | 6 | 153 | 5.1 |  | [StockCake 4256944](https://images.stockcake.com/public/2/7/d/27d8976e-e54e-4d6c-92ea-25b686bd9e4a_large/cozy-pixel-brew-stockcake.jpg) | CC0-1.0 |
+| k-m-3216225 | Huzurlu Köşeler | Siyah-beyaz | Uzman | Güneşli Mutfak Köşesi | Sabah Telaşı | 150×267 | 40.050 | 10 | 4207 | 6.3 |  | [StockCake 3216225](https://stockcake.com/i/sunlit-kitchen-corner_3216225_1617430) | CC0-1.0 |
+| k-m-5135687 | Huzurlu Köşeler | Siyah-beyaz | Uzman | Cam Çatılı Bahçe | Yeşil Katlar | 150×268 | 40.200 | 10 | 10159 | 15.3 |  | [StockCake 5135687](https://stockcake.com/i/pixel-garden-atrium_5135687_2130691) | CC0-1.0 |
+| k-m-3382147 | Huzurlu Köşeler | Siyah-beyaz | Orta | Masa Lambası | Gece Çalışması | 60×107 | 6.420 | 8 | 489 | 3.9 |  | [StockCake 3382147](https://images.stockcake.com/public/a/a/9/aa974c5e-c3cc-4818-ba96-d29f22dbda57_large/midnight-study-vibes-stockcake.jpg) | CC0-1.0 |
+| k-m-4554981 | Huzurlu Köşeler | Siyah-beyaz | Zor | Sayfalardaki Işık | Uçuşan Kıvılcımlar | 91×159 | 14.469 | 8 | 674 | 2.2 | gama=1.6 | [StockCake 4554981](https://images.stockcake.com/public/c/c/4/cc4ee98d-1b61-4867-8299-150cd29179f0_large/magical-reading-moment-stockcake.jpg) | CC0-1.0 |
+| k-c-2123919 | Hayal Dünyası | Renkli | Kolay | Hilalde Uyuyan Kedi | Yıldızların Arası | 45×79 | 3.555 | 15 | 336 | 6.9 |  | [StockCake 2123919](https://images.stockcake.com/public/f/1/9/f19b64d0-5f95-4d01-8f4b-5f4da72a2a25_large/moonlit-cat-nap-stockcake.jpg) | CC0-1.0 |
+| k-c-2154158 | Hayal Dünyası | Renkli | Orta | Gün Batımında Kule | Altın Gökyüzü | 80×80 | 6.400 | 20 | 444 | 3.8 |  | [StockCake 2154158](https://images.stockcake.com/public/9/a/e/9ae0ed65-373c-43d4-8e54-334ed62e0489_large/sunset-castle-silhouette-stockcake.jpg) | CC0-1.0 |
+| k-c-4404631 | Hayal Dünyası | Renkli | Zor | Mantarlı Orman | Yeşil Işık | 159×91 | 14.469 | 30 | 3876 | 15.3 |  | [StockCake 4404631](https://images.stockcake.com/public/d/e/f/def7e4e9-2ee7-4664-831b-c96daa2545ef_large/enchanted-forest-glow-stockcake.jpg) | CC0-1.0 |
+| k-c-4218829 | Hayal Dünyası | Renkli | Uzman | Büyülü Göl Kıyısı | Parıltılı Su | 265×151 | 40.015 | 40 | 8342 | 11.9 |  | [StockCake 4218829](https://images.stockcake.com/public/3/5/f/35fd893c-d64d-4d8b-a348-000f366abcc1_large/enchanted-forest-glade-stockcake.jpg) | CC0-1.0 |
+| k-c-2526748 | Hayal Dünyası | Renkli | Zor | Bulutlardaki Köy | Pamuk Ufuk | 159×91 | 14.469 | 29 | 2015 | 8.2 |  | [StockCake 2526748](https://images.stockcake.com/public/c/9/6/c96b9596-7c1c-4f2c-bb0a-d45a4c5f04e1_large/floating-island-paradise-stockcake.jpg) | CC0-1.0 |
+| k-c-3012030 | Hayal Dünyası | Renkli | Orta | Uçan Şato | Mavi Rüya | 107×60 | 6.420 | 21 | 403 | 3.5 |  | [StockCake 3012030](https://images.stockcake.com/public/9/6/c/96c7e68d-8bad-4685-b819-1193c0b5e173_large/floating-fantasy-kingdom-stockcake.jpg) | CC0-1.0 |
+| k-c-4626616 | Hayal Dünyası | Renkli | Usta | Masal Adaları | Pembe Bulutlar | 300×300 | 90.000 | 53 | 19578 | 14.0 |  | [StockCake 4626616](https://images.stockcake.com/public/2/d/c/2dccd245-0263-4d86-9f42-46c718f222e0_large/enchanted-pixel-paradise-stockcake.jpg) | CC0-1.0 |
+| k-c-5246882 | Hayal Dünyası | Renkli | Uzman | Meşe Palamudu Evi | Sonbahar Masalı | 149×267 | 39.783 | 36 | 10056 | 15.3 |  | [StockCake 5246882](https://images.stockcake.com/public/b/2/0/b20d57c8-fb51-4ad6-a7af-5ff6263690dd_large/giant-autumn-acorn-stockcake.jpg) | CC0-1.0 |
+| k-c-3251079 | Hayal Dünyası | Renkli | Ekstrem | Gökyüzü Krallığı | Altın Köprüler | 400×300 | 120.000 | 72 | 23441 | 9.4 |  | [StockCake 3251079](https://images.stockcake.com/public/1/4/7/1478a60f-01f8-4e03-9df2-1cfdd3586c96_large/floating-pixel-kingdom-stockcake.jpg) | CC0-1.0 |
+| k-c-3600043 | Hayal Dünyası | Renkli | Zor | Kristal Patika | Gizli Yol | 160×90 | 14.400 | 29 | 3549 | 14.8 |  | [StockCake 3600043](https://images.stockcake.com/public/0/e/b/0eb25046-7f44-4b03-b85f-318d6882863b_large/enchanted-forest-sanctuary-stockcake.jpg) | CC0-1.0 |
+| k-m-2698618 | Hayal Dünyası | Siyah-beyaz | Orta | Ay ve Kule | Işıklı Patika | 61×106 | 6.466 | 8 | 331 | 3.1 |  | [StockCake 2698618](https://images.stockcake.com/public/9/5/5/95561ee8-40c5-47fe-99a7-6d89f763f599_large/moonlit-enchanted-tower-stockcake.jpg) | CC0-1.0 |
+| k-m-1887723 | Hayal Dünyası | Siyah-beyaz | Kolay | Mor Sisli Şato | Sisin İçinde | 60×60 | 3.600 | 6 | 129 | 2.0 |  | [StockCake 1887723](https://images.stockcake.com/public/3/3/4/33495914-1b10-4a9e-bce9-62dea89a160b_large/mystical-castle-silhouette-stockcake.jpg) | CC0-1.0 |
+| k-m-2215935 | Hayal Dünyası | Siyah-beyaz | Zor | Gece Yarısı Kuleleri | Eğri Dallar | 91×159 | 14.469 | 8 | 667 | 2.5 |  | [StockCake 2215935](https://images.stockcake.com/public/2/7/9/2794789d-bcdc-4178-b439-e2a0814b7e8d_large/midnight-gothic-spires-stockcake.jpg) | CC0-1.0 |
+| k-m-2555581 | Hayal Dünyası | Siyah-beyaz | Orta | Işıklı Pencereler | Akşam Silueti | 80×80 | 6.400 | 8 | 277 | 2.0 |  | [StockCake 2555581](https://images.stockcake.com/public/8/4/9/849fad6c-4138-4675-aff2-3d9dbcf679a3_large/mysterious-castle-silhouette-stockcake.jpg) | CC0-1.0 |
+| k-m-3529847 | Hayal Dünyası | Siyah-beyaz | Uzman | Bulutlu Kale | Fırtına Öncesi | 266×150 | 39.900 | 10 | 2885 | 4.2 |  | [StockCake 3529847](https://images.stockcake.com/public/a/f/5/af5d4b38-2d3b-49f9-b348-9c5b7f37a476_large/towering-gothic-fortress-stockcake.jpg) | CC0-1.0 |
+| k-m-3699150 | Hayal Dünyası | Siyah-beyaz | Zor | Dev Ay | Turkuaz Gece | 120×120 | 14.400 | 8 | 1291 | 5.0 |  | [StockCake 3699150](https://images.stockcake.com/public/1/e/c/1ec4f200-89f4-48c3-afc8-cbc7d6e46f36_large/moonlit-castle-magic-stockcake.jpg) | CC0-1.0 |
+| k-m-3497716 | Hayal Dünyası | Siyah-beyaz | Usta | Ağaç Ev Köyü | Dallarda Bir Dünya | 300×300 | 90.000 | 10 | 7786 | 4.2 |  | [StockCake 3497716](https://stockcake.com/i/pixel-tree-paradise_3497716_1693155) | CC0-1.0 |
+| k-m-2604493 | Hayal Dünyası | Siyah-beyaz | Zor | Kutup Işığı Adaları | Süzülen Topraklar | 160×90 | 14.400 | 8 | 628 | 1.9 | cubuk-kirp | [StockCake 2604493](https://images.stockcake.com/public/5/4/e/54ebb105-87f2-4a31-9fd7-0225a3c5b5c8_large/twilight-aurora-portal-stockcake.jpg) | CC0-1.0 |
+| k-m-2468025 | Hayal Dünyası | Siyah-beyaz | Çok Kolay | Aydaki Kedi | Tatlı Uyku | 53×30 | 1.590 | 6 | 124 | 4.9 | cubuk-kirp | [StockCake 2468025](https://images.stockcake.com/public/3/f/d/3fd4b37b-45c9-4f04-994a-b2951863649e_large/lunar-cat-nap-stockcake.jpg) | CC0-1.0 |
+
+## Önceki sürümlerden gelen 11 eser (kimlik ve hücreler değişmedi; yalnız zorluk etiketi yeni ölçeğe göre)
+
+| Şablon | Kategori | Tür | Seviye | Başlık | Izgara | Hücre | Renk/sembol | Kaynak |
+|---|---|---|---|---|---|---|---|---|
+| c-gunbatimi-daglar | Doğa ve Manzara | Renkli | Kolay | Dağlarda Gün Batımı | 48×36 | 1.728 | 16 | Renkli Anlar özgün illüstrasyon |
+| c-balonlar | Doğa ve Manzara | Renkli | Kolay | Sıcak Hava Balonları | 33×44 | 1.452 | 15 | Renkli Anlar özgün illüstrasyon |
+| c-pencerede-kahve | Huzurlu Köşeler | Renkli | Kolay | Pencere Kenarında Kahve | 44×44 | 1.936 | 17 | Renkli Anlar özgün illüstrasyon |
+| c-deniz-feneri | Doğa ve Manzara | Renkli | Kolay | Alacakaranlıkta Deniz Feneri | 36×48 | 1.728 | 16 | Renkli Anlar özgün illüstrasyon |
+| c-gunbatiminda-iki-kisi | Romantik Anlar | Renkli | Çok Kolay | Gün Batımında İki Kişi | 40×40 | 1.600 | 12 | Renkli Anlar özgün illüstrasyon |
+| c-uyuyan-kedi | Minik Dostlar | Renkli | Çok Kolay | Mışıl Mışıl Kedi | 40×32 | 1.280 | 13 | Renkli Anlar özgün illüstrasyon |
+| m-uyuyan-kedi | Minik Dostlar | Siyah-beyaz | Kolay | Mışıl Mışıl Kedi | 56×45 | 2.520 | 6 | Renkli Anlar özgün illüstrasyon |
+| m-ay-isigi | Hayal Dünyası | Siyah-beyaz | Orta | Ay Işığı | 56×56 | 3.136 | 6 | Renkli Anlar özgün illüstrasyon |
+| m-baykus | Minik Dostlar | Siyah-beyaz | Orta | Gece Bekçisi Baykuş | 47×56 | 2.632 | 6 | Renkli Anlar özgün illüstrasyon |
+| m-gul | Doğa ve Manzara | Siyah-beyaz | Orta | Tek Gül | 47×56 | 2.632 | 6 | Renkli Anlar özgün illüstrasyon |
+| m-fincan-mum | Huzurlu Köşeler | Siyah-beyaz | Orta | Kahve ve Mum Işığı | 56×47 | 2.632 | 8 | Renkli Anlar özgün illüstrasyon |

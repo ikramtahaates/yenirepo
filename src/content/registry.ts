@@ -1,12 +1,29 @@
 /**
- * İçerik kayıt defteri: yerleşik şablonlar (derleme zamanında üretilen JSON)
- * + cihazda eklenen özel şablonlar (IndexedDB).
+ * İçerik kayıt defteri:
+ *  - eski yerleşik şablonlar (templates.json, hücreleriyle birlikte; v0.1–v0.3)
+ *  - v0.4.0 koleksiyonu: catalog.json yalnız üst bilgi taşır (cells boş, lazy: true);
+ *    hücreler koleksiyon/<id>.json dosyasından gerektiğinde yüklenir (çevrimdışı önbellekte)
+ *  - cihazda eklenen özel şablonlar (IndexedDB)
  */
 import builtIn from './generated/templates.json';
-import type { GameKind, Template } from '../core/types';
+import catalog from './generated/catalog.json';
+import type { Difficulty, GameKind, Template } from '../core/types';
 import { customTemplates } from '../storage/db';
 
-const BUILT_IN = builtIn as Template[];
+/**
+ * v0.4.0 zorluk ölçeği (hücre sayısı + renk sayısı + hücre dağılımı) eski 11 yerleşik eseri yeniden
+ * sınıflandırır. Yalnız üst bilgi değişir: kimlikler, hücreler ve kayıtlar aynı kalır.
+ */
+export const LEGACY_DIFFICULTY: Record<string, Difficulty> = {
+  'c-gunbatiminda-iki-kisi': 'cok-kolay', 'c-uyuyan-kedi': 'cok-kolay',
+  'c-balonlar': 'kolay', 'c-pencerede-kahve': 'kolay', 'c-deniz-feneri': 'kolay', 'c-gunbatimi-daglar': 'kolay', 'm-uyuyan-kedi': 'kolay',
+  'm-ay-isigi': 'orta', 'm-baykus': 'orta', 'm-gul': 'orta', 'm-fincan-mum': 'orta',
+};
+
+const BUILT_IN = [
+  ...(builtIn as Template[]).map((t) => (LEGACY_DIFFICULTY[t.id] ? { ...t, difficulty: LEGACY_DIFFICULTY[t.id] } : t)),
+  ...(catalog as Template[]),
+];
 let custom: Template[] = [];
 
 export async function loadCustom() {
@@ -22,8 +39,41 @@ export function templatesOf(kind: GameKind): Template[] {
   return allTemplates().filter((t) => t.kind === kind);
 }
 
+/** Üst bilgi (koleksiyon şablonlarında hücreler henüz yüklenmemiş olabilir). */
 export function templateById(id: string): Template | undefined {
   return allTemplates().find((t) => t.id === id);
+}
+
+// ---------------------------------------------------------------------------
+// Gerektiğinde yükleme (bellek sınırlı: en son kullanılan 24 şablon tutulur)
+
+const LOADED = new Map<string, Template>();
+const LIMIT = 24;
+const inflight = new Map<string, Promise<Template>>();
+
+export function isLoaded(t: Template): boolean {
+  return !t.lazy || LOADED.has(t.id);
+}
+
+/** Hücreleriyle tam şablon. Koleksiyon şablonu ise dosyadan yüklenir (önbellekten, çevrimdışı da). */
+export async function ensureTemplate(t: Template): Promise<Template> {
+  if (!t.lazy) return t;
+  const hit = LOADED.get(t.id);
+  if (hit) { LOADED.delete(t.id); LOADED.set(t.id, hit); return hit; }
+  let p = inflight.get(t.id);
+  if (!p) {
+    p = (async () => {
+      const r = await fetch(`koleksiyon/${encodeURIComponent(t.id)}.json`);
+      if (!r.ok) throw new Error(`Boyama yüklenemedi (${r.status})`);
+      const data = (await r.json()) as { cells: string };
+      const full: Template = { ...t, cells: data.cells, lazy: false };
+      LOADED.set(t.id, full);
+      while (LOADED.size > LIMIT) LOADED.delete(LOADED.keys().next().value!);
+      return full;
+    })().finally(() => inflight.delete(t.id));
+    inflight.set(t.id, p);
+  }
+  return p;
 }
 
 /** Günün boyaması: tarihe göre belirlenimci seçim (her gün aynı cihazda aynı sonuç). */
