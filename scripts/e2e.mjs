@@ -34,8 +34,16 @@ async function cellPoint(page, i) {
   }, i);
 }
 
+// GERÇEKÇİ PARMAK: iOS'ta PointerEvent.width/height temas yarıçapından gelir ve gerçek parmakta
+// ~40–70 px olur. v0.2.0 testleri 4 px yarıçap kullandığı için avuç içi filtresinin parmakları
+// yok saydığı hatayı yakalayamamıştı. Artık tüm dokunuşlar 22–30 px yarıçapla gönderilir.
+const FINGER_R = [26, 22, 30, 24];
 async function touch(cdp, type, points) {
-  await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, k) => ({ x: p.x, y: p.y, id: k, radiusX: 4, radiusY: 4, force: 1 })) });
+  await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, k) => ({ x: p.x, y: p.y, id: k, radiusX: FINGER_R[k % 4], radiusY: FINGER_R[(k + 1) % 4], force: 1 })) });
+}
+async function tap(cdp, p) {
+  await touch(cdp, 'touchStart', [p]);
+  await touch(cdp, 'touchEnd', []);
 }
 
 // ---------------------------------------------------------------------------
@@ -57,6 +65,23 @@ async function touch(cdp, type, points) {
   check('Renkli dünyada 6 boyama', (await page.locator('.tcard').count()) === 6, String(await page.locator('.tcard').count()));
   check('Başlıklar sürprizi bozmuyor', (await page.locator('.tcard b', { hasText: 'Gizemli Resim' }).count()) === 6);
 
+  // Açılıştan HEMEN sonra dokunma (v0.2.0'da açılış ekranı ~0,5 sn dokunuşları yutuyordu)
+  {
+    const p2 = await ctx.newPage();
+    await p2.goto(`${BASE}/#/boya/c-balonlar`);
+    await p2.waitForFunction(() => window.__paintSession);
+    const cdp2 = await ctx.newCDPSession(p2);
+    const pt = await p2.evaluate(() => {
+      const s = window.__paintSession, b = s.board, vp = s.renderer.vp, r = s.renderer.canvas.getBoundingClientRect();
+      const i = b.cells.findIndex((v) => v === s.renderer.selected);
+      return { x: r.left + vp.tx + (i % b.w + 0.5) * vp.scale, y: r.top + vp.ty + (Math.floor(i / b.w) + 0.5) * vp.scale };
+    });
+    await tap(cdp2, pt);
+    check('Açılıştan hemen sonra dokunma boyuyor (açılış ekranı engellemiyor)', (await p2.evaluate(() => window.__paintSession.board.paintedCount)) === 1);
+    await p2.evaluate(() => window.__paintSession.undo());
+    await p2.evaluate(() => window.__paintSession.flush());
+    await p2.close();
+  }
   await page.goto(`${BASE}/#/boya/c-uyuyan-kedi`);
   await page.waitForFunction(() => window.__paintSession);
   await page.waitForTimeout(500);
@@ -92,12 +117,12 @@ async function touch(cdp, type, points) {
     return { right, wrong, sel };
   });
   const p0 = await cellPoint(page, target.wrong[0]);
-  await page.touchscreen.tap(p0.x, p0.y);
+  await tap(cdp, p0);
   await page.waitForTimeout(100);
   check('Yanlış renk hücreyi boyamıyor', (await state(page)).painted === 0);
 
   const p1 = await cellPoint(page, target.right[0]);
-  await page.touchscreen.tap(p1.x, p1.y);
+  await tap(cdp, p1);
   await page.waitForTimeout(100);
   check('Doğru renk dokunarak boyanıyor', (await state(page)).painted === 1);
 
@@ -125,6 +150,50 @@ async function touch(cdp, type, points) {
     check('Geri alma son darbeyi geri alıyor', (await state(page)).painted === 1, `boyanan=${(await state(page)).painted}`);
   } else check('Sürükleme testi için uygun satır', false);
 
+  // --- v0.2.1 regresyon: gerçek iPhone dokunma hataları ---
+  // (1) Kayıp pointerup: tarayıcı bir parmağın kalktığını bildirmese bile sonraki dokunuş boyar
+  await page.evaluate(() => {
+    const c = document.querySelector('canvas');
+    c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900, pointerType: 'touch', isPrimary: true, clientX: 30, clientY: 200, width: 60, height: 60, bubbles: true }));
+  });
+  const before1 = (await state(page)).painted;
+  const run2 = await S(page, (sel) => {
+    const s = window.__paintSession, b = s.board, r = s.renderer.vp.visibleRange();
+    for (let y = r.y0 + 1; y < r.y1; y++) for (let x = r.x0 + 1; x < r.x1; x++) { const i = y * b.w + x; if (b.cells[i] === sel && !b.painted[i]) return i; }
+    return -1;
+  }, target.sel);
+  const cp2 = await cellPoint(page, run2);
+  const topEl = await page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e.tagName + '.' + e.className; }, cp2);
+  await tap(cdp, cp2);
+  const after1 = (await state(page)).painted;
+  check('Kayıp pointerup sonrası dokunuş yine boyuyor', after1 === before1 + 1, `önce=${before1} sonra=${after1} hücre=${run2} hedef=${topEl} ${JSON.stringify(await S(page, () => window.__paintSession.input.debugState))}`);
+  await page.click('[aria-label="Geri al"]');
+
+  // (2) İki parmakla kaydırma (yakınken) — her yöne
+  const v0 = await S(page, () => ({ tx: window.__paintSession.renderer.vp.tx, ty: window.__paintSession.renderer.vp.ty }));
+  const pc0 = (await state(page)).painted;
+  const vpS = page.viewportSize(), mx = vpS.width / 2, my = vpS.height / 2.4;
+  await touch(cdp, 'touchStart', [{ x: mx - 40, y: my }, { x: mx + 40, y: my }]);
+  for (let k = 1; k <= 8; k++) await touch(cdp, 'touchMove', [{ x: mx - 40 - k * 8, y: my + k * 7 }, { x: mx + 40 - k * 8, y: my + k * 7 }]);
+  await touch(cdp, 'touchEnd', []);
+  const v1 = await S(page, () => ({ tx: window.__paintSession.renderer.vp.tx, ty: window.__paintSession.renderer.vp.ty }));
+  check('İki parmakla kaydırma (sola-aşağı)', v1.tx < v0.tx - 30 && v1.ty > v0.ty - 1 + 30, `Δx=${(v1.tx - v0.tx).toFixed(0)} Δy=${(v1.ty - v0.ty).toFixed(0)}`);
+  check('İki parmakla kaydırma boya bırakmıyor', (await state(page)).painted === pc0);
+
+  // (3) El (kaydırma) modu: tek parmak resmi taşır, boyamaz
+  await page.click('[aria-label="Kaydırma modu"]');
+  const v2 = await S(page, () => window.__paintSession.renderer.vp.tx);
+  const pc1 = (await state(page)).painted;
+  await touch(cdp, 'touchStart', [{ x: mx, y: my }]);
+  for (let k = 1; k <= 6; k++) await touch(cdp, 'touchMove', [{ x: mx + k * 12, y: my }]);
+  await touch(cdp, 'touchEnd', []);
+  const v3 = await S(page, () => window.__paintSession.renderer.vp.tx);
+  check('El modunda tek parmakla kaydırma', v3 > v2 + 50, `Δx=${(v3 - v2).toFixed(0)}`);
+  check('El modunda dokunuş boyamıyor', (await state(page)).painted === pc1);
+  await page.screenshot({ path: `${SHOTS}/iphone-el-modu.png` });
+  await page.click('[aria-label^="Kaydırma modu açık"]');
+  check('El modu kapanınca tek parmak yine boyuyor', !(await state(page)).panMode);
+
   // İpucu
   await page.click('[aria-label="İpucu"]');
   await page.waitForTimeout(700);
@@ -132,10 +201,11 @@ async function touch(cdp, type, points) {
   check('İpucu kamerayı yakınlaştırıyor', (await state(page)).scale >= 29);
 
   // Kaydet ve yeniden aç
+  const paintedBeforeReload = (await state(page)).painted;
   await S(page, () => window.__paintSession.flush());
   await page.reload();
   await page.waitForFunction(() => window.__paintSession);
-  check('Kapatıp açınca ilerleme korunuyor', (await state(page)).painted === 1);
+  check('Kapatıp açınca ilerleme korunuyor', paintedBeforeReload > 0 && (await state(page)).painted === paintedBeforeReload, `${paintedBeforeReload} hücre`);
 
   // Neredeyse tamamla: kalan hücrelerin tümünü (birini hariç) motor üzerinden boya
   await S(page, () => {
@@ -156,7 +226,7 @@ async function touch(cdp, type, points) {
   await S(page, (i) => { const s = window.__paintSession, vp = s.renderer.vp; const t = vp.centerOn(i % s.board.w, Math.floor(i / s.board.w), 30); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); s.renderer.invalidate(); }, last);
   await page.waitForTimeout(100);
   const pl = await cellPoint(page, last);
-  await page.touchscreen.tap(pl.x, pl.y);
+  await tap(cdp, pl);
   await page.waitForSelector('.modal', { timeout: 3000 });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${SHOTS}/iphone-tamamlandi.png` });
@@ -178,6 +248,29 @@ async function touch(cdp, type, points) {
   await page.waitForSelector('.worlds');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/iphone-ana-ekran-ilerleme.png`, fullPage: true });
+
+  // Monokrom, telefon: gerçek boyutlu parmakla dokunarak sembol yerleştirme + kıstırma
+  await page.goto(`${BASE}/#/boya/m-baykus`);
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.template.id === 'm-baykus');
+  await page.waitForTimeout(300);
+  check('Monokrom telefonda varsayılan: Dokun', (await state(page)).inputMode === 'tap');
+  {
+    const vpM = page.viewportSize(), cx = vpM.width / 2, cy = vpM.height / 2.4;
+    const sm0 = (await state(page)).scale;
+    await touch(cdp, 'touchStart', [{ x: cx - 30, y: cy }, { x: cx + 30, y: cy }]);
+    for (let k = 1; k <= 8; k++) await touch(cdp, 'touchMove', [{ x: cx - 30 - k * 12, y: cy }, { x: cx + 30 + k * 12, y: cy }]);
+    await touch(cdp, 'touchEnd', []);
+    check('Monokrom: iki parmakla yakınlaştırma', (await state(page)).scale > sm0 * 2 && (await state(page)).painted === 0);
+    const mi = await S(page, () => {
+      const s = window.__paintSession, b = s.board, r = s.renderer.vp.visibleRange();
+      const mid = Math.floor((r.y0 + r.y1) / 2) * b.w + Math.floor((r.x0 + r.x1) / 2);
+      s.select(b.cells[mid]);
+      return mid;
+    });
+    await tap(cdp, await cellPoint(page, mi));
+    check('Monokrom: gerçek boyutlu parmakla dokununca sembol yerleşiyor', (await state(page)).painted === 1);
+    await page.click('[aria-label="Geri al"]');
+  }
 
   // Koyu tema
   await page.goto(`${BASE}/#/ayarlar`);

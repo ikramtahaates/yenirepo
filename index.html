@@ -20,7 +20,7 @@
       html, body { background: #f8f3ee; }
       @media (prefers-color-scheme: dark) { html, body { background: #1b1720; } }
       #splash { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; background: inherit; transition: opacity .45s ease, visibility .45s; }
-      #splash.gone { opacity: 0; visibility: hidden; }
+      #splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
       #splash svg { width: 84px; height: 84px; animation: breathe 1.6s ease-in-out infinite; }
       @keyframes breathe { 50% { transform: scale(1.06); } }
     </style>

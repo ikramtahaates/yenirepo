@@ -1,6 +1,6 @@
 # Proje durumu
 
-**Sürüm:** 0.2.0 (dal `claude/akilli-boyama-motoru`) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %45
+**Sürüm:** 0.2.1 (dal `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %45
 
 v0.1.0 korunuyor: `claude/surum-v0.1.0` dalı (etiket bu oturumdan GitHub'a gönderilemedi; yerel `v0.1.0` etiketi mevcut).
 

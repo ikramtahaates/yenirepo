@@ -89,4 +89,18 @@ fırça segmenti 0,04 ms. Tek pahalı adım, hareket bitince numara katmanının
 (yazılımsal Chromium'da ~20 ms, tek kare). Gerçek cihazda takılma görülürse ilk aday bu katmanın
 karolara bölünmesidir.
 
+**K-21 · Avuç içi reddi boyuta değil bağlama dayanır (v0.2.1).** Gerçek iPhone'da PointerEvent
+width/height parmaklar için sıklıkla 44 px'i aşar; boyut tabanlı filtre normal parmakları atıyordu.
+Yeni kural: avuç içi yalnızca kalem kullanılırken anlamlıdır (kalem ekranda veya son 300 ms'de kalktı
+→ tek dokunuş yok sayılır); boyut ancak kalem görülmüşse ve > 120 px ise kullanılır. Telefonda hiçbir
+dokunuş boyutundan dolayı atılmaz.
+
+**K-22 · Tuvali örten katmanlar dokunuş yakalamaz.** Açılış ekranı ve bilgi bildirimleri
+`pointer-events: none`; yalnızca etkileşimli düğmeler dokunuş alır. Yeni bir kaplama eklenirken
+e2e'deki “hedef öğe” kontrolü (elementFromPoint) bu kuralı doğrular.
+
+**K-23 · iOS hareketleri.** Tuval üzerinde dokunma olaylarının varsayılanı engellenir ve sayfa
+genelinde `gesturestart` engellenir. Erişilebilirlik bedeli: metin sayfalarında da iOS sayfa
+yakınlaştırması kapalıdır (uygulamanın kendi yazı boyutları büyük tutulmuştur).
+
 **K-13 · Yayın önerisi: Cloudflare Pages (+ istenirse Cloudflare Access).** Ayrıntı: YAYINLAMA.md.

@@ -11,5 +11,16 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Açılış ekranını kaldır
-requestAnimationFrame(() => document.getElementById('splash')?.classList.add('gone'));
+// Açılış ekranını kaldır: solarken bile dokunuşları engellemesin (pointer-events: none),
+// geçiş bitince DOM'dan tamamen çıkarılsın.
+requestAnimationFrame(() => {
+  const s = document.getElementById('splash');
+  if (!s) return;
+  s.classList.add('gone');
+  setTimeout(() => s.remove(), 600);
+});
+
+// iOS Safari 'user-scalable=no'yu yok sayar: üst çubuk vb. üzerinde kıstırmak tüm
+// sayfayı büyütüp düzeni bozabiliyordu. Uygulama kendi yakınlaştırmasını kullanır.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend'])
+  document.addEventListener(t, (e) => e.preventDefault(), { passive: false });

@@ -1,5 +1,50 @@
 # Test raporu
 
+## v0.2.1 — Gerçek iPhone dokunma hataları
+
+**Birim: 91/91 ✓** (16 yeni giriş testi) · **Uçtan uca: 59/59 ✓** (gerçekçi parmak boyutlarıyla)
+· **PWA güncelleme: 8/8 ✓** (yayındaki v0.2.0 → v0.2.1)
+
+### Kök neden analizi
+Önce hata, düzeltilmemiş v0.2.0 kodunda gerçekçi parmak temas boyutlarıyla yeniden üretildi:
+
+| Temas yarıçapı (PointerEvent.width) | Dokunarak boyama | Kıstırma | İki parmak kaydırma |
+|---|---|---|---|
+| 4 px (8) — eski testlerin kullandığı | ✓ | ✓ | ✓ |
+| 20 px (40) | ✓ | ✓ | ✓ |
+| **25 px (50)** | **✗** | **✗** | **✗** |
+| **35 px (70)** | **✗** | **✗** | **✗** |
+
+Neden: avuç içi filtresi `width > 44 || height > 44` olan her dokunuşu atıyordu. iOS bu değerleri
+parmağın temas yarıçapından üretir; gerçek bir parmak çoğu zaman bu sınırın üzerindedir. Bu tek hata
+bildirilen üç belirtiyi birlikte açıklıyor. Küçük temaslı dokunuşlar ara sıra geçtiği için hata
+“çoğu zaman” görülüyordu. v0.2.1'de aynı tablo tüm satırlarda ✓.
+
+İnceleme sırasında bulunan ek sorunlar (hepsi düzeltildi ve testlendi):
+- Açılış ekranı ~0,5 sn dokunuşları yutuyordu (ölçüm: `elementFromPoint` açılış ekranını döndürüyordu).
+- İlk açılışta 4 sn görünen “internetsiz kullanılabilir” bildirimi tuvalin üst kısmındaki dokunuşları yutuyordu.
+- Kayıp `pointerup` olursa sonraki dokunuşlar ikinci parmak sayılabiliyordu.
+- 4 px hareket eşiği parmak titremesine göre çok düşüktü; iOS sayfa yakınlaştırması ve uzun basma menüsü açıktı.
+
+### Eski testler bu hataları neden yakalayamadı?
+1. **Gerçek dışı girdi:** CDP dokunuşları 4 px yarıçapla (width = 8) gönderiliyordu. Gerçek parmak
+   ~40–70 px. Filtrenin eşiğine hiç yaklaşılmadı. → Artık tüm dokunuşlar 22–30 px yarıçaplı.
+2. **Zamanlama:** testler sayfa açıldıktan sonra bekleyip (ve önce yakınlaştırıp) dokunuyordu; açılış
+   ekranı ve ilk açılış bildirimi bu sürede kayboluyordu. → “Açılıştan hemen sonra dokunma” testi eklendi.
+3. **Yalnızca “mutlu yol” olay dizileri:** iOS'ta görülen kayıp `pointerup`, `pointercancel`, kalem
+   + avuç içi gibi anormal diziler hiç beslenmemişti. → `tests/input.test.ts` bunları doğrudan besler.
+4. **Motor farkı:** emülasyon Chromium (Blink) motoruyla çalışır, iPhone ise WebKit kullanır.
+   `touch-action`, sayfa yakınlaştırması, uzun basma ve olay sıralaması motorlar arasında farklıdır.
+   Bu ortamda WebKit motoru bulunmuyor; bu nedenle **gerçek cihaz testi hâlâ zorunludur**.
+5. **Kapsama boşluğu:** “dokunuş gerçekten tuvale ulaşıyor mu” (hedef öğe) kontrol edilmiyordu.
+   → Kayıp `pointerup` testi artık dokunma noktasındaki öğeyi raporluyor; bildirim sorunu bu sayede bulundu.
+
+### Hâlâ yalnızca gerçek cihazda doğrulanabilecekler
+WebKit'e özgü `touch-action` / hareket davranışı, iOS'un gerçek width/height değerleri, Apple Pencil
+basıncı ve avuç içi, Safari'de kalem basılıyken dokunma olaylarının iletilip iletilmediği (K-17).
+
+---
+
 ## v0.2.0 — Akıllı Manuel Boyama Motoru
 
 **Birim testleri: 75/75 ✓** (31 yeni: `tests/smart.test.ts`, yakınlaştırma aralığı)

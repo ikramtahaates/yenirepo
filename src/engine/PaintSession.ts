@@ -35,6 +35,8 @@ export interface SessionState {
   usingPen: boolean;
   justCompleted: boolean;
   partialCells: number;
+  /** El (kaydırma) modu: tek parmak/kalem resmi taşır, boyamaz. */
+  panMode: boolean;
 }
 
 const SYMBOL_CHARS: Record<string, string> = { dot: '•', slash: '/', backslash: '\\', cross: '×', star: '✳', fill: '■' };
@@ -62,6 +64,7 @@ export class PaintSession {
   private openPieces = new Set<number>();
   private touchedAt = new Map<number, number>();
   private evalTimer = 0;
+  private panMode = false;
   readonly drawable = true;
 
   constructor(canvas: HTMLCanvasElement, template: Template, progress: Progress | undefined, settings: Settings) {
@@ -121,6 +124,7 @@ export class PaintSession {
       hover: (pt) => this.hover(pt),
       viewChanged: () => this.renderer.viewMoved(),
       fingersPanOnly: (penSeen) => this.settings.pencilOnly === 'on' || (this.settings.pencilOnly === 'auto' && penSeen && this.inputMode === 'brush'),
+      panMode: () => this.panMode,
     });
 
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -151,6 +155,7 @@ export class PaintSession {
       usingPen: this.input.usingPen,
       justCompleted: this.justCompleted,
       partialCells: this.board.masks.size + this.board.pending.size,
+      panMode: this.panMode,
     };
   }
 
@@ -199,6 +204,14 @@ export class PaintSession {
   setInputMode(m: InputMode) {
     this.flushPendingEvaluation();
     this.inputMode = m;
+    this.renderer.cursor = null;
+    this.renderer.invalidate();
+    this.emit();
+  }
+
+  /** El (kaydırma) modunu aç/kapat. */
+  setPanMode(on: boolean) {
+    this.panMode = on;
     this.renderer.cursor = null;
     this.renderer.invalidate();
     this.emit();
@@ -339,7 +352,7 @@ export class PaintSession {
   }
 
   private hover(pt: { x: number; y: number } | null) {
-    if (!pt || this.inputMode !== 'brush' || this.board.complete) {
+    if (!pt || this.inputMode !== 'brush' || this.board.complete || this.panMode) {
       if (this.renderer.cursor) { this.renderer.cursor = null; this.renderer.invalidate(); }
       return;
     }
@@ -465,7 +478,7 @@ export class PaintSession {
   };
 
   private onVisibility = () => {
-    if (document.visibilityState === 'hidden') { this.flushPendingEvaluation(); void this.flush(); }
+    if (document.visibilityState === 'hidden') { this.input.reset(); this.flushPendingEvaluation(); void this.flush(); }
     else this.lastActive = performance.now();
   };
 

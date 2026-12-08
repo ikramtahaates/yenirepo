@@ -1,0 +1,108 @@
+// PWA güncelleme testi: eski sürüm (git ref) → yeni sürüm (çalışma dizini).
+// Doğrular: güncelleme bildirimi, "Güncelle" sonrası yeni sürüm, kayıtların korunması,
+// eski önbelleklerin temizlenmesi.
+// Kullanım: node scripts/update-test.mjs <eski-ref> (ör. 3bc7de1)
+import { chromium, devices } from './lib/pw.mjs';
+import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { cpSync, existsSync, readFileSync, rmSync, statSync, symlinkSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+const OLD = process.argv[2] || '3bc7de1';
+const tmp = path.join(os.tmpdir(), 'renkli-update-test');
+rmSync(tmp, { recursive: true, force: true });
+mkdirSync(tmp, { recursive: true });
+const oldDir = path.join(tmp, 'old'), serve = path.join(tmp, 'serve');
+const results = [];
+const check = (n, ok, info = '') => { results.push(ok); console.log(`${ok ? '✅' : '❌'} ${n}${info ? ' — ' + info : ''}`); };
+
+// 1) Eski sürümü derle (aynı node_modules ile)
+execSync(`git worktree add --detach ${oldDir} ${OLD}`, { stdio: 'ignore' });
+symlinkSync(path.resolve('node_modules'), path.join(oldDir, 'node_modules'));
+execSync('npx vite build', { cwd: oldDir, stdio: 'ignore' });
+const oldVer = JSON.parse(readFileSync(path.join(oldDir, 'package.json'))).version;
+const newVer = JSON.parse(readFileSync('package.json')).version;
+cpSync(path.join(oldDir, 'dist'), serve, { recursive: true });
+
+// 2) Basit statik sunucu (Cloudflare _headers ile aynı önbellek politikası)
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const server = createServer((req, res) => {
+  let f = path.join(serve, decodeURIComponent(req.url.split('?')[0]));
+  if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, 'index.html');
+  if (!existsSync(f)) { res.writeHead(404); return res.end(); }
+  const noCache = /sw\.js$|index\.html$|webmanifest$/.test(f);
+  res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Cache-Control': noCache ? 'no-cache' : 'public, max-age=31536000, immutable' });
+  res.end(readFileSync(f));
+}).listen(4180);
+const BASE = 'http://localhost:4180';
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext(devices['iPhone 13']);
+const page = await ctx.newPage();
+try {
+  // 3) Eski sürüm: kur, SW kontrolü al, kayıt oluştur
+  await page.goto(`${BASE}/#/boya/c-deniz-feneri`);
+  await page.waitForFunction(() => window.__paintSession);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession && navigator.serviceWorker.controller);
+  const saved = await page.evaluate(async () => {
+    const s = window.__paintSession, b = s.board, sel = s.renderer.selected;
+    let n = 0;
+    b.beginStroke();
+    for (let i = 0; i < b.cells.length && n < 12; i++) if (b.cells[i] === sel && !b.painted[i]) { b.tryPaint(i, sel); n++; }
+    b.endStroke();
+    // bir hücreyi yarım boya (alt piksel maskesi)
+    const j = b.cells.findIndex((v, i) => v === sel && !b.painted[i]);
+    b.beginStroke(); b.stampSegment(j % b.w + 0.2, Math.floor(j / b.w) + 0.3, 0.2, j % b.w + 0.7, Math.floor(j / b.w) + 0.3, 0.2, sel); b.endStroke();
+    await s.flush();
+    return { painted: b.paintedCount, partial: b.coverageOf(j), j, keys: await caches.keys() };
+  });
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.click('.segmented button:has-text("Koyu")');
+  await page.waitForTimeout(300);
+  const verOld = await page.locator('text=/^\\d+\\.\\d+\\.\\d+ ·/').first().textContent();
+  check(`Eski sürüm çalışıyor (${oldVer})`, verOld.startsWith(oldVer), verOld);
+
+  // 4) Sunucuya yeni sürümü koy (Cloudflare'in dala gönderimden sonra yaptığı gibi)
+  rmSync(serve, { recursive: true, force: true });
+  cpSync('dist', serve, { recursive: true });
+
+  // 5) Uygulamayı yeniden aç: güncelleme bildirimi beklenir
+  await page.goto(`${BASE}/#/`);
+  await page.reload();
+  const banner = await page.waitForSelector('text=Yeni bir sürüm hazır', { timeout: 20000 }).then(() => true, () => false);
+  check('Yeni sürüm bildirimi görünüyor', banner);
+  await page.screenshot({ path: 'docs/screenshots/guncelleme-bildirimi.png' });
+  if (banner) {
+    await Promise.all([page.waitForEvent('load', { timeout: 15000 }).catch(() => null), page.click('text=Güncelle')]);
+    await page.waitForTimeout(800);
+  }
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.waitForTimeout(500);
+  const verNew = await page.locator('text=/^\\d+\\.\\d+\\.\\d+ ·/').first().textContent();
+  check(`Güncelle sonrası yeni sürüm (${newVer})`, verNew.startsWith(newVer), verNew);
+  check('Tema ayarı korundu', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+
+  await page.goto(`${BASE}/#/boya/c-deniz-feneri`);
+  await page.waitForFunction(() => window.__paintSession);
+  const after = await page.evaluate((j) => { const b = window.__paintSession.board; return { painted: b.paintedCount, partial: b.coverageOf(j) }; }, saved.j);
+  check('Boyanmış hücreler korundu', after.painted === saved.painted, `${saved.painted} → ${after.painted}`);
+  check('Yarım boyanmış hücre (maske) korundu', Math.abs(after.partial - saved.partial) < 1e-9, `%${Math.round(saved.partial * 100)}`);
+  const keysNew = await page.evaluate(() => caches.keys());
+  check('Eski önbellek temizlendi, tek precache kaldı', keysNew.filter((k) => k.includes('precache')).length === 1, keysNew.join(', '));
+  // Çevrimdışı yeni sürüm
+  await ctx.setOffline(true);
+  await page.reload();
+  const off = await page.waitForFunction(() => window.__paintSession, null, { timeout: 8000 }).then(() => true, () => false);
+  check('Güncellemeden sonra çevrimdışı çalışıyor', off);
+  await ctx.setOffline(false);
+} finally {
+  await browser.close();
+  server.close();
+  execSync(`git worktree remove --force ${oldDir}`, { stdio: 'ignore' });
+}
+const fail = results.filter((r) => !r).length;
+console.log(`\n${results.length - fail}/${results.length} güncelleme kontrolü başarılı.`);
+process.exit(fail ? 1 : 0);

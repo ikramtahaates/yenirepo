@@ -1,19 +1,29 @@
 /**
  * Dokunma / kalem / fare girişi (Pointer Events) → birleşik "darbe" akışı.
  *
+ * v0.2.1 — gerçek iPhone'da bulunan hataların kök neden düzeltmeleri:
+ *  1. Avuç içi filtresi artık temas boyutuna bakarak PARMAĞI YOK SAYMAZ.
+ *     iOS, PointerEvent.width/height değerini temas yarıçapından üretir ve gerçek
+ *     parmaklar için sıklıkla 44 px'i aşar; eski filtre dokunma, kıstırma ve
+ *     kaydırmanın üçünü birden bozuyordu. Avuç içi yalnızca kalem kullanılırken
+ *     (kalem ekranda veya yeni kalktıysa) ve tek dokunuş için varsayılır.
+ *  2. Kayıp pointerup koruması: iOS bazen pointerup/pointercancel göndermez.
+ *     Yeni bir dokunma dizisinin ilk parmağı (isPrimary) geldiğinde takılı kalmış
+ *     eski parmak kayıtları temizlenir; aksi hâlde her dokunuş "ikinci parmak"
+ *     sanılıp boyama engelleniyordu.
+ *  3. iOS'un kendi kaydırma/yakınlaştırma hareketlerini almaması için tuval üzerinde
+ *     touchstart/touchmove/touchend preventDefault (passive: false) — Pointer
+ *     Events bundan etkilenmez.
+ *  4. Parmak titremesi için hareket eşiği 10 px; yarım darbe iptal penceresi 250 ms.
+ *  5. El (kaydırma) modu: tek parmak / kalem / fare resmi taşır, hiç boyamaz.
+ *
  * Kurallar:
- *  - Kalem (pen) ve sol fare tuşu her zaman darbe başlatır.
- *  - Parmak: "Yalnızca kalem" kapalıysa darbe başlatır; açıksa tek parmak
- *    kaydırır. İki parmak her zaman yakınlaştırma + kaydırmadır.
- *  - İkinci parmak bir darbenin ilk ~160 ms'si içinde (veya ilk parmak henüz
- *    kıpırdamadan) gelirse o darbe GERİ ALINIR ve kıstırma başlar.
- *  - Kalem ekrandayken tek dokunuşlar avuç içi sayılır ve yok sayılır. İki parmak
- *    gelirse kalem darbesi bitirilir ve yakınlaştırma yapılır (tarayıcı bu
- *    dokunuşları iletiyorsa; iPadOS Safari kalem basılıyken dokunmaları
- *    engelleyebilir — bkz. docs/KARARLAR.md K-17).
- *  - Çok büyük temas alanı bildiren dokunuşlar (width/height > 44 px) avuç içi sayılır.
- *  - Kalem havadayken (hover) ve fare için fırça önizlemesi bildirilir.
- *  - Hızlı hareketlerde getCoalescedEvents() ile ara örnekler toplanır.
+ *  - Kalem ve sol fare tuşu darbe başlatır (el modunda kaydırır).
+ *  - Parmak: "Yalnızca kalem" etkinse veya el modunda tek parmak kaydırır; değilse boyar.
+ *  - İki parmak her zaman yakınlaştırma + kaydırmadır; merkez parmakların ortasıdır.
+ *  - İkinci parmak, parmakla başlatılmış darbenin ilk 250 ms'si içinde (veya ilk
+ *    parmak kıpırdamadan) gelirse o darbe geri alınır: kıstırma asla boya bırakmaz.
+ *  - İki parmaktan biri kalkınca kalan parmak kaydırmaya devam eder (boyamaz).
  */
 import type { Viewport } from './Viewport';
 
@@ -27,26 +37,35 @@ export interface InputHandlers {
   strokeRevert(): void;
   hover(pt: { x: number; y: number } | null, pointerType: string): void;
   viewChanged(): void;
-  /** Parmaklar boyama yapmasın mı? (kalem görülmüşse ve ayar 'auto' ise de true) */
+  /** Parmaklar boyamasın mı? (Yalnızca kalem modu) */
   fingersPanOnly(penSeen: boolean): boolean;
+  /** El (kaydırma) modu: tek işaretçi her zaman kaydırır. */
+  panMode(): boolean;
 }
 
-interface Ptr { id: number; type: string; x: number; y: number; sx: number; sy: number; t0: number }
+interface Ptr { id: number; type: string; x: number; y: number; sx: number; sy: number; t0: number; palm: boolean }
 
-const TENTATIVE_MS = 160;
-const PALM_PX = 44;
+export const TENTATIVE_MS = 250;
+const TOUCH_SLOP = 10;
+const PEN_SLOP = 3;
+/** Kalem kalktıktan sonra gelen tek dokunuşun avuç içi sayıldığı süre. */
+const PALM_AFTER_PEN_MS = 300;
+/** Yalnızca kalem kullanılırken: bundan büyük temas kesin avuç içi sayılır. */
+const HUGE_CONTACT_PX = 120;
 
 export class InputController {
   private ptrs = new Map<number, Ptr>();
   private mode: 'idle' | 'stroke' | 'gesture' | 'pan' = 'idle';
   private strokeId = -1;
+  private panId = -1;
   private penSeen = false;
   private penDown = false;
+  private lastPenUp = -Infinity;
   private moved = false;
   private strokeT0 = 0;
-  private gesture: { dist: number; cx: number; cy: number } | null = null;
+  private gesture: { a: number; b: number; dist: number; cx: number; cy: number } | null = null;
   private space = false;
-  /** Son pinch ölçeği (testler/teşhis için). */
+  /** Teşhis: son kıstırma zamanı. */
   lastGestureAt = 0;
 
   constructor(private el: HTMLElement, private vp: Viewport, private h: InputHandlers) {
@@ -58,9 +77,13 @@ export class InputController {
     el.addEventListener('pointerleave', this.leave);
     el.addEventListener('wheel', this.wheel, { passive: false });
     el.addEventListener('contextmenu', prevent);
-    el.addEventListener('gesturestart', prevent as EventListener);
+    // iOS Safari: tuval üzerindeki dokunuşlarda tarayıcının kendi kaydırma,
+    // sayfa yakınlaştırma, çift dokunma ve uzun basma davranışlarını kapat.
+    for (const t of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'gestureend'])
+      el.addEventListener(t, prevent, { passive: false });
     window.addEventListener('keydown', this.key);
     window.addEventListener('keyup', this.key);
+    window.addEventListener('blur', this.reset);
   }
 
   destroy() {
@@ -72,13 +95,20 @@ export class InputController {
     el.removeEventListener('pointerleave', this.leave);
     el.removeEventListener('wheel', this.wheel);
     el.removeEventListener('contextmenu', prevent);
-    el.removeEventListener('gesturestart', prevent as EventListener);
+    for (const t of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'gestureend'])
+      el.removeEventListener(t, prevent);
     window.removeEventListener('keydown', this.key);
     window.removeEventListener('keyup', this.key);
+    window.removeEventListener('blur', this.reset);
   }
 
   get usingPen() {
     return this.penSeen;
+  }
+
+  /** Teşhis/test: etkin işaretçi sayısı ve durum. */
+  get debugState() {
+    return { mode: this.mode, pointers: this.ptrs.size, touches: this.touches().length, penDown: this.penDown };
   }
 
   private local(e: { clientX: number; clientY: number }) {
@@ -88,7 +118,6 @@ export class InputController {
 
   private pt(e: PointerEvent): InputPoint {
     const { x, y } = this.local(e);
-    // Basınç yalnızca kalemde anlamlı; diğerleri için nötr 0.5
     const p = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
     return { x, y, p };
   }
@@ -101,52 +130,72 @@ export class InputController {
     return [...this.ptrs.values()].filter((p) => p.type === 'touch');
   }
 
-  private isPalm(e: PointerEvent) {
-    return e.pointerType === 'touch' && (e.width > PALM_PX || e.height > PALM_PX);
-  }
+  /** Uygulama arka plana geçti vb.: tüm durum sıfırlanır (darbe korunur). */
+  reset = () => {
+    if (this.mode === 'stroke') this.h.strokeEnd(true);
+    this.ptrs.clear();
+    this.mode = 'idle';
+    this.strokeId = this.panId = -1;
+    this.gesture = null;
+    this.penDown = false;
+  };
 
   private down = (e: PointerEvent) => {
-    if (this.isPalm(e)) return;
+    const now = performance.now();
     const { x, y } = this.local(e);
-    if (e.pointerType === 'touch' && this.penDown && this.touches().length === 0) {
-      // Kalem ekranda: tek dokunuş avuç içi sayılır, ama ikinci parmağa hazır ol
-      this.ptrs.set(e.pointerId, { id: e.pointerId, type: 'touch', x, y, sx: x, sy: y, t0: performance.now() });
+
+    if (e.pointerType === 'touch') {
+      // Kayıp pointerup koruması: yeni dokunma dizisinin ilk parmağı → eski parmak kayıtlarını temizle
+      if (e.isPrimary) {
+        for (const p of [...this.ptrs.values()]) if (p.type === 'touch') this.ptrs.delete(p.id);
+        if (this.mode === 'gesture' || (this.mode === 'pan' && this.ptrs.get(this.panId)?.type !== 'pen')) { this.mode = 'idle'; this.gesture = null; }
+        if (this.mode === 'stroke' && !this.ptrs.has(this.strokeId)) { this.h.strokeEnd(true); this.mode = 'idle'; this.strokeId = -1; }
+      }
+      // Avuç içi: yalnızca kalem kullanılırken anlamlıdır
+      const penActive = this.penSeen && (this.penDown || now - this.lastPenUp < PALM_AFTER_PEN_MS);
+      if (this.penSeen && (e.width > HUGE_CONTACT_PX || e.height > HUGE_CONTACT_PX)) return;
+      const palm = penActive && this.touches().length === 0;
+      this.ptrs.set(e.pointerId, { id: e.pointerId, type: 'touch', x, y, sx: x, sy: y, t0: now, palm });
+      try { this.el.setPointerCapture(e.pointerId); } catch { /* iOS dokunuşları zaten örtük yakalar */ }
+
+      const ts = this.touches();
+      if (ts.length >= 2) {
+        // İki parmak: süren parmak darbesini iptal et / kalem darbesini bitir
+        if (this.mode === 'stroke') {
+          const s = this.ptrs.get(this.strokeId);
+          if (s?.type === 'touch' && (now - this.strokeT0 < TENTATIVE_MS || !this.moved)) this.h.strokeRevert();
+          else this.h.strokeEnd(true);
+          this.strokeId = -1;
+        }
+        this.beginGesture();
+        return;
+      }
+      if (palm) return; // kalem ekrandayken tek dokunuş: ikinci parmak gelirse kıstırma olur
+      if (this.mode === 'stroke') return; // kalem/fare darbesi sürüyor
+      if (this.h.panMode() || this.h.fingersPanOnly(this.penSeen)) { this.beginPan(e.pointerId); return; }
+      this.beginStroke(e);
       return;
     }
+
     try { this.el.setPointerCapture(e.pointerId); } catch { /* yok say */ }
-    this.ptrs.set(e.pointerId, { id: e.pointerId, type: e.pointerType, x, y, sx: x, sy: y, t0: performance.now() });
+    this.ptrs.set(e.pointerId, { id: e.pointerId, type: e.pointerType, x, y, sx: x, sy: y, t0: now, palm: false });
     this.h.hover(null, e.pointerType);
 
     if (e.pointerType === 'pen') {
       this.penSeen = true;
       this.penDown = true;
       if (this.mode === 'gesture') return;
-      this.begin(e); // kalem önceliklidir (tek parmakla kaydırma sürüyorsa bile)
+      if (this.mode === 'stroke' && this.ptrs.get(this.strokeId)?.type === 'touch') { this.h.strokeEnd(true); }
+      if (this.h.panMode()) { this.beginPan(e.pointerId); return; }
+      this.beginStroke(e); // kalem önceliklidir
       return;
     }
-    if (e.pointerType === 'mouse') {
-      if (e.button === 1 || e.button === 2 || this.space) { this.mode = 'pan'; return; }
-      if (e.button === 0) this.begin(e);
-      return;
-    }
-    // dokunma
-    const n = this.touches().length;
-    if (n >= 2) {
-      if (this.mode === 'stroke') {
-        const strokeIsTouch = this.ptrs.get(this.strokeId)?.type === 'touch';
-        if (strokeIsTouch && (performance.now() - this.strokeT0 < TENTATIVE_MS || !this.moved)) this.h.strokeRevert();
-        else this.h.strokeEnd(true);
-        this.strokeId = -1;
-      }
-      this.beginGesture();
-      return;
-    }
-    if (this.mode === 'stroke') return; // kalem/fare darbesi sürüyor
-    if (this.h.fingersPanOnly(this.penSeen)) { this.mode = 'pan'; return; }
-    this.begin(e);
+    // fare
+    if (e.button === 1 || e.button === 2 || this.space || this.h.panMode()) { this.beginPan(e.pointerId); return; }
+    if (e.button === 0) this.beginStroke(e);
   };
 
-  private begin(e: PointerEvent) {
+  private beginStroke(e: PointerEvent) {
     this.moved = false;
     this.mode = 'stroke';
     this.strokeId = e.pointerId;
@@ -154,18 +203,23 @@ export class InputController {
     this.h.strokeStart(this.pt(e), e.pointerType);
   }
 
+  private beginPan(id: number) {
+    this.mode = 'pan';
+    this.panId = id;
+  }
+
   private beginGesture() {
     const ts = this.touches();
     if (ts.length < 2) return;
     const [a, b] = ts;
     this.mode = 'gesture';
-    this.gesture = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    this.panId = -1;
+    this.gesture = { a: a.id, b: b.id, dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
   }
 
   private move = (e: PointerEvent) => {
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
-      // Kalem havada (hover) veya fare: fırça önizlemesi
       if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) this.h.hover(this.local(e), e.pointerType);
       return;
     }
@@ -173,70 +227,59 @@ export class InputController {
     const prevX = p.x, prevY = p.y;
     p.x = x; p.y = y;
 
-    // Kalem basılıyken gelen tek dokunuş: ikinci parmak gelene kadar bekle
-    if (p.type === 'touch' && this.penDown && this.mode === 'stroke') return;
-
     if (this.mode === 'stroke' && e.pointerId === this.strokeId) {
-      if (Math.hypot(x - p.sx, y - p.sy) > 4) this.moved = true;
+      if (Math.hypot(x - p.sx, y - p.sy) > (p.type === 'touch' ? TOUCH_SLOP : PEN_SLOP)) this.moved = true;
       const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
       const pts = (evs.length ? evs : [e]).map((ce) => this.pt(ce));
       this.h.strokeMove(pts);
-      if (e.pointerType === 'pen' || e.pointerType === 'mouse') this.h.hover(null, e.pointerType);
+      if (p.type !== 'touch') this.h.hover(null, p.type);
       return;
     }
-    if (this.mode === 'pan') {
-      if (p.type === 'pen') return; // kalem asla kaydırmaz
+    if (this.mode === 'pan' && e.pointerId === this.panId) {
       this.vp.pan(x - prevX, y - prevY);
       this.h.viewChanged();
       return;
     }
-    if (this.mode === 'gesture') {
-      const ts = this.touches();
-      if (ts.length < 2 || !this.gesture) return;
-      const [a, b] = ts;
+    if (this.mode === 'gesture' && this.gesture && (e.pointerId === this.gesture.a || e.pointerId === this.gesture.b)) {
+      const a = this.ptrs.get(this.gesture.a), b = this.ptrs.get(this.gesture.b);
+      if (!a || !b) return;
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-      // Merkez parmakların ortasında: önce kaydır, sonra o noktaya göre ölçekle
       this.vp.pan(cx - this.gesture.cx, cy - this.gesture.cy);
-      if (this.gesture.dist > 10) this.vp.zoomAt(dist / this.gesture.dist, cx, cy);
-      this.gesture = { dist, cx, cy };
+      if (this.gesture.dist > 8 && dist > 8) this.vp.zoomAt(dist / this.gesture.dist, cx, cy);
+      this.gesture.dist = dist;
+      this.gesture.cx = cx;
+      this.gesture.cy = cy;
       this.lastGestureAt = performance.now();
       this.h.viewChanged();
-      return;
-    }
-    // Kalem basılıyken iki parmak geldi mi?
-    if (this.penDown && this.touches().length >= 2 && this.mode === 'stroke') {
-      this.h.strokeEnd(true);
-      this.strokeId = -1;
-      this.beginGesture();
     }
   };
 
-  private up = (e: PointerEvent) => {
+  /** Bir işaretçi kalktı / iptal edildi. */
+  private release(e: PointerEvent, cancelled: boolean) {
     const p = this.ptrs.get(e.pointerId);
     if (!p) return;
     this.ptrs.delete(e.pointerId);
-    if (e.pointerType === 'pen') this.penDown = false;
+    if (p.type === 'pen') { this.penDown = false; this.lastPenUp = performance.now(); }
+
     if (this.mode === 'stroke' && e.pointerId === this.strokeId) {
-      this.h.strokeEnd(this.moved);
+      this.h.strokeEnd(cancelled ? true : this.moved);
       this.mode = 'idle';
       this.strokeId = -1;
+    } else if (this.mode === 'pan' && e.pointerId === this.panId) {
+      this.mode = 'idle';
+      this.panId = -1;
     } else if (this.mode === 'gesture') {
-      if (this.touches().length === 0) { this.mode = 'idle'; this.gesture = null; }
-      else if (this.touches().length === 1) this.mode = 'pan';
-    } else if (this.mode === 'pan') {
-      if (this.ptrs.size === 0) this.mode = 'idle';
+      const ts = this.touches();
+      if (ts.length >= 2) this.beginGesture();
+      else if (ts.length === 1) this.beginPan(ts[0].id); // kalan parmak kaydırmaya devam eder, boyamaz
+      else { this.mode = 'idle'; this.gesture = null; }
     }
-    if (this.ptrs.size === 0 && this.mode !== 'stroke') this.mode = 'idle';
-  };
+    if (this.ptrs.size === 0 && this.mode !== 'stroke') { this.mode = 'idle'; this.gesture = null; }
+  }
 
-  private cancel = (e: PointerEvent) => {
-    if (!this.ptrs.has(e.pointerId)) return;
-    if (this.mode === 'stroke' && e.pointerId === this.strokeId) { this.h.strokeEnd(true); this.strokeId = -1; this.mode = 'idle'; }
-    this.ptrs.delete(e.pointerId);
-    if (e.pointerType === 'pen') this.penDown = false;
-    if (this.ptrs.size === 0) this.mode = 'idle';
-  };
+  private up = (e: PointerEvent) => this.release(e, false);
+  private cancel = (e: PointerEvent) => this.release(e, true);
 
   private leave = (e: PointerEvent) => {
     if (e.pointerType !== 'touch') this.h.hover(null, e.pointerType);
@@ -254,5 +297,5 @@ export class InputController {
 }
 
 function prevent(e: Event) {
-  e.preventDefault();
+  if (e.cancelable) e.preventDefault();
 }

@@ -19,7 +19,7 @@ export function Paint({ id }: { id: string }) {
   return <PaintInner key={id} t={t} />;
 }
 
-const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0 };
+const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false };
 
 function PaintInner({ t }: { t: Template }) {
   const { settings, setSettings, refreshProgress, toggleFavorite, favorites } = useApp();
@@ -120,9 +120,16 @@ function PaintInner({ t }: { t: Template }) {
       </div>
 
       <div className="canvas-wrap" ref={wrap}>
-        <canvas ref={canvas} aria-label="Boyama alanı" />
+        <canvas ref={canvas} aria-label="Boyama alanı" className={st.panMode ? 'pan-mode' : ''} />
+        {st.panMode && <div className="pan-hint">Kaydırma modu · tek parmakla resmi taşı</div>}
         {toast && <div className="toast" key={toast.k}>{toast.text}</div>}
         <div className="float-ctrl">
+          {!st.complete && (
+            <button className={'icon-btn' + (st.panMode ? ' on' : '')} onClick={() => session?.setPanMode(!st.panMode)}
+              aria-label={st.panMode ? 'Kaydırma modu açık: tek parmakla resmi taşı' : 'Kaydırma modu'} aria-pressed={st.panMode} title="Kaydırma modu (el)">
+              <Icon name="hand" />
+            </button>
+          )}
           <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
           <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
           <button className="icon-btn" onClick={() => session?.fit()} aria-label="Sığdır"><Icon name="fit" /></button>
@@ -135,7 +142,7 @@ function PaintInner({ t }: { t: Template }) {
             <div className="segmented mode-toggle" role="radiogroup" aria-label="Boyama yöntemi">
               <button className={st.inputMode === 'tap' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'tap'}
                 onClick={() => { session?.setInputMode('tap'); setSettings({ inputMode: 'tap' }); }}>
-                <Icon name="hand" className="" /> Dokun
+                <Icon name="tap" className="" /> Dokun
               </button>
               <button className={st.inputMode === 'brush' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'brush'}
                 onClick={() => { session?.setInputMode('brush'); setSettings({ inputMode: 'brush' }); }}>

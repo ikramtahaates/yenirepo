@@ -1,5 +1,44 @@
 # Değişiklik günlüğü
 
+## 0.2.1 — Gerçek iPhone dokunma hatalarının düzeltmesi
+
+Gerçek iPhone testinde bildirilen üç hata (dokunarak boyama çoğu zaman çalışmıyor, iki parmakla
+yakınlaştırma çalışmıyor, iki parmakla kaydırma çalışmıyor) ve kök nedenleri:
+
+### Düzeltildi
+- **Kök neden — avuç içi filtresi parmakları yok sayıyordu.** Temas genişliği/yüksekliği > 44 px olan
+  her dokunuş avuç içi sayılıp atılıyordu. iOS bu değerleri parmağın temas yarıçapından üretir ve gerçek
+  parmaklarda sıklıkla 44 px'i aşar → tek dokunuş, kıstırma ve kaydırma birlikte bozuluyordu. Avuç içi
+  artık yalnızca kalem kullanılırken (kalem ekrandayken / yeni kalktıysa) ve tek dokunuş için varsayılır;
+  boyut sınırı yalnızca kalem görülmüşse ve > 120 px ise uygulanır.
+- **Açılış ekranı** soluklaşırken ~0,5 sn boyunca tüm dokunuşları yutuyordu → `pointer-events: none`
+  ve geçiş bitince DOM'dan kaldırma.
+- **"Artık internetsiz de kullanılabilir" bildirimi** ilk açılışta 4 sn tuvalin üst kısmını kaplayıp
+  oradaki dokunuşları yutuyordu → bilgi bildirimi artık dokunmaya kapalı (yalnızca “Güncelle” tıklanır).
+- **Kayıp pointerup koruması:** iOS bir parmağın kalktığını bildirmezse takılı kalan kayıt sonraki her
+  dokunuşu “ikinci parmak” sanabiliyordu → yeni dokunma dizisinin ilk parmağı eski kayıtları temizler;
+  uygulama arka plana geçince giriş durumu sıfırlanır.
+- **iOS'un kendi hareketleri:** tuval üzerinde `touchstart/touchmove/touchend/gesture*` varsayılanı
+  engellenir (Pointer Events etkilenmez); sayfa genelinde iOS sayfa yakınlaştırması kapatıldı (iOS
+  `user-scalable=no`'yu yok sayar); uzun basma menüsü (`-webkit-touch-callout`) kapatıldı.
+- **Parmak titremesi:** dokunuş/sürükleme eşiği 4 → 10 px; iki parmak geldiğinde yarım darbenin geri
+  alınma penceresi 160 → 250 ms (kıstırma boya bırakmaz).
+- İki parmaktan biri kalkınca kalan parmak kaydırmaya devam eder (boyamaz); kıstırma parmak kimlikleriyle
+  izlenir (sıra karışmaz); `pointercancel` darbeyi güvenle kapatır.
+- Dokunma alanları: `touch-action: none` yalnızca tuvalde; palet kaydırması `pan-x` / `pan-y`.
+
+### Eklendi (beklenen deneyimin parçası)
+- **El (kaydırma) modu:** tuvalin sağındaki ✋ düğmesi; açıkken tek parmak / kalem resmi taşır, boyamaz.
+  “Dokun” simgesi bu yüzden dokunma noktası simgesiyle değiştirildi.
+
+### Testler
+- `tests/input.test.ts`: 16 olay düzeyi test (gerçek boyutlu parmak, kayıp pointerup, pointercancel,
+  blur, kalem + avuç içi, kalem + iki parmak, el modu, yalnızca kalem).
+- Uçtan uca testler artık gerçekçi parmak temas boyutlarıyla (22–30 px yarıçap) çalışır; açılıştan
+  hemen sonra dokunma, kayıp pointerup, iki parmakla kaydırma, el modu ve monokrom telefon testleri eklendi.
+- `npm run test:update`: yayındaki v0.2.0 → v0.2.1 PWA güncelleme testi (bildirim, yeni sürüm, kayıtların
+  ve yarım hücrelerin korunması, eski önbelleğin temizlenmesi, çevrimdışı).
+
 ## 0.2.0 — Akıllı Manuel Boyama Motoru (Smart Assisted Coloring Engine)
 
 Dal: `claude/akilli-boyama-motoru` · v0.1.0 korunuyor: `claude/surum-v0.1.0` dalı.

@@ -1,8 +1,8 @@
-# Gerçek cihaz test listesi — v0.2.0 (test yayını)
+# Gerçek cihaz test listesi — v0.2.1 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
-görünür (0.2.0).
+görünür (0.2.1).
 
 Hazırlık: siteyi Safari'de aç → **Ana Ekrana Ekle** → uygulamayı ana ekrandaki simgeden aç.
 İlk açılışta internet açıkken “Artık internetsiz de kullanılabilir ✓” bildirimini bekle.
@@ -25,6 +25,14 @@ Hazırlık: siteyi Safari'de aç → **Ana Ekrana Ekle** → uygulamayı ana ekr
 - [ ] B6. Geri al, ipucu, +/−/sığdır düğmeleri tek elle (başparmakla) rahat erişiliyor.
 - [ ] B7. Bir renk bitince ✓ çıkıyor ve sıradaki renge geçiyor.
 - [ ] B8. Uygulamadan çıkıp geri gelince ilerleme duruyor.
+- [ ] B9. **(v0.2.1 düzeltmesi)** Uygulama açılır açılmaz ilk dokunuş boyuyor; art arda 20 dokunuşun hepsi boyuyor.
+- [ ] B10. **(v0.2.1)** İki parmakla kıstırma büyütüyor ve küçültüyor; kıstırma sonrası hiçbir kare boyanmamış.
+- [ ] B11. **(v0.2.1)** Yakınlaştırdıktan sonra iki parmakla resim sağa, sola, yukarı, aşağı taşınıyor.
+- [ ] B12. **(v0.2.1)** İki parmakla taşırken bir parmağı kaldırınca kalan parmak taşımaya devam ediyor, boyamıyor.
+- [ ] B13. **(v0.2.1)** Sağdaki ✋ düğmesi: açıkken tek parmak resmi taşıyor ve boyamıyor; kapatınca tek parmak yine boyuyor.
+- [ ] B14. **(v0.2.1)** Üst çubukta veya palette kıstırma yapınca tüm sayfa büyümüyor.
+- [ ] B15. **(v0.2.1)** Tuvale uzun basınca iOS menüsü / büyüteç çıkmıyor.
+- [ ] B16. Aynı testler Siyah Beyaz Dünya'da da (sembol yerleşiyor, kıstırma ve kaydırma çalışıyor).
 
 ## C. iPad + Apple Pencil — akıllı manuel boyama (renkli)
 - [ ] C1. Boyama açılınca seçici **Boya** konumunda.
@@ -76,9 +84,11 @@ Her sembolü en az 10 kez, farklı hücrelerde dene; kaçında **ilk denemede** 
 - [ ] F4. Bir resmi tamamla: kutlama, kişisel not (varsa), PNG kaydet → Fotoğraflar'a kaydediliyor.
 - [ ] F5. Galeri: tamamlanan resim, tarih ve süre görünüyor.
 
-## G. Güncelleme (ben yeni bir sürüm yayımladığımda)
+## G. Güncelleme (v0.2.0 kurulu cihazda v0.2.1'e geçiş)
 - [ ] G1. Uygulamayı açınca birkaç saniye içinde “Yeni bir sürüm hazır ♡ — Güncelle” çıkıyor.
 - [ ] G2. Güncelle'ye basınca ilerleme, yarım hücreler ve ayarlar korunuyor.
+- [ ] G3. Ayarlar'ın en altında sürüm **0.2.1** yazıyor. (Bildirim gelmezse uygulamayı tamamen kapatıp
+      yeniden aç; yine gelmezse internet açıkken bir dakika bekleyip tekrar dene.)
 
 ## Sonuçları iletirken
 Kısa bir liste yeterli, örneğin:

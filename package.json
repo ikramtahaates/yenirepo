@@ -1,7 +1,7 @@
 {
   "name": "renkli-anlar",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Renkli Anlar — kişiselleştirilmiş, çevrimdışı çalışan sayılarla piksel ve sembol boyama PWA'sı",
   "scripts": {
@@ -15,7 +15,8 @@
     "content:build": "tsx scripts/build-content.ts",
     "content": "npm run content:render && npm run content:build",
     "icons": "node scripts/make-icons.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "test:update": "node scripts/update-test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.1",
