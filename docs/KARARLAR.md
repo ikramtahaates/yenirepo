@@ -197,7 +197,7 @@ bot doğrulaması arkasında; MCP aramasıyla aday toplandı, önizleme dosyalar
 üzerinden indirildi. Tam çözünürlük için oturum gerekiyor ve açılamadı. Kullanım koşulları: rakip
 stok servisi kurmak için toplu derleme ve StockCake'in onayı izlenimi yasak — boyama uygulaması
 stok görsel dağıtmaz; görseller yalnız boyama şablonu olarak (hücre verisi) kullanılır, ham JPEG'ler
-uygulamada yok. 179 aday temaslı sayfalarda gözle elendi (yazı, piksel olmayan, el, kalabalık,
+yayınlanan uygulamada yok (depoda yalnız yeniden üretim için, `content-src/koleksiyon/kaynak/`). 179 aday temaslı sayfalarda gözle elendi (yazı, piksel olmayan, el, kalabalık,
 benzer tekrarlar, bilinen yapılara benzerlik).
 
 **K-15 · Zorluk = hücre hedefi + renk + sembol.** Uzun kenar yerine hücre hedefi (Çok Kolay 1.600,
