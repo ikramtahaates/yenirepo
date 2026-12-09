@@ -4,17 +4,20 @@ import { isLocked } from '../../content/registry';
 import { go } from '../router';
 import { useApp } from '../store';
 import { Icon } from './Icon';
-import { displayTitle, Thumb } from './Thumb';
+import { canGrayPreview, displayTitle, Thumb } from './Thumb';
 
 export function TemplateCard({ t, p, index, wide }: { t: Template; p?: Progress; index?: number; wide?: boolean }) {
   const { favorites } = useApp();
   const locked = isLocked(t);
   const pct = p ? Math.floor((p.paintedCount / Math.max(1, p.total)) * 100) : 0;
+  // v0.6.1: Anı Takvimi mini eserleri gizemsiz — gerçek ad ve soluk gri önizleme
+  const gray = canGrayPreview(t);
+  const title = gray ? t.title : displayTitle(t, p, index);
   return (
-    <button className={'tcard' + (wide ? ' wide' : '')} onClick={() => !locked && go('boya/' + encodeURIComponent(t.id))} aria-label={displayTitle(t, p, index)}>
+    <button className={'tcard' + (wide ? ' wide' : '')} onClick={() => !locked && go('boya/' + encodeURIComponent(t.id))} aria-label={title}>
       <div className="thumb">
-        <Thumb t={t} p={p} />
-        {!p || (t.hidden && !p.completedAt) ? <span className="q" aria-hidden>?</span> : null}
+        <Thumb t={t} p={p} gray={gray} />
+        {!gray && (!p || (t.hidden && !p.completedAt)) ? <span className="q" aria-hidden>?</span> : null}
         {p?.completedAt ? <span className="badge">✓ Bitti</span> : null}
         {favorites.includes(t.id) ? <span className="fav"><Icon name="heart" filled /></span> : null}
         {locked ? (
@@ -27,7 +30,7 @@ export function TemplateCard({ t, p, index, wide }: { t: Template; p?: Progress;
         ) : null}
       </div>
       <div className="meta">
-        <b>{displayTitle(t, p, index)}</b>
+        <b>{title}</b>
         <span>
           {(t.width * t.height).toLocaleString('tr-TR')} hücre · {t.palette.length} {t.kind === 'color' ? 'renk' : 'sembol'}
           {t.difficulty ? ` · ${DIFFICULTY_LABEL[t.difficulty]}` : ''}

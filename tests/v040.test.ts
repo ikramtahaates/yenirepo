@@ -10,7 +10,8 @@ import { pickMystery, statusOf } from '../src/content/pick';
 import { decodeTemplate } from '../src/core/codec';
 import { BLANK, type Progress, type Template } from '../src/core/types';
 
-const ALL = allTemplates();
+// v0.6.1: Anı Takvimi mini eserleri 100 eserlik koleksiyonun dışında
+const ALL = allTemplates().filter((t) => !t.calendarDay);
 const CAT = catalog as Template[];
 const prog = (id: string, painted: number, done = false): Progress =>
   ({ templateId: id, painted: '', paintedCount: painted, total: 100, updatedAt: 1, ...(done ? { completedAt: 2 } : {}) }) as unknown as Progress;

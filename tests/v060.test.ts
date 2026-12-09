@@ -284,10 +284,10 @@ describe('kayıt katmanı: şişmeyen sayaçlar, sekmeler, aktarım, yedek, sıf
     expect((await db.getProgress('c-uyuyan-kedi'))?.paintedCount).toBe(1280); // kayıt değişmez
   });
 
-  it('günün boyaması kaydedilir: aynı gün başka seçim önerilse de değişmez; ertesi gün değişir', async () => {
-    expect(await db.dailyPick('2026-12-08', () => 'a')).toBe('a');
-    expect(await db.dailyPick('2026-12-08', () => 'b')).toBe('a');
-    expect(await db.dailyPick('2026-12-09', (avoid) => (avoid === 'a' ? 'c' : 'x'))).toBe('c');
+  it('günün boyaması kaydedilir: aynı gün başka seçim önerilse de değişmez; ertesi gün değişir (v0.6.1: takvim ataması)', async () => {
+    expect((await db.calendarAssign(['2026-12-08'], () => 'a'))['2026-12-08']).toBe('a');
+    expect((await db.calendarAssign(['2026-12-08'], () => 'b'))['2026-12-08']).toBe('a');
+    expect((await db.calendarAssign(['2026-12-09'], () => 'c'))['2026-12-09']).toBe('c');
   });
 
   it('haftalık hedef kutlaması bir kez; hedefler kapatılabilir', async () => {
@@ -305,9 +305,9 @@ describe('kayıt katmanı: şişmeyen sayaçlar, sekmeler, aktarım, yedek, sıf
 
   it('yedek yeni verileri içerir; geri yükleme sayaçları ikiye katlamaz', async () => {
     await db.saveProgress(prog('c-balonlar', 1452, { completedAt: 5, seconds: 300 }));
-    await db.dailyPick('2026-12-08', () => 'c-balonlar');
+    await db.calendarAssign(['2026-12-08'], () => 'c-balonlar');
     const b = await db.exportBackup(true);
-    expect(Object.keys(b.kv)).toEqual(expect.arrayContaining(['journey', 'daily']));
+    expect(Object.keys(b.kv)).toEqual(expect.arrayContaining(['journey', 'calendar']));
     const before = summarize(await db.getJourney(), '2026-12-08', CAT);
     await db.importBackup(b);
     expect(summarize(await db.getJourney(), '2026-12-08', CAT)).toEqual(before);
@@ -315,12 +315,12 @@ describe('kayıt katmanı: şişmeyen sayaçlar, sekmeler, aktarım, yedek, sıf
 
   it('tam sıfırlama yeni ilerleme verilerini ve başarıları da siler', async () => {
     await db.saveProgress(prog('c-balonlar', 1452, { completedAt: 5 }));
-    await db.dailyPick('2026-12-08', () => 'c-balonlar');
+    await db.calendarAssign(['2026-12-08'], () => 'c-balonlar');
     expect(Object.keys((await db.getJourney()).badges).length).toBeGreaterThan(0);
     await db.resetAllData();
     (await db.db()).close(); db._resetDb();
     expect(await db.kvGet('journey', null)).toBeNull();
-    expect(await db.kvGet('daily', null)).toBeNull();
+    expect(await db.kvGet('calendar', null)).toBeNull();
     const j = await db.getJourney();
     expect([Object.keys(j.badges).length, Object.keys(j.tp).length, Object.keys(j.days).length]).toEqual([0, 0, 0]);
   });

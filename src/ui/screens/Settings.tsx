@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AUTO_FILL_LEVELS, type Settings as S } from '../../core/types';
 import { dataSummary, exportBackup, importBackup, requestPersistence, resetAllData, type DataSummary } from '../../storage/db';
-import { allTemplates } from '../../content/registry';
+import { collectionTemplates } from '../../content/registry';
 import { Icon } from '../components/Icon';
 import { back, go } from '../router';
 import { useApp } from '../store';
@@ -37,7 +37,7 @@ export function Settings() {
   const [summary, setSummary] = useState<DataSummary | null>(null);
   const [word, setWord] = useState('');
   const [resetting, setResetting] = useState(false);
-  const builtIn = allTemplates().filter((t) => !t.custom).length;
+  const builtIn = collectionTemplates().length; // 100 eserlik koleksiyon (Anı Takvimi eserleri ayrıca korunur)
   const WORD = 'SIFIRLA';
   const wordOk = word.trim().toLocaleUpperCase('tr-TR') === WORD;
   const openReset = async () => { setSummary(await dataSummary()); setWord(''); setResetStep(1); };
@@ -207,7 +207,7 @@ export function Settings() {
                 </ul>
                 <p className="muted tiny" style={{ marginTop: 10 }}>Korunanlar:</p>
                 <ul className="reset-list keep">
-                  <li>Yerleşik {builtIn} eser, uygulamanın kendisi ve internetsiz çalışma</li>
+                  <li>Yerleşik {builtIn} eser ve Anı Takvimi eserleri, uygulamanın kendisi ve internetsiz çalışma</li>
                 </ul>
                 <div className="row">
                   <button className="btn soft" onClick={doExport}><Icon name="download" /> Önce yedek al</button>

@@ -76,6 +76,39 @@ export interface Journey {
   dailyDone: string[];
   /** Aktarım zamanı (ms) — eski kayıtlardan. */
   migratedAt?: number;
+  /** v0.6.1 Anı Takvimi aylık madalyaları: ay → kademe → kazanma zamanı (ms). */
+  medals?: Record<string, Partial<Record<MedalTier, number>>>;
+}
+
+/** Aylık madalya kademeleri: bronz 7, gümüş 15, altın 25 gün; özel = ayın bütün eserleri. */
+export type MedalTier = 'bronz' | 'gumus' | 'altin' | 'ozel';
+export const MEDAL_TIERS: { tier: MedalTier; name: string; need: (total: number) => number }[] = [
+  { tier: 'bronz', name: 'Bronz', need: () => 7 },
+  { tier: 'gumus', name: 'Gümüş', need: () => 15 },
+  { tier: 'altin', name: 'Altın', need: () => 25 },
+  { tier: 'ozel', name: 'Özel', need: (total) => total },
+];
+export interface MonthCal { month: string; ids: (string | undefined)[]; total: number }
+
+/** Ayın tamamlanan günlük eserleri: her eser bir kez (aynı gün/eser iki kez sayılmaz). */
+export function monthDone(j: Journey, ids: (string | undefined)[]): number {
+  return new Set(ids.filter((id): id is string => !!id && !!j.tp[id]?.done)).size;
+}
+
+/** Yeni kazanılan aylık madalyalar (her ay her kademe bir kez; eski aylarınki de sonradan kazanılabilir). */
+export function awardMedals(j: Journey, months: MonthCal[], now: number): { month: string; tier: MedalTier }[] {
+  const out: { month: string; tier: MedalTier }[] = [];
+  for (const m of months) {
+    const done = monthDone(j, m.ids);
+    for (const t of MEDAL_TIERS) {
+      const need = t.need(m.total);
+      if (need > 0 && done >= need && !j.medals?.[m.month]?.[t.tier]) {
+        ((j.medals ??= {})[m.month] ??= {})[t.tier] = now;
+        out.push({ month: m.month, tier: t.tier });
+      }
+    }
+  }
+  return out;
 }
 
 export const emptyJourney = (): Journey => ({ v: 1, tp: {}, days: {}, legacySec: 0, badges: {}, goals: { on: false }, goalHits: {}, dailyDone: [] });
@@ -104,6 +137,8 @@ export interface SaveLike {
 export interface JourneyEvents {
   badges: string[];
   goals: (keyof Omit<Goals, 'on'>)[];
+  /** v0.6.1 */
+  medals?: { month: string; tier: MedalTier }[];
 }
 
 // ---- Kayıt → defter --------------------------------------------------------------------------------
@@ -307,6 +342,11 @@ export function mergeJourney(a: Journey | undefined, b: Journey | undefined): Jo
   for (const [id, at] of Object.entries(b.badges)) out.badges[id] = Math.min(out.badges[id] ?? Infinity, at);
   for (const [w, g] of Object.entries(b.goalHits)) out.goalHits[w] = [...new Set([...(out.goalHits[w] ?? []), ...g])];
   out.dailyDone = [...new Set([...out.dailyDone, ...b.dailyDone])];
+  for (const [m, tiers] of Object.entries(b.medals ?? {}))
+    for (const [t, at] of Object.entries(tiers)) {
+      const cur = ((out.medals ??= {})[m] ??= {});
+      cur[t as MedalTier] = Math.min(cur[t as MedalTier] ?? Infinity, at as number);
+    }
   if (!a.goals.on && b.goals.on) out.goals = { ...b.goals };
   return out;
 }

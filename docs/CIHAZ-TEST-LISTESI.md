@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.6.0 (test yayını)
+# Gerçek cihaz test listesi — v0.6.1 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -222,4 +222,16 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
       bildirim okunuyor.
 - [ ] R10 Uçak modunda Yolculuğum ve günün boyaması açılıyor.
 - [ ] R11 Uygulamayı sıfırla: Yolculuğum'da rozet ve seri sıfır.
+
+## S. v0.6.1 — Anı Takvimi
+- [ ] S1 Güncelle: ana ekrandaki günün boyaması dünkü ile aynı (bugün için seçilmiş eser değişmedi).
+- [ ] S2 Anı Takvimi: Aralık · Kış Masalı; bugün kartı belirgin; geçmiş günler gri önizlemeli; gelecek
+      günler sürpriz ve dokunulamıyor.
+- [ ] S3 Mini eserler (16–32 piksel) telefonda net ve kolay boyanıyor; saydam alanlar boyanmıyor;
+      siyah-beyaz minilerde semboller okunuyor.
+- [ ] S4 Geçmiş bir günün eserini bitir: kart renkli ve ✓. 7 gün bitince bronz madalya bildirimi.
+- [ ] S5 Bir günün eserini yarım bırak, ertesi gün aç: yarım iş duruyor, kartında ilerleme çubuğu.
+- [ ] S6 iPad yatay: gün kartları 7 sütun, rahat okunuyor.
+- [ ] S7 Uçak modunda Anı Takvimi açılıyor, eser boyanıyor.
+- [ ] S8 Yolculuğum'da aylık madalyalar görünüyor.
 

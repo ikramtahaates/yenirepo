@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 const CATALOG = JSON.parse(readFileSync('src/content/generated/catalog.json', 'utf8'));
 const CATALOG_TITLES = new Set(CATALOG.map((t) => t.title));
 const LEGACY = JSON.parse(readFileSync('src/content/generated/templates.json', 'utf8'));
+const TAKVIM = JSON.parse(readFileSync('src/content/generated/takvim.json', 'utf8'));
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const SHOTS = process.argv[3] || 'docs/screenshots';
@@ -1142,10 +1143,10 @@ const idb = (page) => page.evaluate(async () => {
   const q = (store, fn) => new Promise((ok) => { const x = d.transaction(store).objectStore(store)[fn](); x.onsuccess = () => ok(x.result); });
   // "__resetGen": sıfırlama kuşağı (kullanıcı verisi değil). v0.6.0: açılışta yeniden oluşan BOŞ defter
   // ve o günün yeni "günün boyaması" seçimi eski veri değildir; doluysa sayılır.
-  const kvKeys = await q('kv', 'getAllKeys');
+  const kvKeys = await q('kv', 'getAllKeys'); // v0.6.1: sıfırlama sonrası yeni günün takvim ataması da eski veri değildir
   const jr = await new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get('journey'); x.onsuccess = () => ok(x.result); });
   const jEmpty = !jr || (!Object.keys(jr.tp).length && !Object.keys(jr.days).length && !Object.keys(jr.badges).length && !jr.goals.on);
-  const r = { progress: await q('progress', 'getAll'), kv: kvKeys.filter((k) => k !== '__resetGen' && k !== 'daily' && !(k === 'journey' && jEmpty)), custom: (await q('custom', 'getAll')).length };
+  const r = { progress: await q('progress', 'getAll'), kv: kvKeys.filter((k) => k !== '__resetGen' && k !== 'daily' && k !== 'calendar' && !(k === 'journey' && jEmpty)), custom: (await q('custom', 'getAll')).length };
   const fav = await new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get('favorites'); x.onsuccess = () => ok(x.result ?? []); });
   d.close();
   return { ...r, fav };
@@ -1398,7 +1399,10 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
 const journeyOf = (page) => page.evaluate(async () => {
   const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
   const get = (k) => new Promise((ok) => { const x = d.transaction('kv').objectStore('kv').get(k); x.onsuccess = () => ok(x.result); });
-  const r = { j: await get('journey'), daily: await get('daily') };
+  // v0.6.1: günün boyaması Anı Takvimi atamasından (en son atanan gün)
+  const cal = await get('calendar');
+  const last = cal ? Object.keys(cal.assign).sort().at(-1) : undefined;
+  const r = { j: await get('journey'), daily: last ? { day: last, id: cal.assign[last] } : undefined, cal };
   d.close();
   return r;
 });
@@ -1431,7 +1435,7 @@ async function finishWork(page, cdp) {
 }
 const statOf = (page, label) => page.evaluate((label) => { const s = [...document.querySelectorAll('.stat')].find((x) => x.textContent.includes(label)); return s ? Number(s.querySelector('b').textContent.replace(/\D/g, '')) : NaN; }, label);
 const dayParity = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000) % 2; };
-const ALL_META = [...LEGACY, ...CATALOG];
+const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
 
 {
   const { ctx, page } = await newCtx(devices['iPhone 13']);
@@ -1447,8 +1451,8 @@ const ALL_META = [...LEGACY, ...CATALOG];
   const t1 = ALL_META.find((t) => t.id === d1?.id);
   const title1 = await dailyCard.locator('b').textContent();
   check('v0.6.0 Günün boyaması seçildi ve kaydedildi (yerel gün)', d1?.day === '2026-12-08' && !!t1, JSON.stringify(d1));
-  check('v0.6.0 Günün boyaması gizemli: gerçek ad ve resim yok', !!t1 && title1 !== t1.title && (await dailyCard.locator('.q').count()) === 1, title1);
-  check('v0.6.0 Günün boyaması uzun değil ve gün türü sırasında', !!t1 && ['cok-kolay', 'kolay', 'orta', 'zor'].includes(t1.difficulty) && (t1.kind === 'color') === (dayParity('2026-12-08') === 0), `${t1?.difficulty} ${t1?.kind}`);
+  check('v0.6.1 Günün boyaması Anı Takvimi\'nden: Aralık mini eseri, gizemsiz (gerçek ad, soru işareti yok)', d1?.id === 't-2026-12-08' && title1 === t1?.title && (await dailyCard.locator('.q').count()) === 0, title1);
+  check('v0.6.0 Günün boyaması uzun değil ve gün türü sırasında', !!t1 && t1.difficulty === 'cok-kolay' && (t1.kind === 'color') === (dayParity('2026-12-08') === 0), `${t1?.difficulty} ${t1?.kind}`);
   await page.reload();
   await dailyCard.waitFor();
   check('v0.6.0 Yeniden açınca günün boyaması değişmiyor', (await journeyOf(page)).daily?.id === d1.id && (await dailyCard.locator('b').textContent()) === title1);
@@ -1578,6 +1582,126 @@ const ALL_META = [...LEGACY, ...CATALOG];
   const rm = await page.evaluate(() => ({ bits: document.querySelectorAll('.confetti i').length, glow: !!document.querySelector('.confetti .glow'), cheer: (() => { const c = document.querySelector('.cheer'); return c ? Number(getComputedStyle(c).opacity) : 0; })() }));
   await page.screenshot({ path: `${SHOTS}/v060-hareketi-azalt.png` });
   check('v0.6.0 Hareketi Azalt: parçacık yok, sabit ışıma var, rozet bildirimi görünür', rm.bits === 0 && rm.glow && rm.cheer > 0.9, JSON.stringify(rm));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 12) v0.6.1 — Anı Takvimi: bugün, geçmiş/gelecek, gri önizleme/gizem, madalya, ay/yıl geçişi
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  await logCheers(page);
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
+  await page.goto(BASE);
+  await page.waitForSelector('.worlds');
+  const dailyCard = page.locator('.section:has(h2:has-text("Günün boyaması")) .tcard');
+  await dailyCard.waitFor();
+  check('v0.6.1 Ana ekran: günün boyaması 9 Aralık mini eseri (gerçek ad, gri önizleme)', (await dailyCard.locator('b').textContent()) === 'Kışlık Kazak' && (await dailyCard.locator('.q').count()) === 0);
+  await page.click('button:has-text("Anı Takvimi")');
+  await page.waitForSelector('.month-head');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/v061-ani-takvimi.png`, fullPage: true });
+  const head = await page.locator('.month-block .month-head').innerText();
+  const g = await page.evaluate(() => {
+    const days = [...document.querySelectorAll('.month-block .day-grid > *')];
+    return { n: days.length, fut: days.filter((d) => d.classList.contains('future')).length, futImg: days.filter((d) => d.classList.contains('future') && d.querySelector('img')).length,
+      past: days.filter((d) => !d.classList.contains('future')).length, q: document.querySelectorAll('.month-block .day .q').length, today: document.querySelector('.month-block .day.today .dnum')?.textContent };
+  });
+  check('v0.6.1 Takvim: Aralık 2026 · Kış Masalı, 31 gün; bugün belirgin', /Aralık 2026/.test(head) && /Kış Masalı/.test(head) && g.n === 31 && g.today === '9' && (await page.locator('.today-card b').textContent()) === 'Kışlık Kazak', head.replace(/\n/g, ' '));
+  check('v0.6.1 Gelecek günler sürpriz (resim yok), geçmiş 9 gün erişilebilir, mini eserlerde soru işareti yok', g.fut === 22 && g.futImg === 0 && g.past === 9 && g.q === 0, JSON.stringify(g));
+  check('v0.6.1 Gelecek gün tıklanamaz', (await page.locator('.month-block .day.future').first().evaluate((e) => e.tagName)) === 'DIV');
+  const a0 = (await journeyOf(page)).cal?.assign ?? {};
+  check('v0.6.1 Yalnız bugüne kadarki günler atandı ve kaydedildi', Object.keys(a0).length === 9 && a0['2026-12-01'] === 't-2026-12-01' && !a0['2026-12-10']);
+
+  // Geçmiş günler: 1–7. günlerin eserlerini bitir → bronz madalya bir kez
+  for (let d = 1; d <= 7; d++) {
+    await page.goto(`${BASE}/#/takvim`);
+    await page.waitForSelector('.day-grid');
+    await page.click(`.month-block .day[aria-label^="${d}. gün"]`);
+    await page.waitForFunction((id) => window.__paintSession && location.hash.includes(id), `t-2026-12-0${d}`, { timeout: 15000 });
+    await page.waitForTimeout(250);
+    await finishWork(page, cdp);
+    await page.click('text=Seyret');
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(800);
+  const log = await page.evaluate(() => window.__cheers);
+  check('v0.6.1 7 günlük eser tamamlanınca Aralık bronz madalyası bir kez kutlandı', log.filter((x) => x.includes('Bronz')).length === 1 && log.some((x) => x.includes('Aralık 2026 madalyası')), log.filter((x) => /madalya/.test(x)).join(' | '));
+  // Bugünün eserinde yarım iş
+  await openAny(page, 't-2026-12-09');
+  await tapPaint(page, cdp, 0); await tapPaint(page, cdp, 1);
+  await page.waitForTimeout(1000);
+  await page.goto(`${BASE}/#/takvim`);
+  await page.waitForSelector('.day-grid');
+  await page.waitForTimeout(400);
+  const st = await page.evaluate(() => ({ done: document.querySelectorAll('.month-block .day.done').length, started: document.querySelectorAll('.month-block .day.started .bar').length, medal: document.querySelectorAll('.month-block .month-head .medal-slot.earned').length, prog: document.querySelector('.month-block .mh-prog small')?.textContent }));
+  check('v0.6.1 Tamamlananlar ✓, devam eden ilerleme çubuklu, ay ilerlemesi 7/31, bronz kazanıldı', st.done === 7 && st.started === 1 && st.medal === 1 && st.prog === '7/31 gün', JSON.stringify(st));
+
+  // Gün değişti
+  await page.clock.setFixedTime(new Date('2026-12-10T08:00:00'));
+  await page.reload();
+  await page.waitForSelector('.today-card');
+  const t10 = await page.locator('.today-card b').textContent();
+  const st10 = await page.evaluate(() => ({ started: !!document.querySelector('.month-block .day[aria-label^="9. gün"] .bar'), fut: document.querySelectorAll('.month-block .day.future').length }));
+  check('v0.6.1 Ertesi gün: bugün 10 Aralık; dünkü yarım boyama korunuyor', t10 === 'Mum Işığı' && st10.started && st10.fut === 21 && (await progOf(page, 't-2026-12-09'))?.paintedCount === 2, `${t10} ${JSON.stringify(st10)}`);
+
+  // Ay ve yıl değişti: Ocak 2027 (içeriği henüz hazırlanmamış ay)
+  await page.clock.setFixedTime(new Date('2027-01-02T09:00:00'));
+  await page.reload();
+  await page.waitForSelector('.today-card');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/v061-ocak-onceki-ay.png`, fullPage: true });
+  const jan = await page.evaluate(() => ({
+    head: document.querySelector('.month-block .month-head')?.innerText.replace(/\n/g, ' '),
+    note: document.querySelector('.cal-note')?.textContent ?? '',
+    days: document.querySelectorAll('.month-block .day-grid > *').length,
+    past: document.querySelectorAll('.month-block .day-grid > button').length,
+    todayQ: !!document.querySelector('.today-card .q'),
+    folds: document.querySelectorAll('details.month-fold').length,
+    foldOpen: document.querySelector('details.month-fold')?.open,
+  }));
+  const todayTitle = await page.locator('.today-card b').textContent();
+  const janId = (await journeyOf(page)).cal.assign['2027-01-02'];
+  const janT = ALL_META.find((t) => t.id === janId);
+  check('v0.6.1 Ocak 2027 · Karlar Ülkesi; içerik hazır değil notu; 31 gün, 2 geçmiş', /Ocak 2027/.test(jan.head) && /Karlar Ülkesi/.test(jan.head) && /henüz hazırlanmadı/.test(jan.note) && jan.days === 31 && jan.past === 2, JSON.stringify(jan));
+  check('v0.6.1 Koleksiyondan seçilen eser gizemli: soru işareti ve gizemli ad', jan.todayQ && !!janT && !janT.calendarDay && todayTitle !== janT.title, `${janId} · ${todayTitle}`);
+  check('v0.6.1 Aralık önceki aylar arasında, daraltılmış', jan.folds === 1 && jan.foldOpen === false);
+  await page.click('details.month-fold > summary');
+  await page.waitForTimeout(400);
+  const dec = await page.evaluate(() => ({ days: document.querySelectorAll('details.month-fold .day-grid > button').length, done: document.querySelectorAll('details.month-fold .day.done').length, medal: document.querySelectorAll('details.month-fold .medal-slot.earned').length }));
+  check('v0.6.1 Aralık açılınca 31 gün erişilebilir; tamamlananlar ve bronz madalya kalıcı', dec.days === 31 && dec.done === 7 && dec.medal === 1, JSON.stringify(dec));
+  const aJan = (await journeyOf(page)).cal.assign;
+  const janIds = Object.entries(aJan).filter(([k]) => k.startsWith('2027-01')).map(([, v]) => v);
+  check('v0.6.1 Aralık atamaları değişmedi (10–31 sonradan atandı, manifestten)', aJan['2026-12-01'] === 't-2026-12-01' && aJan['2026-12-31'] === 't-2026-12-31' && janIds.length === 2 && new Set(janIds).size === 2);
+
+  // Yolculuğum: madalyalar
+  await page.goto(`${BASE}/#/yolculuk`);
+  await page.waitForSelector('.medal-row');
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.medal-row')].map((r) => `${r.querySelector('.lbl').firstChild.textContent}:${r.querySelectorAll('.medal-slot.earned').length}`));
+  check('v0.6.1 Yolculuğum\'da aylık madalyalar (Ocak 0, Aralık 1)', rows.join(',') === 'Ocak 2027:0,Aralık 2026:1', rows.join(','));
+
+  // Çevrimdışı
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await ctx.setOffline(true);
+  await page.goto(`${BASE}/#/takvim`);
+  await page.reload();
+  const off = await page.waitForSelector('.today-card', { timeout: 10000 }).then(() => true, () => false);
+  check('v0.6.1 Çevrimdışı: Anı Takvimi açılıyor', off);
+  await ctx.setOffline(false);
+
+  // Tam sıfırlama: madalyalar ve atamalar silinir
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.click('.btn.danger:has-text("Sıfırla")');
+  await page.click('.modal button:has-text("Devam et")');
+  await page.fill('.reset-confirm', 'SIFIRLA');
+  await Promise.all([page.waitForEvent('load', { timeout: 15000 }), page.click('.modal button:has-text("Her şeyi sil")')]);
+  await page.waitForSelector('.worlds');
+  await page.goto(`${BASE}/#/takvim`);
+  await page.waitForSelector('.today-card');
+  await page.waitForTimeout(400);
+  const afterReset = await page.evaluate(() => ({ medals: document.querySelectorAll('.medal-slot.earned').length, done: document.querySelectorAll('.day.done').length }));
+  check('v0.6.1 Tam sıfırlama: madalyalar ve tamamlananlar sıfır', afterReset.medals === 0 && afterReset.done === 0, JSON.stringify(afterReset));
   await ctx.close();
 }
 

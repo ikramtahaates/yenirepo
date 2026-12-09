@@ -9,6 +9,7 @@ import { Settings } from './screens/Settings';
 import { Surprises } from './screens/Surprises';
 import { UpdateBanner } from './components/UpdateBanner';
 import { Journey } from './screens/Journey';
+import { Calendar } from './screens/Calendar';
 import { Cheers } from './components/Cheers';
 
 // Atölye görüntü işleme kodunu içerir: yalnızca açıldığında yüklenir.
@@ -25,6 +26,7 @@ function Router() {
     case 'ayarlar': return <Settings />;
     case 'surprizler': return <Surprises />;
     case 'yolculuk': return <Journey />;
+    case 'takvim': return <Calendar />;
     case 'atolye': return <Suspense fallback={<div className="page muted">Atölye hazırlanıyor…</div>}><Workshop /></Suspense>;
     default: return <Home />;
   }

@@ -258,3 +258,22 @@ ve her sekmede aynıdır. Havuz Çok Kolay–Zor (80 eser); Uzman, Usta, Ekstrem
 aralar 20 sn ile sınırlanıyordu (5 dk boşluk da 20 sn sayılıyordu). Artık 2 dakikadan uzun boşluk hiç
 sayılmaz (`PaintSession.touchActive`, tek satır).
 
+**K-25 · Anı Takvimi içeriği: hedef çözünürlükte özgün çizim.** StockCake MCP ile kar küresi, eldiven,
+penguen, kardan adam, kakao, hediye, mum, tilki ve ikon setleri arandı; sonuçlar arka planlı
+sahnelerdi. En uygun dört aday otomatik arka plan ayırma + kırpma + Doğal Piksel ile 24/32 piksele
+dönüştürüldü: mum ve hediye ancak kabul edilebilir, kar küresi ve diğerleri okunaksız. Gerçek mini
+piksel sanat hedef çözünürlükte çizilir; 31 eser `eserler.txt` içinde metin ızgarası olarak çizildi
+(simetrik olanlar aynalanır) ve değişmemiş Doğal Piksel motorundan geçirildi (bu çözünürlükte birebir).
+Saydam alan BLANK. Siyah-beyazlar ton sembolleriyle okunsun diye 24 pikselde, beyaz iç alanlı ve kalın
+hatlı çizildi.
+
+**K-26 · Takvim ataması kalıcı.** `kv.calendar.assign[gün]` bir kez yazılır, değişmez (v0.6.0'ın
+`kv.daily` kaydı da atanmış sayılır). Öncelik: kayıt > ayın manifesti > koleksiyondan durumdan bağımsız
+dönen seçim (renkli/siyah-beyaz sırayla, her türde 40 aday ⇒ aynı ayda tekrar yok). Gelecek günler
+atanmaz ve gösterilmez. Atama kayıt katmanının kuşak denetimli yazmasıyla yapılır.
+
+**K-27 · Aylık madalyalar defterde.** Ayın gün gün eserlerinden tamamlanmış farklı eser sayısı (eser
+başına bir kez) 7/15/25/tümü eşiklerini geçince, ilerleme kaydıyla aynı işlemde `journey.medals[ay]`
+yazılır: çoklu sekmede bir kez, sıfırlayıp yeniden bitirmek ikinci kez saymaz, eski aylar sonradan
+kazanılabilir. Tam sıfırlama siler; yedek birleştirir.
+

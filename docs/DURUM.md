@@ -1,9 +1,23 @@
 # Proje durumu
 
-**Sürüm:** 0.6.0 (dal `claude/v060-yolculuk` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
+**Sürüm:** 0.6.1 (dal `claude/v061-ani-takvimi` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0`, `claude/surum-v0.6.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.6.1 özeti
+Anı Takvimi: aylık temalar, günlük eser takvimi, Aralık 2026 için 31 özgün mini piksel çizim, aylık
+madalyalar, manifest tabanlı içerik sistemi.
+
+## v0.6.1 bilinen eksikler
+- Yalnız Aralık 2026'nın kendi içeriği var; diğer aylar 100 eserlik koleksiyondan seçiliyor (ekranda
+  yazıyor). Her ay için `content-src/takvim/<YYYY-AA>/eserler.txt` eklenmeli.
+- StockCake'te mini boyamaya uygun (tek nesne, düz arka plan, 16–48 piksel) görsel bulunamadı:
+  araştırılan görseller sahne türündeydi ve 24–32 piksele küçültülünce okunaksızlaştı (deneme
+  yapıldı). Bu yüzden 31 mini eser hedef çözünürlükte özgün olarak çizildi.
+- Koleksiyondan seçilen bir eser takvim gününden önce tamamlanmışsa o ayın madalya ilerlemesine
+  sayılır.
+- Gerçek cihazda test edilmedi.
 
 ## v0.6.0 özeti
 Günün boyaması, boyama serisi, 26 rozet, Yolculuğum (istatistikler + rozetler), isteğe bağlı haftalık

@@ -1,5 +1,33 @@
 # Değişiklik günlüğü
 
+## 0.6.1 — Anı Takvimi ve Aylık Koleksiyonlar
+
+v0.6.0 korunuyor: `claude/surum-v0.6.0` dalı. Doğal Piksel motoru, 100 eser, kayıtlar, rozetler,
+istatistikler ve sıfırlama güvenliği değişmedi.
+
+### Eklendi
+- **Anı Takvimi** (ana ekranda "Günün boyaması" başlığının yanındaki bağlantı): ayın tema kartı,
+  ilerleme ve madalyalar; belirgin "Bugün" kartı; tarih sırasıyla gün kartları. Geçmiş günler
+  açılır; gelecek günler sürpriz (resim ve ad yok, açılmaz). Kaçırılan gün için ceza yok.
+  Tamamlananlar renkli ve ✓; devam edenler ilerleme çubuklu; başlanmamış mini eserler soluk gri
+  önizlemeli; koleksiyon (gizemli) eserlerinde "?"; kişisel eserler takvime hiç girmez.
+  Önceki aylar daraltılabilir kartlar. Telefon ve tablet yerleşimi.
+- **Günün boyaması = takvimde bugüne atanan eser.** Bir güne atanan eser kaydedilir ve bir daha
+  değişmez; v0.6.0'ın seçtiği günün boyaması da korunur. Çevrimdışı çalışır.
+- **12 aylık tema** (Karlar Ülkesi … Kış Masalı): pastel renkler ve küçük süs simgeleri.
+- **Aralık 2026 için 31 özgün mini piksel çizim** (16 renkli + 15 siyah-beyaz; 16×16–32×29;
+  renkli 6–10 renk, siyah-beyaz 4–5 ton). Saydam alan boyanmaz; ilerlemeye yalnız boyanabilir
+  hücreler girer. Koleksiyon dünyalarında görünmezler, 100 eserlik koleksiyonu değiştirmezler.
+- **Aylık madalyalar:** Bronz (7 gün), Gümüş (15), Altın (25), Özel (ayın bütün eserleri). Kalıcı,
+  Yolculuğum'da görünür; eski ayların madalyaları sonradan da kazanılır; her biri bir kez.
+- **Manifest tabanlı içerik:** `content-src/takvim/temalar.json` + `content-src/takvim/<YYYY-AA>/eserler.txt`
+  → `npx tsx scripts/build-calendar.ts`. Yeni ay için kod yazılmaz. İçeriği hazırlanmamış aylarda
+  günlük eserler 100 eserlik koleksiyondan seçilir (aynı ayda tekrar yok, uzun seviye yok) ve ekranda
+  bu açıkça yazar.
+
+### Düzeltildi
+- Ayarlar → Uygulamayı sıfırla penceresi korunan eser sayısını takvim eserleriyle karıştırmıyor.
+
 ## 0.6.0 — Motivasyon ve İlerleme
 
 v0.5.0 korunuyor: `claude/surum-v0.5.0` dalı. Doğal Piksel motoru, 100 eser, gizem sistemi, kayıtlar,

@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, type Progress, type Settings } from '../core/types';
 import * as store from '../storage/db';
-import { allTemplates, loadCustom } from '../content/registry';
+import { allTemplates, collectionTemplates, loadCustom } from '../content/registry';
+import { CAL_START, daysIn, monthAssignments, monthOf, monthsBetween } from '../content/calendar';
 import { categoryOf } from '../content/categories';
 import type { JourneyEvents, TplInfo } from '../core/journey';
 import { PERSONAL, type PersonalConfig } from '../config/personal';
@@ -10,9 +11,14 @@ import { PERSONAL, type PersonalConfig } from '../config/personal';
 /** Defterin şablon bilgisi (kategori, zorluk, kişisel mi, yerleşik koleksiyonda mı). */
 function infoFor(id: string): TplInfo | undefined {
   const t = allTemplates().find((x) => x.id === id);
-  return t ? { kind: t.kind, category: categoryOf(t), difficulty: t.difficulty, custom: !!t.custom, builtIn: !t.custom } : undefined;
+  return t ? { kind: t.kind, category: categoryOf(t), difficulty: t.difficulty, custom: !!t.custom, builtIn: !t.custom && !t.calendarDay } : undefined;
 }
 store.setTemplateInfo(infoFor, () => allTemplates().map((t) => ({ id: t.id, info: infoFor(t.id)! })));
+// v0.6.1 Anı Takvimi: madalyalar için ayların gün gün eserleri (kayıtlı atama > manifest > koleksiyon)
+store.setCalendar((stored, today) => monthsBetween(CAL_START, monthOf(today)).map((m) => {
+  const ids = monthAssignments(m, stored, collectionTemplates()).map((x) => x.id);
+  return { month: m, ids, total: daysIn(m) };
+}));
 
 interface AppState {
   ready: boolean;
@@ -53,6 +59,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ...c,
     ...(e.badges.length ? [{ badges: e.badges, goals: [], k: Date.now() + Math.random() }] : []),
     ...(e.goals.length ? [{ badges: [], goals: e.goals, k: Date.now() + Math.random() + 0.5 }] : []),
+    ...(e.medals ?? []).map((m, i) => ({ badges: [], goals: [], medals: [m], k: Date.now() + Math.random() + 1 + i })),
   ])), []);
 
   const refreshProgress = useCallback(async () => {

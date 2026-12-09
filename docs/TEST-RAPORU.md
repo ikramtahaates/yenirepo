@@ -1,5 +1,27 @@
 # Test raporu
 
+## v0.6.1 — Anı Takvimi
+
+**Birim: 219/219 ✓** (21 yeni) · **Uçtan uca: 203/203 ✓** (16 yeni) · **PWA güncelleme: 9/9 ✓ ×2**
+(yayındaki v0.6.0 → v0.6.1: önceki günün boyaması takvimde korundu; v0.5.0 → v0.6.1)
+
+> Uçtan uca testler Linux Chromium'da iPhone **emülasyonuyla**; gerçek cihaz testi **yapılmadı**.
+
+- **İçerik:** 31 benzersiz eser, 16 renkli + 15 siyah-beyaz, 16–48 ızgara, renkli 6–20 renk, saydam alan
+  var, ilerleme yalnız boyanabilir hücrelerde, kullanılmayan renk yok; 100 eserlik koleksiyon ve
+  dünyalar değişmedi; 12 tema adı.
+- **Takvim:** ay uzunlukları (şubat, artık yıl, 2100/2000), ay/yıl geçişi; manifestsiz 24 ayda tekrar
+  yok, uzun seviye ve kişisel yok, tür dengesi; kayıtlı atama önceliği; v0.6.0 kaydı korunuyor;
+  gelecek günler atanmıyor; gece yarısı ve saat dilimi (Tokyo/Los Angeles yılbaşı).
+- **Madalyalar:** 7/15/25/tümü, her kademe bir kez; aynı eser bir kez; iki sekmede eşzamanlı
+  tamamlamada bir kez; sıfırlayıp yeniden bitirmek saymıyor; eski ay sonradan; yedek birleştirme;
+  tam sıfırlama; sıfırlamadan sonra eski sekme yazamıyor.
+- **Uçtan uca (bölüm 12):** ana ekranda bugünün mini eseri; takvimde bugün belirgin, 22 gelecek gün
+  sürpriz (resim yok, tıklanamaz), 9 geçmiş gün erişilebilir; 1–7. günleri bitirince bronz madalya
+  bir kez; tamamlananlar ✓, devam eden çubuklu, 7/31; ertesi gün yarım boyama korunuyor; Ocak 2027:
+  Karlar Ülkesi, "henüz hazırlanmadı" notu, gizemli eserde "?", Aralık daraltılmış ve açılınca 31
+  gün + kalıcı madalya, atamalar değişmedi; Yolculuğum'da madalyalar; çevrimdışı; tam sıfırlama.
+
 ## v0.6.0 — Motivasyon ve İlerleme
 
 **Birim: 198/198 ✓** (29 yeni) · **Uçtan uca: 187/187 ✓** (25 yeni + 1 hata düzeltme testi) ·

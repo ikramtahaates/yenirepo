@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { allTemplates, templatesOf } from '../../content/registry';
-import { statusOf } from '../../content/pick';
-import { dayKey, pickDaily, streak } from '../../core/journey';
-import { dailyPick, getJourney } from '../../storage/db';
+import { allTemplates, collectionTemplates, templatesOf } from '../../content/registry';
+import { dayKey, streak } from '../../core/journey';
+import { assignmentFor } from '../../content/calendar';
+import { calendarAssign, getJourney } from '../../storage/db';
 import type { GameKind } from '../../core/types';
 import { Icon } from '../components/Icon';
 import { TemplateCard } from '../components/TemplateCard';
@@ -40,8 +40,8 @@ export function Home() {
   const [streakNow, setStreakNow] = useState(0);
   useEffect(() => {
     let alive = true;
-    const pool = all.filter((t) => !t.custom).map((t) => ({ id: t.id, kind: t.kind, difficulty: t.difficulty, unlockDate: t.unlockDate }));
-    void dailyPick(today, (avoid) => pickDaily(today, pool, (id) => statusOf(progress.get(id)), avoid)).then((id) => alive && setDailyId(id));
+    // v0.6.1: günün boyaması = Anı Takvimi'nde bugüne atanan eser (bir kez atanır, değişmez)
+    void calendarAssign([today], (d) => assignmentFor(d, {}, collectionTemplates())).then((a) => alive && setDailyId(a[today]));
     void getJourney().then((j) => alive && setStreakNow(streak(j, today).current));
     return () => { alive = false; };
   }, [today, all]); // eslint-disable-line
@@ -96,7 +96,10 @@ export function Home() {
         <section className="section">
           <div className="section-head">
             <h2>Günün boyaması</h2>
-            <button className="more" onClick={() => go('yolculuk')}>{streakNow > 0 ? `${streakNow} günlük seri · ` : ''}Yolculuğum ›</button>
+            <span className="head-links">
+              <button className="more" onClick={() => go('takvim')}>Anı Takvimi ›</button>
+              <button className="more" onClick={() => go('yolculuk')}>{streakNow > 0 ? `${streakNow} gün · ` : ''}Yolculuğum ›</button>
+            </span>
           </div>
           <div className="hscroll"><TemplateCard t={daily} p={progress.get(daily.id)} wide /></div>
         </section>

@@ -5,7 +5,9 @@
  * belirme hareketi kalkar.
  */
 import { useEffect } from 'react';
-import { BADGES } from '../../core/journey';
+import { BADGES, MEDAL_TIERS } from '../../core/journey';
+import { monthName, themeOf } from '../../content/calendar';
+import { Medal } from '../screens/Calendar';
 import { useApp } from '../store';
 import { BadgeMedal } from './BadgeMedal';
 
@@ -21,6 +23,16 @@ export function Cheers() {
   }, [first?.k]); // eslint-disable-line
   if (!first) return null;
   const badge = first.badges.length ? BADGES.find((b) => b.id === first.badges[0]) : undefined;
+  const medal = first.medals?.[0];
+  if (medal) {
+    const t = MEDAL_TIERS.find((x) => x.tier === medal.tier)!;
+    return (
+      <div className="cheer" role="status" aria-live="polite" key={first.k}>
+        <Medal tier={medal.tier} name={t.name} earned theme={themeOf(medal.month)} size={44} />
+        <div><small>{monthName(medal.month)} madalyası</small><b>{t.name} · {themeOf(medal.month).ad}</b></div>
+      </div>
+    );
+  }
   return (
     <div className="cheer" role="status" aria-live="polite" key={first.k}>
       {badge ? (

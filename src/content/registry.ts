@@ -9,6 +9,7 @@ import builtIn from './generated/templates.json';
 import catalog from './generated/catalog.json';
 import type { Difficulty, GameKind, Template } from '../core/types';
 import { customTemplates } from '../storage/db';
+import { CALENDAR_TEMPLATES } from './calendar';
 
 /**
  * v0.4.0 zorluk ölçeği (hücre sayısı + renk sayısı + hücre dağılımı) eski 11 yerleşik eseri yeniden
@@ -31,12 +32,19 @@ export async function loadCustom() {
   return custom;
 }
 
+/** Yerleşik eserler, Anı Takvimi mini eserleri (v0.6.1) ve cihazdaki kişisel eserler. */
 export function allTemplates(): Template[] {
-  return [...BUILT_IN, ...custom];
+  return [...BUILT_IN, ...CALENDAR_TEMPLATES, ...custom];
 }
 
+/** 100 eserlik koleksiyon (takvim mini eserleri hariç). */
+export function collectionTemplates(): Template[] {
+  return BUILT_IN;
+}
+
+/** Renkli / Siyah Beyaz Dünya: takvim mini eserleri dünyalarda görünmez (yalnız Anı Takvimi'nde). */
 export function templatesOf(kind: GameKind): Template[] {
-  return allTemplates().filter((t) => t.kind === kind);
+  return allTemplates().filter((t) => t.kind === kind && !t.calendarDay);
 }
 
 /** Üst bilgi (koleksiyon şablonlarında hücreler henüz yüklenmemiş olabilir). */

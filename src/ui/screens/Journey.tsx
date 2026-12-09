@@ -8,7 +8,10 @@ import { DIFFICULTY_LABEL } from '../../core/codec';
 import { getJourney, setGoals } from '../../storage/db';
 import { BadgeMedal } from '../components/BadgeMedal';
 import { Icon } from '../components/Icon';
-import { back } from '../router';
+import { back, go } from '../router';
+import { Medal } from './Calendar';
+import { CAL_START, monthName, monthsBetween, themeOf, monthOf } from '../../content/calendar';
+import { MEDAL_TIERS } from '../../core/journey';
 import { useApp } from '../store';
 
 const LEVELS = ['cok-kolay', 'kolay', 'orta', 'zor', 'uzman', 'usta', 'ekstrem'];
@@ -110,6 +113,18 @@ export function Journey() {
         <div className="section-head" style={{ marginTop: 16 }}><h2>Zorluk</h2></div>
         <div className="card list">
           {LEVELS.map((l) => { const r = s.byDifficulty[l]; return r ? <Row key={l} label={DIFFICULTY_LABEL[l]} r={r} /> : null; })}
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head"><h2>Aylık madalyalar</h2><button className="more" onClick={() => go('takvim')}>Anı Takvimi ›</button></div>
+        <div className="card list">
+          {monthsBetween(CAL_START, monthOf(today)).reverse().map((m) => (
+            <div className="item medal-row" key={m}>
+              <span className="lbl">{monthName(m)}<small>{themeOf(m).ad}</small></span>
+              <span className="medals">{MEDAL_TIERS.map((t) => <Medal key={t.tier} tier={t.tier} name={t.name} earned={!!j.medals?.[m]?.[t.tier]} theme={themeOf(m)} size={26} />)}</span>
+            </div>
+          ))}
         </div>
       </section>
 

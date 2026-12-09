@@ -16,7 +16,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 import { DEFAULT_SETTINGS, type Progress, type Settings, type Template } from '../core/types';
-import { applySave, awardBadges, dayKey, emptyJourney, hitGoals, mergeJourney, migrate, summarize, type Goals, type InfoOf, type Journey, type JourneyEvents, type TplInfo } from '../core/journey';
+import { applySave, awardBadges, awardMedals, dayKey, emptyJourney, hitGoals, mergeJourney, migrate, summarize, type Goals, type InfoOf, type Journey, type JourneyEvents, type MonthCal, type TplInfo } from '../core/journey';
 
 const DB_NAME = 'renkli-anlar';
 const DB_VERSION = 1;
@@ -111,6 +111,18 @@ let catalogOf: () => { id: string; info: TplInfo }[] = () => [];
 /** Uygulama açılışında: defterin kategori/zorluk/kişisel bilgisini okuyabilmesi için (döngüsel bağımlılık yok). */
 export function setTemplateInfo(fn: InfoOf, catalog: () => { id: string; info: TplInfo }[]) { infoOf = fn; catalogOf = catalog; }
 
+/** v0.6.1 Anı Takvimi: kayıtlı atamalardan ayların gün gün eserleri (madalyalar için; uygulama verir). */
+let calendarOf: (stored: Record<string, string>, today: string) => MonthCal[] = () => [];
+export function setCalendar(fn: typeof calendarOf) { calendarOf = fn; }
+/** kv.calendar: güne atanmış eserler (bir kez atanır, değişmez). v0.6.0'ın kv.daily kaydı da sayılır. */
+interface CalendarKv { assign: Record<string, string> }
+async function readCalendar(K: KvStore): Promise<CalendarKv> {
+  const cal = (await K.get('calendar')) as CalendarKv | undefined;
+  if (cal) return cal;
+  const legacy = (await K.get('daily')) as { day: string; id: string } | undefined;
+  return { assign: legacy ? { [legacy.day]: legacy.id } : {} };
+}
+
 const journeyListeners = new Set<(e: JourneyEvents) => void>();
 /** Yeni rozet / ulaşılan haftalık hedef — yalnız artışı kaydeden sekmede bir kez bildirilir. */
 export function onJourney(cb: (e: JourneyEvents) => void) { journeyListeners.add(cb); return () => { journeyListeners.delete(cb); }; }
@@ -132,11 +144,12 @@ async function loadJourney(K: KvStore, P: PStore, now: number): Promise<{ j: Jou
   return { j, fresh: true };
 }
 
-function evaluate(j: Journey, now: number): JourneyEvents {
+function evaluate(j: Journey, now: number, assign: Record<string, string> = {}): JourneyEvents {
   const today = dayKey(new Date(now));
   const goals = hitGoals(j, summarize(j, today, catalogOf()).week);
   const badges = awardBadges(j, { ...summarize(j, today, catalogOf()), infoOf }, now);
-  return { badges, goals };
+  const medals = awardMedals(j, calendarOf(assign, today), now);
+  return { badges, goals, medals };
 }
 
 export async function saveProgress(p: Progress) {
@@ -150,10 +163,10 @@ export async function saveProgress(p: Progress) {
     const baseSec = seenSec.get(id) ?? Math.min(prev?.seconds ?? 0, p.seconds);
     const basePainted = seenPainted.get(id) ?? Math.min(prev?.paintedCount ?? 0, p.paintedCount);
     sec = p.seconds; painted = p.paintedCount;
-    const daily = (await K.get('daily')) as { day: string; id: string } | undefined;
+    const cal = await readCalendar(K as unknown as KvStore);
     const day = dayKey(new Date(now));
-    applySave(j, p, { now, day, secDelta: p.seconds - baseSec, paintedUp: p.paintedCount > basePainted, dailyId: daily?.day === day ? daily.id : undefined, info: infoOf(id) });
-    ev = evaluate(j, now);
+    applySave(j, p, { now, day, secDelta: p.seconds - baseSec, paintedUp: p.paintedCount > basePainted, dailyId: cal.assign[day], info: infoOf(id) });
+    ev = evaluate(j, now, cal.assign);
     await P.put(p);
     await K.put(j, 'journey');
   });
@@ -161,7 +174,7 @@ export async function saveProgress(p: Progress) {
   seenSec.set(id, sec);
   seenPainted.set(id, painted);
   const e = ev as JourneyEvents | null;
-  if (e && (e.badges.length || e.goals.length)) for (const cb of journeyListeners) cb(e);
+  if (e && (e.badges.length || e.goals.length || e.medals?.length)) for (const cb of journeyListeners) cb(e);
 }
 /** Eseri sıfırla / yeniden boya: ilerleme silinir. Defterdeki en yüksek hücre ve tamamlanma KALIR
  *  (yeniden boyanan hücreler ve yeniden bitirme ikinci kez sayılmaz); yalnız süre gözlemi sıfırlanır. */
@@ -197,18 +210,26 @@ export async function setGoals(goals: Goals) {
   });
 }
 
-/** Günün boyaması: gün içinde ilk kez seçilir ve kaydedilir; sonra (yeniden açılışta, başka sekmede) aynı kalır. */
-export async function dailyPick(day: string, choose: (avoid?: string) => string | undefined): Promise<string | undefined> {
-  let id: string | undefined;
+/**
+ * Anı Takvimi atamaları: verilen günlerden henüz atanmamış olanlara eser atar ve kaydeder; kayıtlı
+ * (v0.6.0'ın günün boyaması dahil) atamalar asla değişmez. Bugünün eseri = assign[bugün].
+ */
+export async function calendarAssign(days: string[], compute: (day: string) => string | undefined): Promise<Record<string, string>> {
+  let out: Record<string, string> | undefined;
   const ok = await write(['kv'], async (tx) => {
-    const K = tx.objectStore('kv');
-    const cur = (await K.get('daily')) as { day: string; id: string } | undefined;
-    if (cur?.day === day) { id = cur.id; return; }
-    id = choose(cur?.id);
-    if (id) await K.put({ day, id }, 'daily');
+    const K = tx.objectStore('kv') as unknown as KvStore;
+    const cal = await readCalendar(K);
+    let changed = !(await K.get('calendar'));
+    for (const d of days) if (!cal.assign[d]) { const id = compute(d); if (id) { cal.assign[d] = id; changed = true; } }
+    if (changed) await K.put(cal, 'calendar');
+    out = cal.assign;
   });
-  if (!ok) id = ((await (await db()).get('kv', 'daily')) as { day: string; id: string } | undefined)?.day === day ? id : choose();
-  return id;
+  if (ok && out) return out;
+  // yazma kapalı (sıfırlama sürüyor): kaydetmeden hesapla
+  const cal = await readCalendar((await db()).transaction('kv').objectStore('kv') as unknown as KvStore);
+  const assign = { ...cal.assign };
+  for (const d of days) if (!assign[d]) { const id = compute(d); if (id) assign[d] = id; }
+  return assign;
 }
 
 // ---- Anahtar-değer --------------------------------------------------------

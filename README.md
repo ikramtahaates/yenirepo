@@ -1,7 +1,7 @@
 # Renkli Anlar ♡
 
 Kişiye özel, **reklamsız, hesapsız ve çevrimdışı** çalışan bir dijital boyama hediyesi.
-Tek bir PWA içinde iki oyun modu, **Yolculuğum** (günün boyaması, seri, rozetler, istatistikler,
+Tek bir PWA içinde iki oyun modu, **Anı Takvimi** (aylık temalar, günlük mini boyamalar, aylık madalyalar), **Yolculuğum** (günün boyaması, seri, rozetler, istatistikler,
 isteğe bağlı haftalık hedefler) ve **100 eserlik bir koleksiyon** (50 renkli + 50 siyah-beyaz,
 beş kategori, Çok Kolay'dan Ekstrem'e yedi seviye; kaynaklar CC0) vardır:
 
@@ -34,6 +34,7 @@ npm run e2e          # uçtan uca testler + ekran görüntüleri (önce build + 
 
 ```bash
 npm run content      # content-src/svg/*.svg → PNG → src/content/generated/templates.json
+npx tsx scripts/build-calendar.ts    # v0.6.1 Anı Takvimi: content-src/takvim → src/content/generated/takvim.json + docs/KATALOG-TAKVIM.md
 npx tsx scripts/build-collection.ts  # v0.4.0 koleksiyonu: content-src/koleksiyon → public/koleksiyon + catalog.json + docs/KATALOG-v040.md
 npx tsx scripts/compare-algorithms.ts   # algoritma karşılaştırma raporu
 npx tsx scripts/quality-report.ts       # v0.3.0 kalite raporu (docs/KALITE-RAPORU-v030.md)

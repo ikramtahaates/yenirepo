@@ -64,6 +64,10 @@ try {
   await page.waitForTimeout(300);
   const verOld = await page.locator('text=/^\\d+\\.\\d+\\.\\d+ ·/').first().textContent();
   check(`Eski sürüm çalışıyor (${oldVer})`, verOld.startsWith(oldVer), verOld);
+  // v0.6.0 günün boyaması kaydı (varsa) — güncellemeden sonra takvimde aynı kalmalı
+  await page.goto(`${BASE}/#/`);
+  await page.waitForTimeout(1200);
+  const oldDaily = await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get('daily'); q.onsuccess = () => { d.close(); ok(q.result); }; }); });
 
   // 4) Sunucuya yeni sürümü koy (Cloudflare'in dala gönderimden sonra yaptığı gibi)
   rmSync(serve, { recursive: true, force: true });
@@ -84,6 +88,13 @@ try {
   const verNew = await page.locator('text=/^\\d+\\.\\d+\\.\\d+ ·/').first().textContent();
   check(`Güncelle sonrası yeni sürüm (${newVer})`, verNew.startsWith(newVer), verNew);
   check('Tema ayarı korundu', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+  // v0.6.1+: v0.6.0'ın kaydettiği günün boyaması Anı Takvimi'nde aynı kalır (önceden atanmış gün değişmez)
+  if (oldDaily && Number(newVer.split('.')[2] ?? 0) + Number(newVer.split('.')[1]) * 100 >= 601) {
+    await page.goto(`${BASE}/#/`);
+    await page.waitForTimeout(1500);
+    const cal = await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get('calendar'); q.onsuccess = () => { d.close(); ok(q.result); }; }); });
+    check('Önceki günün boyaması takvimde korundu', cal?.assign?.[oldDaily.day] === oldDaily.id, `${oldDaily.day}: ${oldDaily.id} → ${cal?.assign?.[oldDaily.day]}`);
+  }
 
   await page.goto(`${BASE}/#/boya/c-deniz-feneri`);
   await page.waitForFunction(() => window.__paintSession);

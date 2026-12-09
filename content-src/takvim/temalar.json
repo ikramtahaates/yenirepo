@@ -1,0 +1,14 @@
+[
+  { "ay": 1, "ad": "Karlar Ülkesi", "renk": ["#eef5fc", "#d3e6f7"], "vurgu": "#5f8fc4", "simge": "❄" },
+  { "ay": 2, "ad": "Aşkın Renkleri", "renk": ["#fdeef3", "#f7d3e0"], "vurgu": "#d0567f", "simge": "♥" },
+  { "ay": 3, "ad": "Baharın İlk Çiçekleri", "renk": ["#f1f8ec", "#dcefd0"], "vurgu": "#5f9d58", "simge": "✿" },
+  { "ay": 4, "ad": "Yağmur ve Huzur", "renk": ["#eef3f7", "#d6e2ec"], "vurgu": "#5f7f9e", "simge": "☂" },
+  { "ay": 5, "ad": "Çiçek Bahçesi", "renk": ["#fdf1f6", "#f3dcf0"], "vurgu": "#b45fa8", "simge": "❀" },
+  { "ay": 6, "ad": "Yaz Başlangıcı", "renk": ["#fff8e6", "#ffeabd"], "vurgu": "#d99a2b", "simge": "☀" },
+  { "ay": 7, "ad": "Deniz ve Tatil", "renk": ["#e9f8f8", "#c9ecef"], "vurgu": "#2f9aa6", "simge": "≋" },
+  { "ay": 8, "ad": "Yıldızlı Geceler", "renk": ["#eeecfa", "#d9d4f2"], "vurgu": "#6a5fb8", "simge": "✦" },
+  { "ay": 9, "ad": "Sonbahara Yolculuk", "renk": ["#fcf1e6", "#f4dcc2"], "vurgu": "#c0703a", "simge": "❧" },
+  { "ay": 10, "ad": "Büyülü Orman", "renk": ["#eef4ea", "#d5e4cd"], "vurgu": "#4f7a4a", "simge": "✧" },
+  { "ay": 11, "ad": "Kahve ve Kitaplar", "renk": ["#f6efe8", "#e7d6c6"], "vurgu": "#8a5f45", "simge": "☕" },
+  { "ay": 12, "ad": "Kış Masalı", "renk": ["#f1f1fb", "#dde0f4"], "vurgu": "#c4545b", "simge": "❅" }
+]
