@@ -1,0 +1,331 @@
+# Mini Boyama Dünyası · Tatlı Lezzetler — özgün mini piksel çizimler
+
+== cilek|renkli|Taze Çilek|ayna
+renk K=4a1e24 R=e8484a r=b8303a H=ff8a86 G=5aae5a g=3c8a44 Y=ffe08a
+....KK.K
+..KKGGKG
+.KGgGGGG
+KKKKKKKK
+KRRRHHRR
+KRYRRHRR
+KRRRRRYR
+KRRYRRRR
+.KRRRRYR
+.KrRRRRR
+..KrRYRR
+...KrRRR
+....KrrR
+.....KKK
+
+== kruvasan|renkli|Kruvasan
+renk K=5a3418 C=f0b45a c=d38a34 H=ffd98a D=a8642a B=fff0c0
+.........KKKKKK
+......KKKCBBHCKKK
+....KKcCKCHHHHCKcKK
+..KKcCCCKCCHHCCKCCcKK
+.KcCCHHCKCCCCCCKCHHCcK
+KcCCHHHCKcCCCCcKCHHHCcK
+KcCCCCCcKcCCCCcKcCCCCcK
+.KcccccKKccccccKKcccccK
+..KKKKK..KDDDDDK..KKKKK
+..........KKKKK
+
+== makaron|renkli|Pembe Makaron|ayna
+renk K=6a3a4c P=f7a8c8 p=e483ad H=ffd6e6 C=fff4e8 c=eedbc8
+...KKKKKK
+.KKPPHHHH
+KPPPPPHHP
+KpPPPPPPP
+KKKKKKKKK
+KCCCCCCCC
+KcCCCCCCC
+KKKKKKKKK
+KpPPPPPPP
+KpppPPPPP
+.KKpppppp
+...KKKKKK
+
+== dondurma|renkli|Külah Dondurma|ayna
+renk K=5a3a2e P=f8b4cc p=e48aa8 M=bfe8c8 m=94d0a4 W=fff6ea C=e6b06a c=c48a44 R=e04848
+......KK
+.....KRR
+....KKRK
+..KKPPPP
+.KPPWWPP
+KPPPPPPP
+KpPPPPPP
+KKKKKKKK
+KMMWMMMM
+KmMMMMMM
+KKKKKKKK
+.KCcCcCc
+.KcCcCcC
+..KCcCcC
+..KcCcCc
+...KCcCc
+...KcCcC
+....KCcC
+.....KKK
+
+== kiraz|renkli|Çifte Kiraz
+renk K=4a1e24 R=d9343e r=a82532 H=ff8890 G=5a9a3a g=3e7a2a N=7a5232
+..........KKK
+.........KGGGK
+........KNGgK
+.......KN.KK
+......KN..KN
+.....KN....KN
+..KKKKN....KKKKK
+.KRRRHRK..KRRRHRK
+KRRRRRHRKKRRRRRHRK
+KRRRRRRRKKRRRRRRRK
+KrRRRRRRKKrRRRRRRK
+.KrRRRRK..KrRRRRK
+..KKKKK....KKKKK
+
+== pankek|renkli|Pankek Kulesi|ayna
+renk K=5a3418 C=e8a24e c=c27a30 H=ffd27a B=7ac0e8 Y=fff0a0 S=c94a2a
+.......K
+......KY
+....KKKY
+..KKSCCC
+.KCCSCCC
+KcCCCCCC
+KKKKKKKK
+KcCCHHHC
+KKKKKKKK
+KcCCCHHC
+KKKKKKKK
+KcCCCCCC
+.KKKKKKK
+KBBBBBBB
+.KKKKKKK
+
+== pasta-dilimi|renkli|Çilekli Pasta Dilimi
+renk K=5a3a3a W=fff6ee w=efdcd0 P=f7b8c8 R=e04848 r=b02f35 Y=f2d28a y=d9b060 G=5aa05a
+............KK
+...........KRRK
+..........KKRrK
+........KKWWKKW
+......KKWWWWWWWK
+....KKWWWWWWWWwK
+..KKWWWWWWWWWWwK
+.KPPPPPPPPPPPPPK
+KYYYYYYYYYYYYYyK
+KPPPPPPPPPPPPPPK
+KYYYYYYYYYYYYYyK
+KyyyyyyyyyyyyyyK
+.KKKKKKKKKKKKKK
+
+== karpuz|renkli|Karpuz Dilimi
+renk K=2f4a2a R=f05a5a r=d43f46 B=2a1e1e W=f6f0d8 G=5aae5a g=3a8a3a
+KKKKKKKKKKKKKKKKKKKK
+KRRRRRRRRRRRRRRRRRRK
+.KRRBRRRRBRRRRBRRRK
+.KRRRRRRRRRRRRRRRRK
+..KRRRRBRRRRBRRRRK
+..KrRRRRRRRRRRRRrK
+...KrRRRRBRRRRRrK
+....KrrRRRRRRrrK
+....KWWWWWWWWWWK
+.....KGGGGGGGGK
+......KggggggK
+.......KKKKKK
+
+== simit-donut|renkli|Pembe Donut|ayna
+renk K=5a3424 P=f6a2c4 p=dd7aa6 D=d8964e d=b87634 Y=ffe07a B=7ad0f0 W=fff4f8
+....KKKK
+..KKPPPP
+.KPPPYPP
+.KPBPPPW
+KPPPPPKK
+KPPYPK..
+KPPPPK..
+KDPPPK..
+KdDPPPKK
+.KdDDDDD
+.KddDDDD
+..KKdddd
+....KKKK
+
+== limonata|renkli|Limonata|ayna
+renk K=3a4a5a G=d8f0f8 g=b8dceb Y=ffe66a y=f0c838 L=fff4b0 R=e8484a W=ffffff P=f7a8c8
+........KK.
+.......K..
+......K...
+...KKKKKKKK
+...KGGGGGGG
+...KGYYYYYY
+...KGLYWYYY
+...KGYYYYYY
+...KGYYYLYY
+...KGYYYYYY
+...KGYYWYYY
+...KgYYYYYY
+...KgyYYYYY
+....KKKKKKK
+
+== kahve-fincani|sb|Köpüklü Kahve
+renk K=1a1a1a D=4f4f4f M=8c8c8c L=c8c8c8 W=fafafa
+........L...L
+.......L...L
+........L...L
+.......L...L
+..KKKKKKKKKKKKKK
+..KWWWLLWWWLWWWK
+..KDDDDDDDDDDDDKKK
+..KWWWWWWWWWWWWKKWK
+..KWWWWWWWWWWWWK.KK
+..KWWWWWWWWWWWWKKWK
+..KLWWWWWWWWWWLKKK
+...KLWWWWWWWWLK
+.KKKKKKKKKKKKKKKK
+KMMMMMMMMMMMMMMMMK
+.KKKKKKKKKKKKKKKK
+
+== cikolatali-kurabiye|sb|Damla Kurabiye|ayna
+renk K=1c1c1c D=4a4a4a M=8a8a8a L=c4c4c4 W=f2f2f2
+....KKKK
+..KKLLLL
+.KLLLDLL
+.KLDLLLL
+KLLLLLLD
+KLLDDLLL
+KLLDLLLL
+KLLLLLDL
+KDLLLLLL
+.KLLLDLL
+.KLLLLLL
+..KKLLLL
+....KKKK
+
+== puding|sb|Karamelli Puding|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+......KK
+.....KWW
+.....KKK
+...KKDDD
+..KDDDDD
+.KDDMDDD
+KDDDDDDD
+KDMMMMMM
+KLLLLLLL
+KWLLLLLL
+KWLLLLLL
+KWLLLLLL
+KLLLLLLL
+.KKKKKKK
+KMMMMMMM
+.KKKKKKK
+
+== elmali-turta|sb|Elmalı Turta|ayna
+renk K=1a1a1a D=4d4d4d M=8c8c8c L=c8c8c8 W=f6f6f6
+......KKKK
+....KKLLLL
+...KLLWLLL
+..KLLLLLML
+.KLKLLLLLL
+.KLLKLLLKL
+KLLLLKLKLL
+KLLLLLKLLL
+KMLLLLKLLL
+KKKKKKKKKK
+KDMDMDMDMD
+.KDMDMDMDM
+..KKKKKKKK
+
+== lolipop|sb|Lolipop|ayna
+renk K=1a1a1a D=4d4d4d M=8f8f8f L=cacaca W=fafafa
+....KKKK
+..KKLLLL
+.KLLDDDD
+.KLDLLLL
+KLDLKKKK
+KLDLKLLL
+KLDLKLKK
+KLDLKLKL
+KLDLLKLL
+.KLDLLLL
+.KLLDDDD
+..KKLLLL
+....KKKK
+.......K
+.......K
+.......K
+.......K
+......KK
+
+== seker|sb|Şekerleme
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c4c4c4 W=f8f8f8
+KK...KKKKKKKK...KK
+KDK.KWWWWWWWWK.KDK
+KDDKWLWWWWWWLWKDDK
+KDMKWWLLWWLLWWKMDK
+KDDKWLWWWWWWLWKDDK
+KDK.KWWWWWWWWK.KDK
+KK...KKKKKKKK...KK
+
+== armut|sb|Olgun Armut
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+......KK.KK
+.....KDKKLLK
+......KKKKK
+.....KLLLLK
+....KLWLLLLK
+....KLWLLLLK
+...KLLLLLLLLK
+..KLWLLLLLLLMK
+.KLWLLLLLLLLLMK
+.KLLLLLLLLLLLMK
+.KLLLLLLLLLLMMK
+..KLLLLLLLLMMK
+...KKMMMMMMKK
+.....KKKKKK
+
+== cay-bardagi|sb|Çay Bardağı|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c8c8c8 W=fafafa
+KKKKKK
+KWWWWW
+KDDDDD
+.KDDWD
+..KDDD
+..KDDD
+.KDDDD
+KDDDDD
+KDDDDD
+.KKKKK
+KKMMMM
+KMMMMM
+.KKKKK
+
+== ekmek|sb|Taze Ekmek
+renk K=1a1a1a D=4f4f4f M=8f8f8f L=cacaca W=f8f8f8
+.....KKKKKKKKKKK
+...KKMMMMMMMMMMMKK
+..KMMLMMKMMMKMMMMMK
+.KMMLLMKMMMKMMMKMMMK
+KMMLLMKMMMKMMMKMMMMMK
+KMMMMMMMMMMMMMMMMMMDK
+KDMMMMMMMMMMMMMMMMDDK
+.KDDMMMMMMMMMMMMMDDK
+..KKDDDDDDDDDDDDDKK
+....KKKKKKKKKKKKK
+
+== buzlu-cubuk|sb|Çubuk Dondurma|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+...KKKK
+..KDDDD
+.KDDLDD
+.KDLDDD
+.KDDDDD
+.KLLLLL
+.KLLWLL
+.KLWLLL
+.KLLLLL
+.KMMMMM
+.KMMMMM
+.KMMMMM
+..KKKKK
+.....KL
+.....KL
+.....KK

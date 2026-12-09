@@ -10,6 +10,11 @@ import catalog from './generated/catalog.json';
 import type { Difficulty, GameKind, Template } from '../core/types';
 import { customTemplates } from '../storage/db';
 import { CALENDAR_TEMPLATES } from './calendar';
+import mini from './generated/mini.json';
+
+/** v0.7.0 Mini Boyama Dünyası: 100 küçük eser (ana koleksiyondan ve takvimden ayrı). */
+export const MINI_TEMPLATES = mini.templates as unknown as Template[];
+export const MINI_CATEGORIES = mini.categories as { id: string; name: string }[];
 
 /**
  * v0.4.0 zorluk ölçeği (hücre sayısı + renk sayısı + hücre dağılımı) eski 11 yerleşik eseri yeniden
@@ -32,9 +37,9 @@ export async function loadCustom() {
   return custom;
 }
 
-/** Yerleşik eserler, Anı Takvimi mini eserleri (v0.6.1) ve cihazdaki kişisel eserler. */
+/** Yerleşik eserler (100 koleksiyon + 31 takvim + 100 mini = 231) ve cihazdaki kişisel eserler. */
 export function allTemplates(): Template[] {
-  return [...BUILT_IN, ...CALENDAR_TEMPLATES, ...custom];
+  return [...BUILT_IN, ...CALENDAR_TEMPLATES, ...MINI_TEMPLATES, ...custom];
 }
 
 /** 100 eserlik koleksiyon (takvim mini eserleri hariç). */
@@ -42,9 +47,9 @@ export function collectionTemplates(): Template[] {
   return BUILT_IN;
 }
 
-/** Renkli / Siyah Beyaz Dünya: takvim mini eserleri dünyalarda görünmez (yalnız Anı Takvimi'nde). */
+/** Renkli / Siyah Beyaz Dünya: takvim ve Mini Dünya eserleri dünyalarda görünmez (kendi ekranlarında). */
 export function templatesOf(kind: GameKind): Template[] {
-  return allTemplates().filter((t) => t.kind === kind && !t.calendarDay);
+  return allTemplates().filter((t) => t.kind === kind && !t.calendarDay && !t.miniCategory);
 }
 
 /** Üst bilgi (koleksiyon şablonlarında hücreler henüz yüklenmemiş olabilir). */

@@ -12,77 +12,18 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { convertNatural } from '../src/imaging/naturalPipeline';
 import { renderPreview } from '../src/imaging/preview';
-import { decodeTemplate, encodeCells } from '../src/core/codec';
-import { BLANK, type Template } from '../src/core/types';
-import type { RgbaImage } from '../src/imaging/image';
+import type { Template } from '../src/core/types';
 import { writePng } from './lib/png';
+import { paintableCount, parseSprites, spriteTemplate } from './lib/sprites';
 
 const SRC = 'content-src/takvim/';
 const TMP = (process.env.TMPDIR ?? '/tmp') + '/renkli-takvim/';
 mkdirSync(TMP, { recursive: true });
 mkdirSync('docs/katalog', { recursive: true });
 
-interface Sprite { day: number; kind: 'color' | 'monochrome'; title: string; colors: Record<string, string>; rows: string[] }
-
-function parse(file: string): Sprite[] {
-  const out: Sprite[] = [];
-  let cur: (Sprite & { mirror: '' | 'x' | 'xy'; points: string[] }) | null = null;
-  const done = () => {
-    if (!cur) return;
-    let rows = cur.rows;
-    if (cur.mirror) rows = rows.map((r) => r + [...r].reverse().join(''));
-    if (cur.mirror === 'xy') rows = [...rows, ...[...rows].reverse()];
-    const w = rows[0].length;
-    rows.forEach((r, i) => { if (r.length !== w) throw new Error(`${cur!.day}. gün "${cur!.title}": satır ${i} genişliği ${r.length} ≠ ${w}`); });
-    const grid = rows.map((r) => [...r]);
-    for (const p of cur.points) {
-      const m = /^(\d+),(\d+)=(.)$/.exec(p);
-      if (!m) throw new Error(`nokta? ${p}`);
-      grid[+m[2]][+m[1]] = m[3];
-    }
-    rows = grid.map((r) => r.join(''));
-    for (const r of rows) for (const ch of r) if (ch !== '.' && !cur.colors[ch]) throw new Error(`${cur.day}. gün: tanımsız renk "${ch}"`);
-    out.push({ day: cur.day, kind: cur.kind, title: cur.title, colors: cur.colors, rows });
-    cur = null;
-  };
-  for (const raw of readFileSync(file, 'utf8').split('\n')) {
-    const line = raw.trimEnd();
-    if (!line || line.startsWith('#')) continue;
-    if (line.startsWith('== ')) {
-      done();
-      const [d, k, title, mir = ''] = line.slice(3).split('|');
-      cur = { day: Number(d), kind: k === 'sb' ? 'monochrome' : 'color', title, colors: {}, rows: [], mirror: mir === 'aynaxy' ? 'xy' : mir === 'ayna' ? 'x' : '', points: [] };
-    } else if (line.startsWith('renk ')) {
-      for (const kv of line.slice(5).trim().split(/\s+/)) { const [c, hex] = kv.split('='); cur!.colors[c] = hex; }
-    } else if (line.startsWith('nokta ')) cur!.points.push(...line.slice(6).trim().split(/\s+/));
-    else cur!.rows.push(line);
-  }
-  done();
-  return out;
-}
-
-function toImage(s: Sprite): RgbaImage {
-  const h = s.rows.length, w = s.rows[0].length;
-  const d = new Uint8ClampedArray(w * h * 4);
-  s.rows.forEach((r, y) => [...r].forEach((ch, x) => {
-    if (ch === '.') return;
-    const n = parseInt(s.colors[ch], 16);
-    d.set([(n >> 16) & 255, (n >> 8) & 255, n & 255, 255], (y * w + x) * 4);
-  }));
-  return { width: w, height: h, data: d };
-}
-
-/** Saydam alanı boyanmaz yap ve kullanılmayan palet girdilerini çıkar (eski eserlere dokunmaz). */
-function maskAndCompact(t: Template, img: RgbaImage): Template {
-  const dec = decodeTemplate(t);
-  const cells = Uint8Array.from(dec.cells);
-  for (let i = 0; i < cells.length; i++) if (img.data[i * 4 + 3] < 128) cells[i] = BLANK;
-  const used = [...new Set([...cells].filter((v) => v !== BLANK))].sort((a, b) => a - b);
-  const remap = new Map(used.map((v, i) => [v, i]));
-  for (let i = 0; i < cells.length; i++) if (cells[i] !== BLANK) cells[i] = remap.get(cells[i])!;
-  return { ...t, palette: used.map((v) => t.palette[v]) as never, cells: encodeCells(cells) };
+function parse(file: string) {
+  return parseSprites(readFileSync(file, 'utf8')).map((s) => ({ ...s, day: Number(s.key) }));
 }
 
 const themes = JSON.parse(readFileSync(SRC + 'temalar.json', 'utf8'));
@@ -102,13 +43,9 @@ for (const m of readdirSync(SRC).filter((x) => /^\d{4}-\d{2}$/.test(x)).sort()) 
   const ids: string[] = [];
   const previews: { file: string; label: string }[] = [];
   for (const s of sprites) {
-    const img = toImage(s);
     const id = `t-${m}-${String(s.day).padStart(2, '0')}`;
-    const r = convertNatural(s.kind, img, { id, title: s.title, collection: 'takvim', longSide: Math.max(img.width, img.height), colors: 20, crop: { x: 0, y: 0, w: img.width, h: img.height }, symbolSet: 'ton6' });
-    let t = maskAndCompact(r.template, img);
-    if (t.width !== img.width || t.height !== img.height) throw new Error(`${id}: boyut değişti`);
-    const cells = decodeTemplate(t).cells;
-    const paintable = [...cells].filter((v) => v !== BLANK).length;
+    let t = spriteTemplate(s, id, 'takvim');
+    const paintable = paintableCount(t);
     t = { ...t, difficulty: 'cok-kolay', calendarDay: `${m}-${String(s.day).padStart(2, '0')}`, credit: 'Renkli Anlar özgün mini piksel çizim' } as Template;
     templates.push(t);
     ids.push(id);

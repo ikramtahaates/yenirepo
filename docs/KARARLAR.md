@@ -277,3 +277,40 @@ başına bir kez) 7/15/25/tümü eşiklerini geçince, ilerleme kaydıyla aynı 
 yazılır: çoklu sekmede bir kez, sıfırlayıp yeniden bitirmek ikinci kez saymaz, eski aylar sonradan
 kazanılabilir. Tam sıfırlama siler; yedek birleştirir.
 
+**K-28 · Mini Boyama Dünyası ayrı bir içerik türü.** `miniCategory` alanı taşıyan 100 eser
+`mini.json` manifestinden gelir; `templatesOf`/koleksiyon sayıları onları (ve takvimi) dışarıda
+tutar, böylece "100 eserlik koleksiyon" ve dünyaların sayıları değişmez. İlerleme aynı `progress`
+deposunda, kimlikle ayrık (`n-<kategori>-<anahtar>`); Yolculuğum ana/mini/takvim sayılarını ayrı
+gösterir. Çizim yöntemi K-25 ile aynı (ayrıntı: ICERIK-URETIMI.md); ortak ayrıştırıcı
+`scripts/lib/sprites.ts` (takvim çıktısı bayt bayt aynı kaldı). Saydamlık kuralı: eserlerde boş kenar olmaz ve 100 eserin en az 95'inde
+saydam alan bulunur; zarf gibi doğası gereği dikdörtgen eserler tam doludur (Kalpli Mektup).
+
+**K-29 · Kişisel veriler `kv` anahtarlarında, şema değişmeden.** `pcollections`, `letters`,
+`specialDays`, `surpriseLog` {letters, days, collections}. Her yazma kuşak denetimli `write()`
+içinde; "bir kez kutla" kaydı (`markOpened`) aynı işlemde oku-yaz yapar, çoklu sekmede tek sefer.
+DB_VERSION 1 kaldı: yükseltme gerekmedi, v0.6.2'ye geri dönüşte veri bozulmaz.
+
+**K-30 · Mektup koşulları VE ile birleşir.** Eser, koleksiyon ve tarih koşullarından seçilenlerin
+hepsi sağlanınca açılır; koşulsuz mektup hemen açıktır. Kilitliyken başlık ve metin hiç gösterilmez,
+yalnız ipucu ("bir boyama tamamlanınca"). Uygulama hiçbir romantik metni kendisi üretmez; yalnız
+kullanıcının yazdığı gösterilir. Eski tek mektup (`personal.letter`) yalnız varsayılandan farklıysa
+görünür.
+
+**K-31 · Özel günler kaçırılmaz.** Her yıl tekrarlayan gün için son gerçekleşme hesaplanır;
+açılmamışsa "Kaçırdığın bir sürpriz" olarak kalır (oluşturulmadan önceki yıllar sayılmaz). Açılış
+`surpriseLog.days[<id>@<yıl>]` ile bir kez. 29 Şubat artık olmayan yılda 28 Şubat. Gelecek günlerin
+içeriği gösterilmez.
+
+**K-32 · Hediye paketi biçimi 2.** Dış sarmalayıcı aynı (sürüm 1, AES-GCM 256, PBKDF2-SHA256 210.000);
+iç yükte `format: 2` ve isteğe bağlı collections/letters/specialDays/personal. Eski paketler format
+alanı olmadan açılır. İçe aktarma tek işlem: var olan şablon korunur, öğeler kimlikle birleştirilir
+(tekrar yok), gelen öğeler `sealed: true` (alıcının düzenleyicisinde de mühürlü), kişiselleştirme
+yalnız açık seçimle ve yalnız dolu alanlarla. Doğrulama tüm yeni alanların türünü, uzunluğunu ve
+tarih biçimini denetler; bozuk paket hiçbir şey yazmaz.
+
+**K-33 · Kilitler güvenlik değil.** Tarih kilitleri cihaz saatine bağlıdır ve istemci tarafındadır;
+arayüz ve belgeler bunu "sürpriz koruması" olarak anlatır, güvenlik garantisi olarak değil.
+
+**K-34 · v0.6.1 Yolculuğum sayaç hatası.** Koleksiyon kataloğu takvim eserlerini de sayıyordu
+("x/131"). `builtIn` artık takvim ve mini eserleri dışarıda tutar; regresyon uçtan uca testte.
+

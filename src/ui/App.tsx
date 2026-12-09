@@ -10,6 +10,9 @@ import { Surprises } from './screens/Surprises';
 import { UpdateBanner } from './components/UpdateBanner';
 import { Journey } from './screens/Journey';
 import { Calendar } from './screens/Calendar';
+import { Mini } from './screens/Mini';
+import { PersonalCollectionView } from './screens/PersonalCollection';
+import { Prepare } from './screens/Prepare';
 import { Cheers } from './components/Cheers';
 
 // Atölye görüntü işleme kodunu içerir: yalnızca açıldığında yüklenir.
@@ -25,6 +28,10 @@ function Router() {
     case 'galeri': return <Gallery initial={b} />;
     case 'ayarlar': return <Settings />;
     case 'surprizler': return <Surprises />;
+    case 'mektup': return <Surprises openLetterId={b} />;
+    case 'koleksiyon': return <PersonalCollectionView id={b} />;
+    case 'hazirla': return <Prepare />;
+    case 'mini': return <Mini />;
     case 'yolculuk': return <Journey />;
     case 'takvim': return <Calendar />;
     case 'atolye': return <Suspense fallback={<div className="page muted">Atölye hazırlanıyor…</div>}><Workshop /></Suspense>;

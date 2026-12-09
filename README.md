@@ -1,7 +1,7 @@
 # Renkli Anlar ♡
 
 Kişiye özel, **reklamsız, hesapsız ve çevrimdışı** çalışan bir dijital boyama hediyesi.
-Tek bir PWA içinde iki oyun modu, **Anı Takvimi** (aylık temalar, günlük mini boyamalar, aylık madalyalar), **Yolculuğum** (günün boyaması, seri, rozetler, istatistikler,
+Tek bir PWA içinde iki oyun modu, **Mini Boyama Dünyası** (100 özgün mini eser), **Bize Özel** (kişisel koleksiyonlar, gizli mektuplar, özel günler, şifreli hediye paketi), **Anı Takvimi** (aylık temalar, günlük mini boyamalar, aylık madalyalar), **Yolculuğum** (günün boyaması, seri, rozetler, istatistikler,
 isteğe bağlı haftalık hedefler) ve **100 eserlik bir koleksiyon** (50 renkli + 50 siyah-beyaz,
 beş kategori, Çok Kolay'dan Ekstrem'e yedi seviye; kaynaklar CC0) vardır:
 
@@ -17,7 +17,7 @@ azaltma, ImageMagick ile hücre hücre aynı sonuç), **Klasik** (altı profil, 
 96 renge kadar) ve **Sanatsal — deneysel** (iki aşamalı illüstrasyon). Hiçbiri yapay zekâ
 kullanmaz. Zor ve üstü seviyelerde resim **dört bölüm halinde** sırayla boyanabilir.
 
-**Sürüm:** 0.3.2 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
+**Sürüm:** 0.7.0 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
 
 ## Hızlı başlangıç
 
@@ -48,8 +48,10 @@ npm run icons        # uygulama simgeleri
 
 - **Kod içinden:** `src/config/personal.ts` — uygulama adı, isim, karşılama mesajı, özel günler, mektup.
 - **Uygulama içinden:** Ayarlar → Kişiselleştir (cihazda saklanır, koddakinin önüne geçer).
-- **Kişisel fotoğraflar:** Atölye → fotoğraf seç → “Paket olarak indir” (isteğe bağlı parolalı) →
-  dosyayı ona özel bir kanaldan gönder → o, Sürprizler → “Paket içe aktar”. Ayrıntılar: [docs/GIZLILIK.md](docs/GIZLILIK.md).
+- **Kişisel fotoğraflar, koleksiyonlar, mektuplar, özel günler:** Atölye'de boyama oluştur →
+  Bize Özel → Hazırla → Hediye paketi (5 adım, parolalı) → dosyayı ona özel bir kanaldan gönder →
+  o, Sürprizler → “Hediye paketi içe aktar”. Ayrıntılar: [docs/HEDIYE-PAKETI.md](docs/HEDIYE-PAKETI.md),
+  [docs/GIZLILIK.md](docs/GIZLILIK.md).
 
 ## Belgeler
 
@@ -65,6 +67,10 @@ npm run icons        # uygulama simgeleri
 - [docs/TEST-RAPORU.md](docs/TEST-RAPORU.md) — yapılan ve **yapılamayan** testler
 - [docs/YAYINLAMA.md](docs/YAYINLAMA.md) — ücretsiz yayınlama ve telefona kurulum
 - [docs/GIZLILIK.md](docs/GIZLILIK.md) — kişisel veriler ve fotoğraflar
+- [docs/KULLANICI-REHBERI.md](docs/KULLANICI-REHBERI.md) — v0.7.0 yenilikleri, kullanım
+- [docs/HEDIYE-PAKETI.md](docs/HEDIYE-PAKETI.md) — hediye paketi, mektup ve özel gün hazırlama
+- [docs/ICERIK-URETIMI.md](docs/ICERIK-URETIMI.md) — mini eserlerin üretim yöntemi
+- [docs/KATALOG-MINI.md](docs/KATALOG-MINI.md) · [docs/KATALOG-TAKVIM.md](docs/KATALOG-TAKVIM.md) · [docs/KATALOG-v040.md](docs/KATALOG-v040.md) — kataloglar
 - [CHANGELOG.md](CHANGELOG.md)
 
 ## Lisans ve içerik

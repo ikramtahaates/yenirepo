@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { ensureTemplate, loadedTemplate, templateById } from '../../content/registry';
 import type { Template } from '../../core/types';
@@ -12,6 +12,8 @@ import { back, go } from '../router';
 import { useApp } from '../store';
 import { formatDuration, shareOrDownload, slug } from '../util';
 import { sectionsAvailable } from '../../imaging/profiles';
+import { itemUnlocked, letterReady } from '../../core/personal';
+import { dayKey } from '../../core/journey';
 
 export function Paint({ id }: { id: string }) {
   const meta = templateById(id);
@@ -20,6 +22,13 @@ export function Paint({ id }: { id: string }) {
   const [err, setErr] = useState('');
   /** Eser sıfırlanınca boyama ekranı sıfırdan kurulur (eski oturum kaydetmeden kapanmıştır). */
   const [gen, setGen] = useState(0);
+  // v0.7.0: sırayla açılan kişisel koleksiyonda henüz sırası gelmeyen eser açılmaz
+  const { pdata, progress: allProgress } = useApp();
+  const seqLock = useMemo(() => {
+    const done = (tid: string) => !!allProgress.get(tid)?.completedAt;
+    const c = pdata.collections.find((x) => x.sequential && x.items.includes(id) && !itemUnlocked(x, x.items.indexOf(id), done));
+    return c?.name;
+  }, [pdata, allProgress, id]);
   useEffect(() => {
     if (!meta || (full && full.id === id)) return;
     let alive = true;
@@ -30,13 +39,19 @@ export function Paint({ id }: { id: string }) {
     <div className="page"><div className="empty"><p>{err ? 'Bu boyama yüklenemedi. İnternete bağlanıp bir kez açınca çevrimdışı da çalışır.' : 'Bu boyama bulunamadı.'}</p><button className="btn" onClick={() => go('')}>Ana sayfa</button></div></div>
   );
   if (!full || full.id !== id) return <div className="page"><div className="empty"><p className="muted">Hazırlanıyor…</p></div></div>;
+  if (seqLock) return (
+    <div className="page"><div className="empty"><Icon name="lock" /><p>Bu eser “{seqLock}” koleksiyonunda sırayla açılıyor; önceki eser bitince açılacak.</p><button className="btn" onClick={() => back('surprizler')}>Geri</button></div></div>
+  );
   return <PaintInner key={`${id}:${gen}`} t={full} onReset={() => setGen((g) => g + 1)} />;
 }
 
 const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };
 
 function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
-  const { settings, setSettings, refreshProgress, toggleFavorite, favorites } = useApp();
+  const { settings, setSettings, refreshProgress, toggleFavorite, favorites, pdata, progress } = useApp();
+  // Bu eserin tamamlanmasıyla açılan (henüz okunmamış) mektup
+  const newLetter = pdata.letters.find((l) => !pdata.log.letters[l.id] && (l.unlock.templateId === t.id || (l.unlock.collectionId && pdata.collections.find((c) => c.id === l.unlock.collectionId)?.items.includes(t.id)))
+    && letterReady(l, { today: dayKey(), isDone: (x) => x === t.id || !!progress.get(x)?.completedAt, collections: pdata.collections }));
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [session, setSession] = useState<PaintSession | null>(null);
@@ -286,6 +301,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
                 <button className="btn soft" onClick={() => toggleFavorite(t.id)}><Icon name="heart" filled={favorites.includes(t.id)} /> Favori</button>
                 <button className="btn primary" onClick={() => session.ackCompletion()}>Seyret</button>
               </div>
+              {newLetter && <p style={{ marginTop: 12 }}><button className="btn soft" onClick={() => go('mektup/' + encodeURIComponent(newLetter.id))}><Icon name="letter" /> Bir mektup açıldı · Oku</button></p>}
               {t.twinId && <p className="tiny muted" style={{ marginTop: 14 }}>Bu resmin {t.kind === 'color' ? 'siyah-beyaz sembol' : 'renkli piksel'} versiyonu da var. <a href={`#/boya/${t.twinId}`}>Onu da boya →</a></p>}
             </div>
           </div>

@@ -65,6 +65,8 @@ export interface TemplateBase {
    *  v0.3.2: 'natural' = Doğal Piksel motoru. */
   source?: 'photo' | 'illustration' | 'natural';
   style?: string;
+  /** v0.7.0: Mini Boyama Dünyası kategorisi (dostlar, lezzetler, cicekler, romantik, nesneler). */
+  miniCategory?: string;
   /** v0.6.1: Anı Takvimi günlük mini eseri — atandığı gün (YYYY-AA-GG). Koleksiyon dünyalarında görünmez. */
   calendarDay?: string;
   /** v0.4.0: koleksiyon kategorisi (yoksa eski collection alanından türetilir). */

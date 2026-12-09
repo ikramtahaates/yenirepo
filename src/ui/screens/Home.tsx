@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { allTemplates, collectionTemplates, templatesOf } from '../../content/registry';
 import { dayKey, streak } from '../../core/journey';
 import { assignmentFor } from '../../content/calendar';
-import { calendarAssign, getJourney } from '../../storage/db';
+import { calendarAssign, getJourney, markOpened } from '../../storage/db';
+import { dayNum } from '../../core/journey';
+import { dueDays, letterReady, type DueDay, type SpecialDay } from '../../core/personal';
+import { MINI_TEMPLATES } from '../../content/registry';
 import type { GameKind } from '../../core/types';
 import { Icon } from '../components/Icon';
 import { TemplateCard } from '../components/TemplateCard';
@@ -17,7 +20,8 @@ function todaySpecial(dates: { date: string; label: string; message: string }[])
 }
 
 export function Home() {
-  const { progress, personal, customVersion } = useApp();
+  const { progress, personal, customVersion, pdata, refreshPersonal } = useApp();
+  const [implicitOpen, setImplicitOpen] = useState<DueDay | null>(null);
   const all = useMemo(() => allTemplates(), [customVersion]);
   const inProgress = useMemo(
     () => [...progress.values()].filter((p) => !p.completedAt && p.paintedCount > 0).sort((a, b) => b.updatedAt - a.updatedAt),
@@ -47,6 +51,17 @@ export function Home() {
   }, [today, all]); // eslint-disable-line
   const daily = dailyId ? all.find((t) => t.id === dailyId) : undefined;
   const special = todaySpecial(personal.specialDates);
+  // v0.7.0 kişiselleştirme: ilişki başlangıcından bu yana gün (yalnız tarih girildiyse)
+  const together = personal.relationshipStart && /^\d{4}-\d{2}-\d{2}$/.test(personal.relationshipStart) ? dayNum(today) - dayNum(personal.relationshipStart) + 1 : 0;
+  // Doğum günü / yıl dönümü (Ayarlar'dan): yalnız o gün, mesaj yazıldıysa
+  const implicit: SpecialDay[] = [
+    personal.birthday && personal.birthdayMessage?.trim() ? { id: 'kisisel-dogum-gunu', title: 'Doğum günün kutlu olsun', date: personal.birthday.slice(-5), yearly: true, message: personal.birthdayMessage, createdAt: 0 } : null,
+    personal.anniversary && personal.anniversaryMessage?.trim() ? { id: 'kisisel-yil-donumu', title: 'Yıl dönümümüz', date: personal.anniversary.slice(-5), yearly: true, message: personal.anniversaryMessage, createdAt: 0 } : null,
+  ].filter(Boolean) as SpecialDay[];
+  const due = [...dueDays(pdata.days, today, pdata.log), ...dueDays(implicit, today, pdata.log).filter((d) => d.isToday)];
+  const isDone = (id: string) => !!progress.get(id)?.completedAt;
+  const newLetters = pdata.letters.filter((l) => !pdata.log.letters[l.id] && letterReady(l, { today, isDone, collections: pdata.collections })).length;
+  const miniDone = MINI_TEMPLATES.filter((t) => isDone(t.id)).length;
   const hour = new Date().getHours();
   const hi = hour < 6 ? 'İyi geceler' : hour < 12 ? 'Günaydın' : hour < 18 ? 'Merhaba' : 'İyi akşamlar';
 
@@ -60,10 +75,26 @@ export function Home() {
       </div>
 
       <section className="hello card">
-        <h1>{hi}{personal.recipientName ? `, ${personal.recipientName}` : ''} <span aria-hidden>♡</span></h1>
-        <p className="serif">{personal.greeting}</p>
+        <h1>{hi}{personal.recipientName?.trim() ? `, ${personal.recipientName.trim()}` : ''} <span aria-hidden>♡</span></h1>
+        {personal.showGreeting !== false && personal.greeting?.trim() ? <p className="serif">{personal.greeting}</p> : null}
+        {together > 0 ? <p className="muted tiny together">Birlikte {together}. günümüz ♡</p> : null}
         {special ? <div className="special-note"><Icon name="sparkle" className="" /> <b>{special.label}</b> — {special.message}</div> : null}
       </section>
+
+      {due.map((d) => (
+        <button key={d.key} className="card gift-card" onClick={async () => {
+          if (d.day.id.startsWith('kisisel-')) { await markOpened('days', d.key); await refreshPersonal(); setImplicitOpen(d); } else go('surprizler');
+        }}>
+          <Icon name="gift" className="" />
+          <span><b>{d.isToday ? d.day.title : 'Kaçırdığın bir sürpriz var ♡'}</b><small>{d.isToday ? 'Bugün sana küçük bir sürpriz var · dokun' : 'Bize Özel’de seni bekliyor'}</small></span>
+        </button>
+      ))}
+      {newLetters > 0 && (
+        <button className="card gift-card" onClick={() => go('surprizler')}>
+          <Icon name="letter" className="" />
+          <span><b>{newLetters === 1 ? 'Sana bir mektup var' : `Sana ${newLetters} mektup var`}</b><small>Bize Özel’de okuyabilirsin</small></span>
+        </button>
+      )}
 
       <div className="worlds">
         <button className="world color" onClick={() => go('dunya/color')}>
@@ -79,6 +110,10 @@ export function Home() {
           <p>Tek renk mürekkep, küçük sembollerle sanatsal resimler.</p>
         </button>
       </div>
+
+      <button className="mini-entry" onClick={() => go('mini')}>
+        <span aria-hidden>✿</span><b>Mini Boyama Dünyası</b><small>{miniDone}/{MINI_TEMPLATES.length}</small><span aria-hidden>›</span>
+      </button>
 
       {inProgress.length > 0 && (
         <section className="section">
@@ -113,6 +148,17 @@ export function Home() {
           <button onClick={() => go('atolye')}><Icon name="wand" />Atölye</button>
         </div>
       </section>
+      {implicitOpen && (
+        <div className="overlay" onClick={() => setImplicitOpen(null)}>
+          <div className="modal gift-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="gift-bow" aria-hidden>♡</div>
+            <h2>{implicitOpen.day.title}</h2>
+            <p className="gift-msg">{implicitOpen.day.message}</p>
+            {personal.myName?.trim() ? <p className="muted">{personal.myName}</p> : null}
+            <div className="row"><button className="btn soft" onClick={() => setImplicitOpen(null)}>Kapat</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

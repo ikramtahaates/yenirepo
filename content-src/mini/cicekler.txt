@@ -1,0 +1,348 @@
+# Mini Boyama Dünyası · Çiçekler ve Doğa — özgün mini piksel çizimler
+
+== papatya|renkli|Papatya|ayna
+renk K=3a3a2a W=ffffff w=e6e6f0 Y=ffd23a y=e8a820 G=5aae5a g=3a8a3a
+....KK..
+...KWWK.
+.KKKWWKK
+KWWKwWKW
+KWWWKKYY
+.KwWKYYy
+..KKKYYY
+.KWWKYYy
+KWWwWKKK
+.KKKWWK.
+....KK.K
+......KG
+.....KGg
+...KKGgK
+..KGGKG.
+...KK.G.
+
+== lale|renkli|Kırmızı Lale|ayna
+renk K=4a1e2a R=e8484e r=b8303c H=ff8a8e G=5aae5a g=3a8a3a
+.K..K..K
+KRK.KRKR
+KRRKRRRR
+KRHRRRHR
+KRRRRRRR
+KrRRRRRR
+.KrRRRRR
+..KrrRRR
+...KKKKG
+......KG
+..KK..KG
+.KGgK.KG
+..KGGKKG
+...KGGKG
+....KKKG
+
+== gul|renkli|Tek Gül
+renk K=4a1e2a R=e0485a r=b02f45 H=ff8aa0 G=5aa05a g=3a7a3a
+....KKKK
+..KKRRHRK
+.KRRHRRrRK
+KRRKKKRRrK
+KRrKHRKRRK
+KRrRKKRRrK
+.KRrrRRrRK
+..KRRrrRK
+...KKKKK
+.....KG
+..KK.KG.KK
+.KGGKKG.KGgK
+..KgGGGKGgK
+....KKGgKK
+.....KG
+.....KG
+
+== lavanta|renkli|Lavanta Demeti
+renk K=3a2a4a L=b89ae6 l=9474d0 P=d8c8f4 G=6aa06a g=4a7a4a R=e8a0c0
+.KL..KL..KL
+KLPK.KPLKLPK
+KlLK.KLlKlLK
+.KLPKKPLKLPK
+.KlLKKLlKlLK
+..KLPKPLLPK
+..KlLKLlLlK
+...KGKGKGK
+...KGKGKgK
+....KGGGK
+...KRRRRRK
+....KGGGK
+....KgGgK
+....KGGGK
+.....KKK
+
+== aycicegi|renkli|Ayçiçeği|ayna
+renk K=4a3018 Y=ffd23a y=f0a820 B=7a4a24 b=5a341a G=5aae5a g=3a8a3a
+....KK..
+...KYYK.
+.KKKYYKK
+KYYKYyKY
+KYyKKKKK
+.KKKBbBb
+KYYKbBbB
+KYyKBbBb
+.KKKbBbB
+KYYKKKKK
+KYyKYyKY
+.KKKYYKK
+...KYYK.
+....KKKG
+.......G
+.....KKG
+....KGgG
+.....KKG
+
+== kaktus|renkli|Saksıda Kaktüs|ayna
+renk K=2f3a2a G=6ab870 g=4a9050 W=fff4f8 P=f28ab0 T=d98a5a t=b06a3e
+......KK
+.....KPP
+......KK
+.....KGG
+.....KGW
+..KK.KgG
+.KGGKKGG
+.KGWKKGW
+.KgGGGGG
+..KKKKgG
+.....KGW
+.....KgG
+..KKKKKK
+..KTTTTT
+..KKKKKK
+...KTTTT
+...KtTTT
+....KKKK
+
+== mantar|renkli|Benekli Mantar|ayna
+renk K=4a2420 R=e0463e r=b02f2c W=ffffff C=f6e6cc c=dcc4a0 G=6ab070
+....KKKK
+..KKRRRR
+.KRRWWRR
+.KRWWRRR
+KRRRRRRW
+KRWRRRRW
+KRRRRRRR
+KrRRWWRR
+.KKKKKKK
+...KCCCC
+...KCCCC
+...KcCKC
+...KcCCC
+..KKKKKK
+.KGGGGGG
+
+== sonbahar-yapragi|renkli|Sonbahar Yaprağı|ayna
+renk K=5a2a14 O=f08a3c o=d0602a Y=ffc04a R=c8402a N=7a4a2a
+.......K
+......KO
+.....KOY
+..K.KOOY
+.KOKOOOY
+.KOOOoOY
+KOYOOoOK
+KOYYRoOY
+.KOOOoOY
+..KOOoOO
+...KKoOK
+..KOOoOO
+.KOOOoOY
+..KKKoKK
+.....oK.
+.....N..
+....N...
+
+== gokkusagi|renkli|Gökkuşağı
+renk K=4a4a6a R=f07a7a O=ffb070 Y=ffe07a G=8ad48a B=8ac4f0 V=b89ae6 W=ffffff w=e6ecf4
+.......KKKKKKKKKK
+.....KKRRRRRRRRRRKK
+....KRRRRRRRRRRRRRRK
+...KRROOOOOOOOOOOORRK
+..KROOOYYYYYYYYYYOOORK
+..KROYYGGGGGGGGGGYYORK
+.KROYGGBBBBBBBBBBGGYORK
+.KROYGBBVVVVVVVVBBGYORK
+KROYGBVVK.......KVVBGYORK
+KKKKKKKKK.......KKKKKKKK
+KWWWWWK...........KWWWWWK
+KwwWWWWK.........KWWWWwwK
+.KKKKKK...........KKKKKK
+
+== kiraz-cicegi|renkli|Kiraz Çiçeği Dalı
+renk K=4a2a2a P=f8c0d4 p=e898b8 W=fff4f8 Y=ffd86a N=7a4a34 n=5a3424
+..............KK
+.............KPPK.KK
+............KPYPpKPPK
+..........KKKPPPKPYPK
+....KK...KNKKKKKPPPK
+...KPWK.KNK.....KKK
+..KPYPPKNnK
+..KPPPKNnK
+...KKKNnK...KK
+.....KNK...KPPK
+....KNnK..KPYPK
+...KNnK....KKK
+..KNnK
+.KNnK
+.KK
+
+== hilal|sb|Hilal ve Yıldızlar
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.....KKKK
+...KKWWWWK
+..KWWLKK
+.KWWLK.......K
+.KWLK.......KWK
+KWWLK........K
+KWWLK
+KWWLK....K
+KWWWLK..KWK
+.KWWWLK..K
+.KLWWWLKK....K
+..KLWWWWLKKKKWK
+...KKLLWWWWLLK
+.....KKKKKKKK
+
+== yildiz|sb|Parlak Yıldız|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.......K
+......KW
+......KW
+.....KWW
+KKKKKKWW
+.KWWWWWW
+..KWWWLW
+...KWWLL
+...KWLLL
+..KWLLKK
+..KWLK..
+.KWLK...
+.KKK....
+
+== bulut|sb|Yağmur Bulutu|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.......KKK
+.....KKWWW
+..KKKWWWWL
+.KWWKWWWWL
+KWWWWWWWLL
+KWWWWWWLLL
+KLLLLLLLLL
+.KKKKKKKKK
+...K...K..
+..K...K...
+.....K...K
+....K...K.
+
+== agac|sb|Yuvarlak Ağaç|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c4c4c4 W=f8f8f8
+.....KKK
+...KKMMM
+..KMMLMM
+.KMLLMMM
+.KMLMMMM
+KMMMMMDM
+KMMMMMMM
+KMDMMMMM
+KMMMMDMM
+.KMMMMMM
+..KKKKKD
+.....KDD
+.....KDD
+.....KDD
+...KKKDD
+..KLLLLL
+...KKKKK
+
+== yonca|sb|Dört Yapraklı Yonca|aynaxy
+renk K=1a1a1a D=4f4f4f M=8c8c8c L=c8c8c8 W=fafafa
+..KKK...
+.KMMMK..
+KMLMMMK.
+KMMMMMMK
+KMMMMDMK
+.KMMMDMK
+..KKKKDK
+......KK
+
+== kozalak|sb|Çam Kozalağı|ayna
+renk K=1a1a1a D=4d4d4d M=8f8f8f L=cacaca W=f6f6f6
+......KK
+.....KDD
+....KMLM
+...KMLML
+...KLMLM
+..KMLMLM
+..KLMLML
+..KMLMLM
+..KLMLML
+...KMLML
+...KLMLM
+....KMLM
+.....KKK
+
+== dag|sb|Karlı Dağ
+renk K=1a1a1a D=4d4d4d M=8a8a8a L=c6c6c6 W=fafafa
+...........K
+..........KWK
+.........KWWWK
+........KWWLWWK
+.......KWLKKLWK
+......KDDK..KDDK..K
+.....KDDMDK.KDMDKKWK
+....KDMDDDDKDDDDDKWWK
+...KDDDDMDDDDMDDDDLWWK
+..KDDMDDDDDDDDDDMDDDLK
+.KDDDDDDMDDDMDDDDDDDDK
+KKKKKKKKKKKKKKKKKKKKKKK
+
+== monstera|sb|Monstera Yaprağı
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c4c4c4 W=f6f6f6
+......KKKKK
+....KKMMMMMKK
+...KMMMLMMMMMK
+..KMM.KLKMM..K
+.KMMMKKLKKMMMK
+.KM..KMLMK..MK
+KMMMKMMLMMKMMK
+KM..KMMLMMK..K
+KMMMMMLMMMMMMK
+.KMMMLMMMMMMK
+..KKLMMMMKKK
+...KLKKKK
+..KLK
+.KLK
+.KK
+
+== deniz-kabugu|sb|Deniz Kabuğu|ayna
+renk K=1a1a1a D=4f4f4f M=8c8c8c L=c8c8c8 W=fafafa
+....KKKK
+..KKWLWL
+.KWLWLWL
+.KWLWLWL
+KWWLWLWL
+KWWLWLWL
+KWWLWLWL
+.KWLWLWL
+..KKWLWL
+...KMMMM
+....KKKK
+
+== semsiye-yagmur|sb|Yağmurda Şemsiye
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.L......L......L
+........KK
+.....KKKLLKKK
+...KKLLWLLDLLKK
+..KLLWLLLDLLLLLK
+.KLWLLLLDLLLLLLLK
+KLLLLLLDLLLLLLLLLK
+KKKMKKKMKKKMKKKMKK
+...L....KK....L
+........KK
+...L....KK....L
+........KK
+.....KK.KK
+......KKK

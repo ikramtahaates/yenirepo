@@ -59,6 +59,8 @@ Template { id, kind: 'color'|'monochrome', geometry: 'square'|..., width, height
            title, mysteryTitle?, collection, revealMessage?, unlockDate?, hidden?, twinId? }
 ColorTemplate.palette = [{ hex }]
 MonoTemplate.palette  = [{ symbol, ink }], symbolSet
+Template.miniCategory?, calendarDay?   // v0.7.0 / v0.6.1
+kv: pcollections, letters, specialDays, surpriseLog   // v0.7.0
 Progress { templateId, kind, painted: base64(bit dizisi), ink?, seconds, mystery, completedAt? }
 ```
 
@@ -165,6 +167,22 @@ kategorilere eşlenir. Filtre yardımcıları `content/pick.ts` (durum, rastgele
 **Veri:** `Template.playMode` (`sections` | `whole`), `Template.profile`; `Progress.maskPack`
 (kısmi hücre maskeleri, sıkıştırılmış) ve `Progress.sections` (etkin bölüm + bitenler). Eski
 `masks` alanı okunmaya devam eder.
+
+## Mini Dünya ve Bize Özel (v0.7.0)
+
+- **İçerik:** `content-src/mini/*.txt` → `scripts/build-mini.ts` (+ `scripts/lib/sprites.ts`) →
+  `src/content/generated/mini.json`. `registry.ts`: `MINI_TEMPLATES`, `MINI_CATEGORIES`;
+  `allTemplates()` = koleksiyon + takvim + mini + kişisel.
+- **Mantık (saf, test edilebilir):** `src/core/personal.ts` — koleksiyon ilerlemesi, sırayla açılma
+  (`itemUnlocked`), mektup koşulları (`letterReady`, `letterHint`), özel gün hesapları
+  (`dueDays`, `upcomingDays`, `nextOccurrence`, artık yıl), birleştirme (`mergeById`, `mergeLog`).
+- **Depolama:** `src/storage/db.ts` — `getPersonalData`, `savePersonalCollection`/`delete…`,
+  `saveLetter`/`delete…`, `saveSpecialDay`/`delete…`, `markOpened`, `importGift`; yedek/geri yükleme
+  ve tam sıfırlama yeni anahtarları kapsar. `src/storage/pack.ts` biçim 2 doğrulaması.
+- **Arayüz:** `screens/Mini.tsx` (`#/mini`), `screens/Surprises.tsx` (Bize Özel, `#/surprizler`,
+  `#/mektup/<id>`), `screens/PersonalCollection.tsx` (`#/koleksiyon/<id>`), `screens/Prepare.tsx`
+  (`#/hazirla`), `components/LetterView.tsx`. Mağaza (`store.tsx`): `pdata`, `refreshPersonal`,
+  `mysteryIds`. `Thumb`/`TemplateCard`: gri önizleme, gizem ve sıra kilidi.
 
 ## Yeni bir oyun türü eklemek
 

@@ -1,9 +1,27 @@
 # Proje durumu
 
-**Sürüm:** 0.6.2 (dal `claude/v062-guncelleme` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
+**Sürüm:** 0.7.0 (dal `claude/v070-mini-ozel` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %75
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0`, `claude/surum-v0.6.0`, `claude/surum-v0.6.1` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
+Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0`, `claude/surum-v0.6.0`, `claude/surum-v0.6.1`, `claude/surum-v0.6.2` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+
+## v0.7.0 özeti
+Mini Boyama Dünyası (100 özgün mini eser, 5 kategori), Bize Özel: kişisel koleksiyonlar, gizli
+mektuplar, özel günler; Ayarlar'da genişletilmiş kişiselleştirme; 5 adımlı şifreli hediye paketi.
+Yerleşik eser sayısı 231 (100 koleksiyon + 31 takvim + 100 mini).
+
+## v0.7.0 bilinen eksikler
+- Gerçek iPhone/iPad'de test **edilmedi** (yalnız Chromium emülasyonu). Liste: CIHAZ-TEST-LISTESI §U.
+- Tarih ve koşul kilitleri sürpriz korumasıdır, güvenlik değil: cihaz saati ileri alınırsa tarih
+  kilidi açılır; cihazdaki veri geliştirici araçlarıyla okunabilir.
+- Özel gün ve doğum günü/yıldönümü bildirimleri yalnız uygulama açılınca görünür (anlık bildirim
+  yok — sunucu gerektirirdi).
+- Ana JS paketi ≈ 614 KB (gzip ≈ 173 KB); Mini manifest (62 KB) ana pakete dahil. Büyüme sürerse
+  v0.8.0'da tembel yüklemeye alınmalı.
+- Ana ekrandaki hızlı düğme hâlâ "Sürprizler" yazıyor, ekran başlığı "Bize Özel" (büyük arayüz
+  değişikliği v0.8.0'a bırakıldı).
+- Kişisel koleksiyona yerleşik eser eklenince gizem/sıra yalnız o koleksiyonun görünümünde ve
+  boyama ekranında uygulanır; aynı eser Mini Dünya'da normal görünür.
 
 ## v0.6.1 özeti
 Anı Takvimi: aylık temalar, günlük eser takvimi, Aralık 2026 için 31 özgün mini piksel çizim, aylık

@@ -6,18 +6,20 @@ import { useApp } from '../store';
 import { Icon } from './Icon';
 import { canGrayPreview, displayTitle, Thumb } from './Thumb';
 
-export function TemplateCard({ t, p, index, wide }: { t: Template; p?: Progress; index?: number; wide?: boolean }) {
-  const { favorites } = useApp();
+export function TemplateCard({ t, p, index, wide, locked: seqLocked }: { t: Template; p?: Progress; index?: number; wide?: boolean; locked?: boolean }) {
+  const { favorites, mysteryIds } = useApp();
   const locked = isLocked(t);
   const pct = p ? Math.floor((p.paintedCount / Math.max(1, p.total)) * 100) : 0;
   // v0.6.1: Anı Takvimi mini eserleri gizemsiz — gerçek ad ve soluk gri önizleme
-  const gray = canGrayPreview(t);
-  const title = gray ? t.title : displayTitle(t, p, index);
+  const mystery = mysteryIds.has(t.id) && !p?.completedAt;
+  const gray = canGrayPreview(t) && !mysteryIds.has(t.id);
+  const title = mystery ? (t.mysteryTitle ?? `Gizemli Resim${index !== undefined ? ' ' + (index + 1) : ''}`) : gray ? t.title : displayTitle(t, p, index);
   return (
-    <button className={'tcard' + (wide ? ' wide' : '')} onClick={() => !locked && go('boya/' + encodeURIComponent(t.id))} aria-label={title}>
+    <button className={'tcard' + (wide ? ' wide' : '')} onClick={() => !locked && !seqLocked && go('boya/' + encodeURIComponent(t.id))} aria-label={seqLocked ? `${title}: önceki eser bitince açılır` : title} aria-disabled={seqLocked || undefined}>
       <div className="thumb">
-        <Thumb t={t} p={p} gray={gray} />
-        {!gray && (!p || (t.hidden && !p.completedAt)) ? <span className="q" aria-hidden>?</span> : null}
+        <Thumb t={t} p={p} gray={gray} hide={mystery} />
+        {!gray && (!p || ((t.hidden || mystery) && !p.completedAt)) ? <span className="q" aria-hidden>?</span> : null}
+        {seqLocked ? <div className="lock-overlay"><div><Icon name="lock" className="" /><div>Önceki eser bitince açılır</div></div></div> : null}
         {p?.completedAt ? <span className="badge">✓ Bitti</span> : null}
         {favorites.includes(t.id) ? <span className="fav"><Icon name="heart" filled /></span> : null}
         {locked ? (

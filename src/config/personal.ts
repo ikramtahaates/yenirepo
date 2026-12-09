@@ -16,6 +16,19 @@ export interface PersonalConfig {
   specialDates: { date: string; label: string; message: string }[];
   /** Kişisel mektup (Sürprizler bölümünde). Paragraflar \n\n ile ayrılır. */
   letter: { title: string; body: string; unlockAfterCompleted: number };
+  // v0.7.0 isteğe bağlı kişiselleştirme (boşsa hiçbir yerde görünmez)
+  /** Hazırlayanın adı (mektup ve hediye kartlarında imza). */
+  myName?: string;
+  /** İlişki başlangıcı (YYYY-AA-GG): ana ekranda "Birlikte X. günümüz". */
+  relationshipStart?: string;
+  /** Doğum günü (YYYY-AA-GG veya AA-GG) ve o gün gösterilecek mesaj. */
+  birthday?: string;
+  birthdayMessage?: string;
+  /** Yıl dönümü (YYYY-AA-GG) ve o gün gösterilecek mesaj. */
+  anniversary?: string;
+  anniversaryMessage?: string;
+  /** Karşılama mesajı gösterilsin mi (varsayılan: evet, metin varsa). */
+  showGreeting?: boolean;
 }
 
 export const PERSONAL: PersonalConfig = {

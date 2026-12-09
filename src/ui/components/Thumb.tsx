@@ -33,9 +33,9 @@ function blankThumb(t: Template, size: number): string {
   return url;
 }
 
-/** Gizemsiz eserin soluk gri önizlemesi (v0.6.1 Anı Takvimi). Gizemli ve kişisel eserlerde asla. */
+/** Gizemsiz eserin soluk gri önizlemesi (Anı Takvimi, Mini Dünya). Gizemli ve kişisel eserlerde asla. */
 export function canGrayPreview(t: Template): boolean {
-  return !t.hidden && !t.custom && !t.mysteryTitle && !!t.calendarDay;
+  return !t.hidden && !t.custom && !t.mysteryTitle && (!!t.calendarDay || !!t.miniCategory);
 }
 function grayThumb(t: Template, size: number): string {
   if (!canGrayPreview(t)) return blankThumb(t, size);
@@ -62,9 +62,9 @@ function grayThumb(t: Template, size: number): string {
   return url;
 }
 
-export function thumbUrl(t: Template, p: Progress | undefined, size = 200, gray = false): string {
+export function thumbUrl(t: Template, p: Progress | undefined, size = 200, gray = false, hide = false): string {
   const done = !!p?.completedAt;
-  const reveal = done || (!t.hidden && !!p);
+  const reveal = done || (!t.hidden && !hide && !!p);
   if (!reveal && gray) return grayThumb(t, size);
   if (!reveal && t.lazy) return blankThumb(t, size);
   // updatedAt anahtarda: eser sıfırlanıp yeniden boyanınca eski önizleme önbellekten dönmez
@@ -105,19 +105,20 @@ export function thumbUrl(t: Template, p: Progress | undefined, size = 200, gray 
   return url;
 }
 
-export function Thumb({ t, p, size = 200, gray = false }: { t: Template; p?: Progress; size?: number; gray?: boolean }) {
+/** hide: gizemli kişisel koleksiyondaki eser — tamamlanana kadar boyanan hücreler bile gösterilmez. */
+export function Thumb({ t, p, size = 200, gray = false, hide = false }: { t: Template; p?: Progress; size?: number; gray?: boolean; hide?: boolean }) {
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const reveal = !!p?.completedAt || (!t.hidden && !!p);
-    if (!t.lazy || !reveal) { el.src = thumbUrl(t, p, size, gray); return; }
+    const reveal = !!p?.completedAt || (!t.hidden && !hide && !!p);
+    if (!t.lazy || !reveal) { el.src = thumbUrl(t, p, size, gray && !hide, hide); return; }
     // Koleksiyon eseri, başlanmış: hücreler gerektiğinde yüklenir
     let alive = true;
     el.src = blankThumb(t, size);
     ensureTemplate(t).then((full) => { if (alive && ref.current) ref.current.src = thumbUrl(full, p, size); }).catch(() => {});
     return () => { alive = false; };
-  }, [t, p, size, gray]);
+  }, [t, p, size, gray, hide]);
   return <img ref={ref} alt="" draggable={false} />;
 }
 

@@ -1,0 +1,343 @@
+# Mini Boyama Dünyası · Sevimli Nesneler — özgün mini piksel çizimler
+
+== fotograf-makinesi|renkli|Fotoğraf Makinesi
+renk K=2e2a34 G=8aa6c8 g=6a86a8 B=3a3a4a W=ffffff L=a8d8f0 R=e04a4a Y=ffd86a
+...KKKK.......KK
+..KGGGGK.....KRRK
+KKKKKKKKKKKKKKKKKK
+KGGGGGKKKKKKGGGYGK
+KGGGGKBBBBBBKGGGGK
+KgGGKBBLLLBBBKGGGK
+KBBBKBLWLLBBBKBBBK
+KBBBKBLLLBBBBKBBBK
+KBBBKBBBBBBBBKBBBK
+KgGGGKBBBBBBKGGGgK
+KggGGGKKKKKKGGGggK
+.KKKKKKKKKKKKKKKK
+
+== pikap|renkli|Pikap
+renk K=2e2a2a W=e8c49a w=c89a68 B=2a2a34 b=4a4a5a R=e04a6a G=b8b8c8 Y=ffd86a
+KKKKKKKKKKKKKKKKKKKK
+KwWWWWWWWWWWWWWWWWwK
+KWWKKKKKKKKKWWWWGWWK
+KWKBBBBBBBBBKWWGWWWK
+KWKBbBBBBBBBKWGWWWWK
+KWKBBbBRRRBBKGWWWWWK
+KWKBBBRRYRRBGKWWWWWK
+KWKBBBBRRRBGBKWWWWWK
+KWKBBBBBBBGBBKWRWYWK
+KWWKKKKKKKKKWWWWWWWK
+KwwwwwwwwwwwwwwwwwwK
+KKKKKKKKKKKKKKKKKKKK
+.KK..............KK
+
+== canta|renkli|Pembe Çanta|ayna
+renk K=4a2a3a P=f28ab0 p=d0608e H=ffb8d0 Y=ffd86a y=d8a840 W=ffffff
+......KK
+.....KPP
+....KP..
+....KP..
+..KKKKKK
+.KPPPPPP
+KPHWPPPP
+KPHPPPPP
+KPPPPPPK
+KPPPPPKy
+KPPPPPKY
+KPPPPPPK
+KpPPPPPP
+KppPPPPP
+.KKKKKKK
+
+== kucuk-ev|renkli|Küçük Ev|ayna
+renk K=3a2a2a R=d0604a r=a84a3a W=fff4e6 w=e8d4c0 B=8ac4e8 Y=ffd86a D=8a5a3a G=6ab070
+.......KK
+......KRR
+.....KRrR
+....KRRRR
+...KRrRRR
+..KRRRRRR
+.KRRRRRRR
+KKKKKKKKK
+.KWWWWWWW
+.KWKKKWWK
+.KWKBYKWK
+.KWKKKWWK
+.KWWWWWWK
+.KWWWWWWK
+.KwwwwwwK
+KKKKKKKKK
+GGGGGGGGG
+
+== kol-saati|renkli|Kol Saati|ayna
+renk K=3a2a2a B=a8643a b=7a4628 Y=ffd86a y=d8a840 W=fffaf0 R=e04a4a
+......KK
+......Kb
+......KB
+......Kb
+....KKKK
+...KYYYY
+..KYWWWW
+.KYWWWWW
+.KYWWWWK
+.KYWWWWK
+.KYWWWWW
+..KYWWWW
+...KyYYY
+....KKKK
+......KB
+......Kb
+......KB
+......KK
+nokta 7,7=R 7,8=R 8,9=K 9,9=K 7,6=K
+
+== masa-lambasi|renkli|Masa Lambası|ayna
+renk K=3a3a2a G=7ac0a0 g=4a9a7a Y=fff2a0 y=ffd86a W=fffaf0 B=d8b070 b=a8804a
+....KKKK
+...KGGGG
+..KGGGGG
+.KGGGGGG
+KGGGGGGG
+KKKKKKKK
+...KYYYW
+....KYYY
+......KB
+......KB
+......KB
+......KB
+......KB
+....KKKK
+..KbBBBB
+.KKKKKKK
+
+== kaset|renkli|Kaset
+renk K=2e2a34 P=f7a8c8 p=d880a8 W=fff6ee B=3a3a4a G=b8b8c8 Y=ffd86a
+KKKKKKKKKKKKKKKKKKKK
+KpPPPPPPPPPPPPPPPPpK
+KPWWWWWWWWWWWWWWWWPK
+KPWYYYYYYYYYYYYYYWPK
+KPWWKKKKKKKKKKKKWWPK
+KPWKBBKGGGGGGKBBKWPK
+KPWKBGKGGGGGGKGBKWPK
+KPWKBBKGGGGGGKBBKWPK
+KPWWKKKKKKKKKKKKWWPK
+KPPPPPKKKKKKKKPPPPPK
+KpPPPKBKBKKBKBKPPPpK
+KKKKKKKKKKKKKKKKKKKK
+
+== radyo|renkli|Eski Radyo
+renk K=3a2a24 B=c08a5a b=9a6a40 C=f0dcc0 c=d8bc98 G=6a6a7a Y=ffd86a R=e04a4a
+.........KK
+........K..
+.......K...
+KKKKKKKKKKKKKKKKKK
+KbBBBBBBBBBBBBBBbK
+KBCCCCCCCKBBBBBBBK
+KBCcCcCcCKBKKKKBBK
+KBCcCcCcCKBKYYKBBK
+KBCcCcCcCKBKKKKBBK
+KBCCCCCCCKBBBBBBBK
+KBCcCcCcCKBKRRKBBK
+KBCCCCCCCKBKRRKBBK
+KbBBBBBBBBBBBBBBbK
+KKKKKKKKKKKKKKKKKK
+.KK............KK
+
+== ucurtma|renkli|Uçurtma
+renk K=3a3a4a R=f07a7a Y=ffd86a B=7ac0f0 G=8ad48a W=ffffff N=8a7a6a
+......K
+.....KRK
+....KRRRK
+...KRRRYYK
+..KRRRRYYYK
+.KRRRRRYYYYK
+KKKKKKKKKKKKK
+.KBBBBBGGGGK
+..KBBBBGGGK
+...KBBBGGK
+....KBBGK
+.....KBK
+......K
+.......N
+......N.KK
+.......NRR
+......N.KK
+.......N.KK
+......N..YY
+.......N.KK
+
+== oyuncak-robot|renkli|Oyuncak Robot|ayna
+renk K=2e3a44 G=a8c8d8 g=7aa0b8 W=ffffff R=f07a7a Y=ffd86a B=4a90d0
+.......K
+......KR
+.......K
+...KKKKK
+..KGGGGG
+..KGWBGG
+..KGBBGG
+..KGGGGK
+..KGGKKK
+...KKKKK
+.KKgGGGG
+KGKgGYGR
+KGKgGGGG
+KGKgGRGY
+.KKgGGGG
+...KKKKK
+...KGGK.
+...KKKK.
+
+== kitap|sb|Açık Kitap|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.KKKKK.....
+KWWWWWKK...
+KWLLLLWWKK.
+KWWWWWWWWWK
+KWLLLLLLLWK
+KWWWWWWWWWK
+KWLLLLLLLWK
+KWWWWWWWWWK
+KWLLLLLLWWK
+KWWWWWWWWWK
+KKKKKWWWWWK
+KDDDDKKKKKK
+.KKKKDDDDDD
+.....KKKKKK
+
+== muzik-kutusu|sb|Müzik Kutusu|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+......KK
+.....KLL
+......KK
+.....KWW
+....KWLW
+.....KKK
+..KKKKKK
+.KDDDDDD
+KKKKKKKK
+KMMMMMMM
+KMKKKKKK
+KMKWLWLW
+KMKKKKKK
+KMMMMMMM
+KDDDDDDD
+.KKKKKKK
+
+== anahtar|sb|Antika Anahtar
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c8c8c8 W=fafafa
+..KKKK
+.KLLLLK
+KWLKKLMK
+KLK..KLKKKKKKKKKKKKK
+KLK..KWWLLLLLLLLLLMMK
+KLLKKLLKKKKKKKKKKLLLK
+.KMLLMK.........KLMK
+..KKKK..........KLK
+................KLLK
+.................KK
+
+== kum-saati|sb|Kum Saati|aynaxy
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+KKKKKKK
+KDDDDDD
+.KKKKKK
+..KWWWW
+..KLWWW
+...KLLL
+....KLL
+.....KL
+
+== gozluk|sb|Yuvarlak Gözlük|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+...KKKK....
+..KWWWWK...
+.KWLWWWWK..
+KWLWWWWWWK.
+KWWWWWWWWKKK
+KWWWWWWWWK..
+.KWWWWWWK...
+..KWWWWK....
+...KKKK.....
+
+== retro-telefon|sb|Çevirmeli Telefon|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+.KKKKKKKKK
+KDDDDDDDDD
+KDKKKKKKKK
+KK....KKKK
+.....KMMMM
+....KMMMMM
+...KMMKKKK
+...KMKLWLW
+..KMMKWKWK
+..KMMKLWKW
+..KMMKWKWW
+..KMMMKKKK
+..KDDDDDDD
+...KKKKKKK
+
+== pusula|sb|Pusula|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+......KK
+.....KLL
+....KKKK
+..KKDDDD
+.KDDWWWW
+.KDWWWWK
+KDWWWWWK
+KDWWKWKD
+KDWWWKDD
+KDWWWWKD
+KDWWWWWW
+.KDWWWWW
+.KDDWWWW
+..KKDDDD
+....KKKK
+
+== fotr-sapka|sb|Fötr Şapka|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+......KKKK
+....KKDDDD
+...KDDDKKD
+...KDDKDDD
+...KDDDDDD
+...KDDDDDD
+...KWWWWWW
+...KLLLLLL
+.KKKDDDDDD
+KDDDDDDDDD
+.KKKKKKKKK
+
+== ampul|sb|Fikir Ampulü|ayna
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+...KKK
+.KKWWW
+KWWLWW
+KWLWWW
+KWWWWW
+KWWWKW
+.KWWWK
+..KWWK
+..KKKK
+..KMMM
+..KDDD
+..KMMM
+...KKK
+
+== makas|sb|Makas
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.KKK.........KK
+KWWWK.......KMK
+KW.WK......KMK
+KWWWKK....KMK
+.KKKKMK..KMK
+.....KMKKMK
+......KMMK
+......KMMK
+.....KMKKMK
+.KKKKMK..KMK
+KWWWKK....KMK
+KW.WK......KMK
+KWWWK.......KMK
+.KKK.........KK
+

@@ -16,6 +16,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 import { DEFAULT_SETTINGS, type Progress, type Settings, type Template } from '../core/types';
+import { emptyLog, mergeById, mergeLog, type Letter, type PersonalCollection, type SpecialDay, type SurpriseLog } from '../core/personal';
 import { applySave, awardBadges, awardMedals, dayKey, emptyJourney, hitGoals, mergeJourney, migrate, summarize, type Goals, type InfoOf, type Journey, type JourneyEvents, type MonthCal, type TplInfo } from '../core/journey';
 
 const DB_NAME = 'renkli-anlar';
@@ -270,6 +271,93 @@ export async function deleteCustomTemplate(id: string) {
   seenSec.delete(id); seenPainted.delete(id);
 }
 
+// ---- v0.7.0 Bize Özel: kişisel koleksiyonlar, gizli mektuplar, özel günler ----------------------
+// Yalnız bu cihazda (kv); kuşak denetimli yazma. Koleksiyon/mektup/özel gün silmek eserlere ve
+// boyama kayıtlarına dokunmaz.
+export interface PersonalData { collections: PersonalCollection[]; letters: Letter[]; days: SpecialDay[]; log: SurpriseLog }
+export async function getPersonalData(): Promise<PersonalData> {
+  const d = await db();
+  return {
+    collections: ((await d.get('kv', 'pcollections')) as PersonalCollection[] | undefined) ?? [],
+    letters: ((await d.get('kv', 'letters')) as Letter[] | undefined) ?? [],
+    days: ((await d.get('kv', 'specialDays')) as SpecialDay[] | undefined) ?? [],
+    log: { ...emptyLog(), ...(((await d.get('kv', 'surpriseLog')) as SurpriseLog | undefined) ?? {}) },
+  };
+}
+async function kvUpdate<T>(key: string, fallback: T, fn: (cur: T) => T): Promise<boolean> {
+  return write(['kv'], async (tx) => {
+    const K = tx.objectStore('kv');
+    await K.put(fn(((await K.get(key)) as T | undefined) ?? fallback), key);
+  });
+}
+const upsert = <T extends { id: string }>(list: T[], x: T) => (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x]);
+export const savePersonalCollection = (c: PersonalCollection) => kvUpdate<PersonalCollection[]>('pcollections', [], (a) => upsert(a, c));
+export const deletePersonalCollection = (id: string) => kvUpdate<PersonalCollection[]>('pcollections', [], (a) => a.filter((x) => x.id !== id));
+export const saveLetter = (l: Letter) => kvUpdate<Letter[]>('letters', [], (a) => upsert(a, l));
+export const deleteLetter = (id: string) => kvUpdate<Letter[]>('letters', [], (a) => a.filter((x) => x.id !== id));
+export const saveSpecialDay = (x: SpecialDay) => kvUpdate<SpecialDay[]>('specialDays', [], (a) => upsert(a, x));
+export const deleteSpecialDay = (id: string) => kvUpdate<SpecialDay[]>('specialDays', [], (a) => a.filter((y) => y.id !== id));
+
+/** Sürprizi açıldı olarak işaretle. İlk kez açıldıysa true (kutlama yalnız bir kez; çoklu sekmede de). */
+export async function markOpened(kind: keyof SurpriseLog, key: string): Promise<boolean> {
+  let fresh = false;
+  await write(['kv'], async (tx) => {
+    const K = tx.objectStore('kv');
+    const log = { ...emptyLog(), ...(((await K.get('surpriseLog')) as SurpriseLog | undefined) ?? {}) };
+    if (log[kind][key]) return;
+    log[kind] = { ...log[kind], [key]: Date.now() };
+    fresh = true;
+    await K.put(log, 'surpriseLog');
+  });
+  return fresh;
+}
+
+export interface GiftContent {
+  templates: Template[];
+  collections?: PersonalCollection[];
+  letters?: Letter[];
+  specialDays?: SpecialDay[];
+  personal?: Record<string, unknown>;
+}
+export interface GiftResult { templates: number; templatesKept: number; collections: number; letters: number; days: number; personal: boolean }
+/**
+ * Hediye paketini içe aktar (tek işlem; sıfırlama kuşağı denetimli).
+ *  - Aynı kimlikli eser zaten varsa DOKUNULMAZ (hücreler değişip ilerleme bozulmasın) → mükerrer yok.
+ *  - Koleksiyon/mektup/özel gün kimliğe göre güncellenir (aynı paket tekrar içe aktarılınca çoğalmaz);
+ *    alıcıda "mühürlü" olarak işaretlenir (düzenleme ekranında kilitli içerik görünmez).
+ *  - Boyama ilerlemeleri, açılmış mektuplar ve diğer kişisel kayıtlar silinmez.
+ *  - Kişiselleştirme yalnız alıcı açıkça seçerse uygulanır.
+ */
+export async function importGift(g: GiftContent, opts: { applyPersonal: boolean }): Promise<GiftResult> {
+  const r: GiftResult = { templates: 0, templatesKept: 0, collections: 0, letters: 0, days: 0, personal: false };
+  const seal = <T extends object>(xs: T[] = []) => xs.map((x) => ({ ...x, sealed: true }));
+  const ok = await write(['custom', 'kv'], async (tx) => {
+    const C = tx.objectStore('custom'), K = tx.objectStore('kv');
+    for (const t of g.templates) {
+      if (await C.get(t.id)) { r.templatesKept++; continue; }
+      await C.put({ ...t, custom: true });
+      r.templates++;
+    }
+    const put = async <T extends { id: string }>(key: string, add: T[] | undefined, count: (n: number) => void) => {
+      if (!add?.length) return;
+      const cur = ((await K.get(key)) as T[] | undefined) ?? [];
+      const merged = mergeById(cur, seal(add) as T[], 'incoming');
+      count(add.length);
+      await K.put(merged, key);
+    };
+    await put('pcollections', g.collections, (n) => (r.collections = n));
+    await put('letters', g.letters, (n) => (r.letters = n));
+    await put('specialDays', g.specialDays, (n) => (r.days = n));
+    if (opts.applyPersonal && g.personal) {
+      const cur = ((await K.get('personal')) as Record<string, unknown> | undefined) ?? {};
+      await K.put({ ...cur, ...g.personal }, 'personal');
+      r.personal = true;
+    }
+  });
+  if (!ok) throw new Error('Uygulama başka bir pencerede sıfırlandı; sayfa yenilendikten sonra tekrar dene.');
+  return r;
+}
+
 // ---- Sıfırlama (v0.5.0) ---------------------------------------------------
 export interface DataSummary {
   /** İlerleme kaydı olan eser sayısı (renkli, siyah-beyaz, bölümlü). */
@@ -367,6 +455,8 @@ export async function importBackup(b: Backup): Promise<{ progress: number; custo
     for (const [k, v] of Object.entries(b.kv ?? {})) {
       if (k === GEN_KEY) continue; // kuşak yedekten gelmez
       if (k === 'journey') { await K.put(mergeJourney((await K.get(k)) as Journey | undefined, v as Journey), k); continue; }
+      if (k === 'pcollections' || k === 'letters' || k === 'specialDays') { await K.put(mergeById(((await K.get(k)) as { id: string }[] | undefined) ?? [], v as { id: string }[]), k); continue; }
+      if (k === 'surpriseLog') { await K.put(mergeLog((await K.get(k)) as SurpriseLog | undefined, v as SurpriseLog), k); continue; }
       if (k === 'favorites' || k === 'surprises') {
         const cur = ((await K.get(k)) as string[] | undefined) ?? [];
         await K.put([...new Set([...cur, ...((v as string[]) ?? [])])], k);

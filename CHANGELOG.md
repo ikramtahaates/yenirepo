@@ -1,5 +1,50 @@
 # Değişiklik günlüğü
 
+## 0.7.0 — Mini Boyama Dünyası, Bize Özel ve romantik kişiselleştirme
+
+v0.6.2 korunuyor: `claude/surum-v0.6.2` dalı. Doğal Piksel motoru, 100 eserlik koleksiyon, Anı Takvimi,
+kayıtlar, rozetler, sıfırlama kuşağı ve v0.6.2 güncelleme mekanizması değişmedi; veritabanı şeması
+aynı (DB_VERSION 1), yeni veriler `kv` deposunda yeni anahtarlarla tutuluyor.
+
+### Eklendi
+- **Mini Boyama Dünyası** (ana ekranda dünyaların altındaki tek giriş): 100 yeni özgün mini eser —
+  Minik Dostlar, Tatlı Lezzetler, Çiçekler ve Doğa, Romantik Anlar, Sevimli Nesneler; her kategoride
+  10 renkli + 10 siyah-beyaz. Hedef çözünürlükte çizildi (uzun kenar 16–26 piksel), renkli eserlerde
+  6–20 renk, saydam alanlar boyanmaz ve sayılmaz. Filtreler: Tümü / Başlanmamış / Devam eden / Biten /
+  Favoriler, kategori, tür; rastgele seçim (✦). Başlanmamış eserlerde soluk gri önizleme.
+  Galeri, favoriler ve Yolculuğum ile bütünleşik; çevrimdışı çalışır. Katalog: `docs/KATALOG-MINI.md`.
+- **Bize Özel** (eski Sürprizler ekranı): kişisel koleksiyonlar, gizli mektuplar, özel günler ve
+  hediye paketi içe aktarma. Hazırlamak için sağ üstteki kalem → **Hazırla**.
+- **Kişisel koleksiyonlar:** ad, açıklama, tarih, eserler (kişisel boyamalar, Mini Dünya ve ana koleksiyon eserleri),
+  sıralama (↑↓), isteğe bağlı gizem (bitene kadar resim ve ad görünmez) ve sırayla açılma, tamamlanma
+  mesajı (bir kez kutlanır). Düzenlenebilir, yeniden adlandırılabilir; silinince eserler ve
+  ilerlemeleri kaybolmaz.
+- **Gizli mektuplar:** yalnız senin yazdığın metin. Açılma koşulları: bir eserin bitmesi, bir
+  koleksiyonun bitmesi, bir tarih veya bunların birlikte sağlanması. Kilitliyken içerik görünmez
+  ("Mühürlü mektup" + kısa ipucu). İlk açılışta zarf animasyonu ve pastel kalpler, sonra sade yeniden
+  okuma. Eser bitince tamamlanma penceresinde "Bir mektup açıldı · Oku".
+- **Özel günler:** her yıl ya da bir kez; ana ekranda hediye kartı; bir esere, koleksiyona, mektuba
+  veya kısa bir mesaja bağlanabilir. Gelecek sürprizler gizli; kaçırılan sürpriz kaybolmaz
+  ("Kaçırdığın bir sürpriz"). 29 Şubat artık olmayan yıllarda 28 Şubat'ta açılır.
+- **Ayarlar → Kişiselleştir:** alıcının adı/hitabı, karşılama mesajı (açıp kapatılabilir), daha fazlası
+  altında senin adın (mektup imzası), ilişki başlangıcı ("Birlikte X. günümüz"), doğum günü ve
+  yıldönümü + mesajları. Boş alan hiçbir yerde görünmez.
+- **Hediye paketi (5 adım):** eserler → koleksiyonlar → mektuplar ve özel günler (+ isteğe bağlı
+  kişiselleştirme) → koşullar → şifrele ve indir. Şifreleme aynı (AES-GCM 256, PBKDF2-SHA256 210.000
+  tur); eski paketler açılmaya devam eder. İçe aktarmada tekrar yok, ilerleme silinmez,
+  kişiselleştirme yalnız alıcı açıkça seçerse uygulanır. Alınan mektup ve sürprizler alıcının
+  Hazırla ekranında da mühürlü kalır. Rehber: `docs/HEDIYE-PAKETI.md`.
+- Yolculuğum: Mini Dünya ve Anı Takvimi sayıları ayrı kutularda.
+
+### Düzeltildi
+- Yolculuğum'daki koleksiyon sayacı v0.6.1'den beri takvim eserlerini de sayıyordu ("x/131").
+  Artık "Ana koleksiyon · x/100"; Mini Dünya ve takvim ayrı.
+- Hazırla/içe aktarma pencerelerinde parola alanları diğer alanlarla aynı görünüyor.
+
+### Testler
+- Birim 239/239 (20 yeni), uçtan uca 227/227 (24 yeni), v0.6.2 → v0.7.0 güncelleme 8/8, öne geliş
+  güncellemesi 8/8. Ayrıntı: `docs/TEST-RAPORU.md`. Gerçek iPhone/iPad'de test **edilmedi**.
+
 ## 0.6.2 — Güncelleme denetimi düzeltmesi
 
 v0.6.1 korunuyor: `claude/surum-v0.6.1` dalı. Yalnız güncelleme bildirimi değişti.

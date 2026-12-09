@@ -242,3 +242,19 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
 - [ ] T3 Ayarlar → Güncellemeler → Denetle: güncelse "Uygulama güncel ✓"; yeni sürüm varsa
       "Şimdi güncelle" ile geçiliyor; uçak modunda "İnternet bağlantısı yok".
 
+## U. v0.7.0 — Mini Dünya ve Bize Özel
+- [ ] U1 Güncelle (v0.6.2 kuruluyken): bildirim çıkıyor, güncelleme sonrası eski boyamalar, rozetler ve
+      takvim yerinde; Ayarlar'da 0.7.0.
+- [ ] U2 Ana ekran → Mini Boyama Dünyası: 100 eser, gri önizlemeler net; filtreler ve ✦ çalışıyor.
+- [ ] U3 Bir mini eseri iPhone'da parmakla, iPad'de Apple Pencil ile boya; küçük hücreler rahat
+      seçiliyor; saydam kenarlar boyanmıyor. Kapatıp açınca kaldığı yerden.
+- [ ] U4 Bize Özel → kalem → yeni koleksiyon (gizemli + sırayla), mektup (bir esere bağlı), bugünün
+      tarihiyle özel gün. Ana ekranda özel gün kartı çıkıyor.
+- [ ] U5 Bağlı eseri bitir: "Bir mektup açıldı · Oku" → zarf ve kalpler; tekrar okuyuşta sade.
+- [ ] U6 Hareketi Azalt açık: mektup animasyonsuz, metin hemen görünüyor.
+- [ ] U7 Hediye paketi hazırla ve indir (Dosyalar'a kaydedilir); başka cihazda içe aktar: yanlış
+      parola uyarısı; doğru parola; ikinci kez içe aktarınca çoğalma yok; alıcıda mektup mühürlü.
+- [ ] U8 Ayarlar → Kişiselleştir: ilişki başlangıcı → ana ekranda "Birlikte X. günümüz"; alanları
+      boşaltınca hiçbir boş metin kalmıyor.
+- [ ] U9 Uçak modunda Mini Dünya ve Bize Özel açılıyor.
+

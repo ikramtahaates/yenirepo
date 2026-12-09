@@ -8,11 +8,22 @@
  */
 import { base64ToBytes, bytesToBase64 } from '../core/codec';
 import type { Template } from '../core/types';
+import type { Letter, PersonalCollection, SpecialDay } from '../core/personal';
 
+/**
+ * v0.7.0 hediye paketi: v1 alanlarına (ad, not, eserler) ek olarak kişisel koleksiyonlar, gizli
+ * mektuplar, özel günler ve isteğe bağlı kişiselleştirme taşır. Dış dosya biçimi ve şifreleme aynıdır
+ * (eski uygulama yeni paketteki eserleri yine okur; yeni alanları yok sayar). Eski paketler okunur.
+ */
 export interface PackPayload {
   name: string;
   note?: string;
   templates: Template[];
+  format?: 2;
+  collections?: PersonalCollection[];
+  letters?: Letter[];
+  specialDays?: SpecialDay[];
+  personal?: Record<string, unknown>;
 }
 
 interface PackFile {
@@ -61,8 +72,14 @@ export async function openPack(text: string, passphrase?: string): Promise<PackP
   }
 }
 
+const str = (x: unknown, max: number) => typeof x === 'string' && x.length <= max;
 function validate(p: PackPayload): PackPayload {
   if (!p || !Array.isArray(p.templates)) throw new Error('Paket içeriği geçersiz.');
+  const bad = () => { throw new Error('Paket içeriği geçersiz.'); };
+  for (const c of p.collections ?? []) if (!str(c.id, 80) || !str(c.name, 200) || !Array.isArray(c.items) || !c.items.every((i) => str(i, 120))) bad();
+  for (const l of p.letters ?? []) if (!str(l.id, 80) || !str(l.title, 200) || !str(l.body, 20_000) || typeof l.unlock !== 'object') bad();
+  for (const d of p.specialDays ?? []) if (!str(d.id, 80) || !str(d.title, 200) || !/^(\d{4}-)?\d{2}-\d{2}$/.test(d.date)) bad();
+  if (p.personal !== undefined && (typeof p.personal !== 'object' || Array.isArray(p.personal))) bad();
   for (const t of p.templates) {
     if (!t.id || !t.cells || !t.palette || !(t.width > 0) || !(t.height > 0) || (t.kind !== 'color' && t.kind !== 'monochrome'))
       throw new Error('Pakette geçersiz bir boyama var.');

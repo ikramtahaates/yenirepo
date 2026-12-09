@@ -158,14 +158,24 @@ export function Settings() {
       <Group title="Kişiselleştir">
         <div className="item" style={{ display: 'block' }}>
           <div className="field">
-            <label>İsim (karşılamada görünür)</label>
-            <input type="text" value={personal.recipientName} onChange={(e) => setPersonal({ recipientName: e.target.value })} placeholder="ör. Sevgilim" />
+            <label htmlFor="ps-name">Sevgilinin adı ya da hitap (karşılamada görünür)</label>
+            <input id="ps-name" type="text" value={personal.recipientName} onChange={(e) => setPersonal({ recipientName: e.target.value })} placeholder="ör. Sevgilim" />
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label>Karşılama mesajı</label>
-            <textarea value={personal.greeting} onChange={(e) => setPersonal({ greeting: e.target.value })} />
+          <div className="field">
+            <label htmlFor="ps-greet">Karşılama mesajı</label>
+            <textarea id="ps-greet" value={personal.greeting} onChange={(e) => setPersonal({ greeting: e.target.value })} />
           </div>
+          <label className="check"><input type="checkbox" checked={personal.showGreeting !== false} onChange={(e) => setPersonal({ showGreeting: e.target.checked })} /> Karşılama mesajını göster</label>
         </div>
+        <details className="item more-personal">
+          <summary><span className="lbl">Daha fazla (isteğe bağlı)<small>İmza, ilişki başlangıcı, doğum günü, yıl dönümü</small></span></summary>
+          <div className="field"><label htmlFor="ps-me">Senin adın (mektup ve kartlarda imza)</label><input id="ps-me" type="text" value={personal.myName ?? ''} onChange={(e) => setPersonal({ myName: e.target.value })} /></div>
+          <div className="field"><label htmlFor="ps-start">İlişki başlangıç tarihi</label><input id="ps-start" type="date" value={personal.relationshipStart ?? ''} onChange={(e) => setPersonal({ relationshipStart: e.target.value || undefined })} /></div>
+          <div className="field"><label htmlFor="ps-bd">Doğum günü</label><input id="ps-bd" type="date" value={personal.birthday ?? ''} onChange={(e) => setPersonal({ birthday: e.target.value || undefined })} /></div>
+          <div className="field"><label htmlFor="ps-bdm">Doğum günü mesajı (o gün ana ekranda)</label><textarea id="ps-bdm" value={personal.birthdayMessage ?? ''} onChange={(e) => setPersonal({ birthdayMessage: e.target.value })} /></div>
+          <div className="field"><label htmlFor="ps-an">Yıl dönümü</label><input id="ps-an" type="date" value={personal.anniversary ?? ''} onChange={(e) => setPersonal({ anniversary: e.target.value || undefined })} /></div>
+          <div className="field" style={{ marginBottom: 0 }}><label htmlFor="ps-anm">Yıl dönümü mesajı (o gün ana ekranda)</label><textarea id="ps-anm" value={personal.anniversaryMessage ?? ''} onChange={(e) => setPersonal({ anniversaryMessage: e.target.value })} /></div>
+        </details>
       </Group>
 
       <Group title="Verilerim">

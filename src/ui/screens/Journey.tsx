@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BADGES, dayKey, summarize, type Goals, type Journey as J } from '../../core/journey';
 import { CATEGORIES } from '../../content/categories';
-import { allTemplates } from '../../content/registry';
+import { allTemplates, MINI_TEMPLATES } from '../../content/registry';
 import { categoryOf } from '../../content/categories';
 import { DIFFICULTY_LABEL } from '../../core/codec';
 import { getJourney, setGoals } from '../../storage/db';
@@ -32,9 +32,11 @@ export function Journey() {
   const [j, setJ] = useState<J | null>(null);
   const today = dayKey();
   useEffect(() => { void getJourney().then(setJ); }, [cheers.length, progress]);
-  const catalog = useMemo(() => allTemplates().map((t) => ({ id: t.id, info: { kind: t.kind, category: categoryOf(t), difficulty: t.difficulty, custom: !!t.custom, builtIn: !t.custom } })), []);
+  const catalog = useMemo(() => allTemplates().map((t) => ({ id: t.id, info: { kind: t.kind, category: categoryOf(t), difficulty: t.difficulty, custom: !!t.custom, builtIn: !t.custom && !t.calendarDay && !t.miniCategory } })), []);
   if (!j) return <div className="page" />;
   const s = summarize(j, today, catalog);
+  const miniDone = MINI_TEMPLATES.filter((t) => j.tp[t.id]?.done).length;
+  const calDone = allTemplates().filter((t) => t.calendarDay && j.tp[t.id]?.done).length;
   const earned = BADGES.filter((b) => j.badges[b.id]).length;
   const week7 = s.days.slice(-7);
   const max7 = Math.max(60, ...week7.map((d) => d.s));
@@ -55,10 +57,14 @@ export function Journey() {
         <div className="stat"><b>{fmtTime(s.seconds)}</b><span>aktif boyama</span></div>
         <div className="stat"><b>{s.streak.current}</b><span>günlük seri</span><small>en uzun {s.streak.longest} gün</small></div>
         <div className="stat wide">
-          <span>Koleksiyon · {s.collectionDone}/{s.collectionTotal}</span>
+          <span>Ana koleksiyon · {s.collectionDone}/{s.collectionTotal}</span>
           <b>%{s.collectionTotal ? Math.floor((s.collectionDone / s.collectionTotal) * 100) : 0}</b>
           <div className="bar"><i style={{ width: `${s.collectionTotal ? (s.collectionDone / s.collectionTotal) * 100 : 0}%` }} /></div>
         </div>
+      </div>
+      <div className="stat-grid" style={{ marginTop: 10 }}>
+        <div className="stat"><b>{miniDone}/{MINI_TEMPLATES.length}</b><span>Mini Boyama Dünyası</span><div className="bar"><i style={{ width: `${(miniDone / MINI_TEMPLATES.length) * 100}%` }} /></div></div>
+        <div className="stat"><b>{calDone}</b><span>Anı Takvimi eseri</span><small>madalyalar aşağıda</small></div>
       </div>
       <p className="muted tiny journey-note">
         {s.streak.today ? 'Bugün de boyadın ✿' : s.streak.current ? `${s.streak.current} gündür boyuyorsun ✿` : 'Bir hücre boyayarak yeni bir seri başlatabilirsin.'}

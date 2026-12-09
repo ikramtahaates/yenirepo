@@ -11,6 +11,7 @@ const CATALOG = JSON.parse(readFileSync('src/content/generated/catalog.json', 'u
 const CATALOG_TITLES = new Set(CATALOG.map((t) => t.title));
 const LEGACY = JSON.parse(readFileSync('src/content/generated/templates.json', 'utf8'));
 const TAKVIM = JSON.parse(readFileSync('src/content/generated/takvim.json', 'utf8'));
+const MINI = JSON.parse(readFileSync('src/content/generated/mini.json', 'utf8'));
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const SHOTS = process.argv[3] || 'docs/screenshots';
@@ -607,9 +608,11 @@ async function tap(cdp, p) {
   execSync(`npx tsx scripts/make-test-pack.ts ${packPath}`, { stdio: 'ignore' });
   const { ctx, page } = await newCtx(devices['iPad Pro 11']);
   await page.goto(`${BASE}/#/surprizler`);
-  await page.waitForSelector('text=Paket içe aktar');
-  await page.setInputFiles('input[type=file]', packPath);
-  await page.waitForSelector('text=Performans testi');
+  await page.click('button:has-text("Hediye paketi içe aktar")');
+  await page.setInputFiles('input[aria-label="Hediye paketi dosyası"]', packPath);
+  await page.click('.form-modal button:has-text("İçe aktar")');
+  await page.waitForSelector('.form-modal [role=status]:has-text("eklendi")');
+  await page.click('.form-modal button:has-text("Kapat")');
   for (const id of ['test-buyuk-renkli', 'test-buyuk-mono']) {
     await page.goto(`${BASE}/#/boya/${id}`);
     // v0.3.0: büyük görsel ilk kez açılınca oyun biçimi sorulur
@@ -1702,6 +1705,242 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await page.waitForTimeout(400);
   const afterReset = await page.evaluate(() => ({ medals: document.querySelectorAll('.medal-slot.earned').length, done: document.querySelectorAll('.day.done').length }));
   check('v0.6.1 Tam sıfırlama: madalyalar ve tamamlananlar sıfır', afterReset.medals === 0 && afterReset.done === 0, JSON.stringify(afterReset));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 13) v0.7.0 — Mini Boyama Dünyası, Bize Özel koleksiyonlar, gizli mektuplar, özel günler, hediye paketi
+// ---------------------------------------------------------------------------
+const injectCustom = (page, t) => page.evaluate(async (t) => {
+  const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+  await new Promise((ok) => { const tx = d.transaction('custom', 'readwrite'); tx.objectStore('custom').put(t); tx.oncomplete = ok; });
+  d.close();
+}, t);
+const kvOf = (page, key) => page.evaluate(async (key) => {
+  const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+  return new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => { d.close(); ok(q.result); }; });
+}, key);
+const OZEL = { ...LEGACY[4], id: 'ozel-e2e-70', title: 'Bize Özel Anı', collection: 'bize-ozel', hidden: true, custom: true };
+let giftFile = '';
+
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13'], { acceptDownloads: true });
+  const cdp = await ctx.newCDPSession(page);
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  await page.goto(BASE);
+  await page.waitForSelector('.worlds');
+  check('v0.7.0 Ana ekranda tek, sade Mini Dünya girişi (hızlı düğmeler aynı)', (await page.locator('.mini-entry').count()) === 1 && (await page.locator('.quick button').count()) === 4);
+
+  // A) Mini Boyama Dünyası
+  await page.click('.mini-entry');
+  await page.waitForSelector('.tcard');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/v070-mini-dunya.png` });
+  const m0 = await page.evaluate(() => ({ n: document.querySelectorAll('.tcard').length, q: document.querySelectorAll('.tcard .q').length, img: document.querySelectorAll('.tcard img').length }));
+  check('v0.7.0 Mini Dünya: 100 eser, gri önizlemeli (soru işareti yok)', m0.n === 100 && m0.q === 0 && m0.img === 100, JSON.stringify(m0));
+  await page.selectOption('select[aria-label="Kategori"]', 'lezzetler');
+  const nCat = await page.locator('.tcard').count();
+  await page.selectOption('select[aria-label="Tür"]', 'monochrome');
+  const nCatMono = await page.locator('.tcard').count();
+  await page.selectOption('select[aria-label="Kategori"]', 'all'); await page.selectOption('select[aria-label="Tür"]', 'all');
+  check('v0.7.0 Mini Dünya: kategori (20) ve tür (10) filtreleri', nCat === 20 && nCatMono === 10, `${nCat}/${nCatMono}`);
+  await openAny(page, 'n-dostlar-tavsan');
+  const total = await S(page, () => window.__paintSession.board.total);
+  const grid = await S(page, () => window.__paintSession.board.w * window.__paintSession.board.h);
+  await tapPaint(page, cdp, 0); await tapPaint(page, cdp, 1);
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.board);
+  await page.waitForTimeout(300);
+  check('v0.7.0 Mini eser boyanıyor, kaydediliyor, kapatıp açınca sürüyor; saydam hücre boyanacaklara girmiyor', (await state(page)).painted === 2 && total < grid, `${total}/${grid}`);
+  await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
+  await page.click('.segmented button:has-text("Devam eden")');
+  check('v0.7.0 Mini Dünya: devam eden filtresi', (await page.locator('.tcard').count()) === 1);
+  await openAny(page, 'n-lezzetler-cilek');
+  const cilekTotal = await S(page, () => window.__paintSession.board.total);
+  await finishWork(page, cdp);
+  await page.click('.modal button:has-text("Favori")');
+  await page.click('text=Seyret');
+  await page.waitForTimeout(800);
+  const jj = (await journeyOf(page)).j;
+  await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
+  await page.click('.segmented button:has-text("Favoriler")');
+  const fav = await page.locator('.tcard').count();
+  await page.click('.segmented button:has-text("Biten")');
+  const done = await page.locator('.tcard').count();
+  await page.goto(`${BASE}/#/galeri`); await page.waitForTimeout(600);
+  const inGallery = await page.locator('.tcard b', { hasText: 'Taze Çilek' }).count();
+  check('v0.7.0 Mini eser bitince favori, biten, galeri; istatistikte boyanabilir hücre kadar', fav === 1 && done === 1 && inGallery === 1 && jj.tp['n-lezzetler-cilek'].hw === cilekTotal && !!jj.tp['n-lezzetler-cilek'].done, `fav=${fav} biten=${done} galeri=${inGallery} hw=${jj.tp['n-lezzetler-cilek'].hw}/${cilekTotal}`);
+  await page.goto(`${BASE}/#/yolculuk`); await page.waitForSelector('.stat');
+  const jt = await page.locator('.stat-grid').first().innerText();
+  const jt2 = await page.locator('.stat-grid').nth(1).innerText();
+  check('v0.7.0 Yolculuğum: ana koleksiyon 0/100 (mini ayrı), Mini Dünya 1/100', /Ana koleksiyon · 0\/100/.test(jt) && /1\/100/.test(jt2), (jt + ' | ' + jt2).replace(/\n/g, ' ').slice(0, 160));
+
+  // B) Bize Özel koleksiyon (Hazırla ekranından)
+  await injectCustom(page, OZEL);
+  await page.goto(`${BASE}/#/hazirla`); await page.reload();
+  await page.waitForSelector('text=Yeni koleksiyon');
+  await page.click('text=Yeni koleksiyon');
+  await page.fill('#col-name', 'İlk Tanıştığımız Gün');
+  await page.fill('#col-desc', 'O günden küçük kareler');
+  await page.check('text=Sırayla açılsın');
+  await page.selectOption('#col-add', 'ozel-e2e-70'); await page.click('.editor button:has-text("Ekle")');
+  await page.selectOption('#col-add', 'n-romantik-kalpli-balon'); await page.click('.editor button:has-text("Ekle")');
+  await page.click('.order-list li >> nth=0 >> button[aria-label="Aşağı taşı"]');
+  await page.fill('#col-msg', 'Hepsini birlikte tamamladık.');
+  await page.click('.editor button:has-text("Kaydet")');
+  await page.waitForTimeout(300);
+  const pc = await kvOf(page, 'pcollections');
+  check('v0.7.0 Koleksiyon oluşturuldu; eser sırası değiştirildi', pc?.length === 1 && pc[0].items.join(',') === 'n-romantik-kalpli-balon,ozel-e2e-70' && pc[0].sequential && pc[0].mystery, JSON.stringify(pc?.[0]?.items));
+  // C) Mektup: bir esere bağlı
+  await page.click('.segmented button:has-text("Mektuplar")');
+  await page.click('text=Yeni mektup');
+  await page.fill('#let-title', 'Sevgilim');
+  await page.fill('#let-body', 'Bu satırları ben yazdım; ilk balonu boyadığında okuyasın diye.');
+  await page.selectOption('#let-tpl', 'n-romantik-kalpli-balon');
+  await page.click('.editor button:has-text("Kaydet")');
+  // D) Özel gün: bugün
+  await page.click('.segmented button:has-text("Özel günler")');
+  await page.click('text=Yeni özel gün');
+  await page.fill('#day-title-in', 'Tanışma günümüz');
+  await page.fill('#day-date', '2026-12-10');
+  await page.fill('#day-msg', 'Bugün tanıştığımız gün ♡');
+  await page.click('.editor button:has-text("Kaydet")');
+  await page.waitForTimeout(300);
+  await page.goto(`${BASE}/#/surprizler`); await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/v070-bize-ozel.png`, fullPage: true });
+  const hub = await page.locator('.page').innerText();
+  check('v0.7.0 Bize Özel: koleksiyon, mühürlü mektup (içerik görünmüyor), bugünün sürprizi', /İlk Tanıştığımız Gün/.test(hub) && /Mühürlü mektup/.test(hub) && !/Bu satırları ben yazdım/.test(hub) && /Bugün: Tanışma günümüz/.test(hub));
+  await page.click('.page >> text=İlk Tanıştığımız Gün');
+  await page.waitForSelector('.grid-cards');
+  const colv = await page.evaluate(() => ({ cards: document.querySelectorAll('.grid-cards .tcard').length, locked: document.querySelectorAll('.grid-cards .lock-overlay').length, q: document.querySelectorAll('.grid-cards .q').length, first: document.querySelector('.grid-cards .tcard b')?.textContent }));
+  check('v0.7.0 Koleksiyon görünümü: sırayla açılma (2. kilitli), gizemli (soru işareti, gerçek ad yok)', colv.cards === 2 && colv.locked === 1 && colv.q === 2 && !/Kalpli Balon/.test(colv.first), JSON.stringify(colv));
+  await page.goto(`${BASE}/#/boya/ozel-e2e-70`); await page.waitForTimeout(500);
+  check('v0.7.0 Sırası gelmeyen eser doğrudan da açılmıyor', (await page.locator('text=sırayla açılıyor').count()) === 1);
+
+  // Mektubun koşulu: balonu bitir → tamamlanma penceresinde "mektup açıldı"
+  await openAny(page, 'n-romantik-kalpli-balon');
+  await finishWork(page, cdp);
+  await page.waitForTimeout(500);
+  const btn = page.locator('.modal button:has-text("Bir mektup açıldı")');
+  check('v0.7.0 Eser bitince "Bir mektup açıldı" bağlantısı', (await btn.count()) === 1);
+  await btn.click();
+  await page.waitForSelector('.letter-paper');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SHOTS}/v070-mektup.png` });
+  const first = await page.evaluate(() => ({ hearts: !!document.querySelector('.letter-hearts'), flap: !!document.querySelector('.env-flap'), text: document.querySelector('.letter-body')?.textContent }));
+  await page.click('.letter-paper button:has-text("Kapat")');
+  await page.click('.letter-item:has-text("Sevgilim")');
+  await page.waitForSelector('.letter-paper');
+  const again = await page.evaluate(() => ({ hearts: !!document.querySelector('.letter-hearts'), text: document.querySelector('.letter-body')?.textContent }));
+  check('v0.7.0 Mektup ilk açılışta zarf ve kalplerle; yeniden okunuyor (kutlama tekrar yok)', first.hearts && first.flap && /ben yazdım/.test(first.text) && !again.hearts && /ben yazdım/.test(again.text), JSON.stringify({ first, again: again.hearts }));
+  await page.click('.letter-paper button:has-text("Kapat")');
+  await page.goto(`${BASE}/#/koleksiyon/${pc[0].id}`); await page.waitForSelector('.grid-cards');
+  check('v0.7.0 Önceki eser bitince sıradaki açıldı', (await page.locator('.grid-cards .lock-overlay').count()) === 0);
+  // Özel gün açılışı (tek sefer)
+  await page.goto(`${BASE}/#/`); await page.waitForSelector('.worlds');
+  const homeDay = await page.locator('.gift-card:has-text("Tanışma günümüz")').count();
+  await page.goto(`${BASE}/#/surprizler`); await page.click('.gift-card:has-text("Tanışma günümüz")');
+  await page.waitForSelector('.gift-modal');
+  const dayMsg = await page.locator('.gift-modal').innerText();
+  await page.click('.gift-modal button:has-text("Kapat")');
+  await page.goto(`${BASE}/#/`); await page.waitForSelector('.worlds'); await page.waitForTimeout(300);
+  check('v0.7.0 Özel gün: ana ekranda kart, açılınca mesaj, sonra kart kalkıyor', homeDay === 1 && /tanıştığımız gün/.test(dayMsg) && (await page.locator('.gift-card:has-text("Tanışma günümüz")').count()) === 0);
+
+  // F) Hediye paketi hazırla (5 adım) ve indir
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.fill('#ps-name', 'Sevgilim');
+  await page.goto(`${BASE}/#/hazirla`);
+  await page.click('.segmented button:has-text("Hediye paketi")');
+  await page.check('.gift-steps label:has-text("İlk Tanıştığımız Gün") input');
+  await page.check('.gift-steps label:has-text("Sevgilim") input');
+  await page.check('.gift-steps label:has-text("Tanışma günümüz") input');
+  await page.check('.gift-steps label:has-text("Kişiselleştirmeyi de ekle") input');
+  await page.fill('#gp-p1', 'kalp-2026'); await page.fill('#gp-p2', 'kalp-2026');
+  await page.screenshot({ path: `${SHOTS}/v070-hediye-paketi.png`, fullPage: true });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Paketi hazırla ve indir")')]);
+  giftFile = '/tmp/renkli-e2e-hediye.renkli.json';
+  await dl.saveAs(giftFile);
+  const raw = readFileSync(giftFile, 'utf8');
+  check('v0.7.0 Hediye paketi şifreli indirildi (içerik düz metin değil)', /"encrypted":true/.test(raw) && !raw.includes('ben yazdım') && !raw.includes('Tanışma'));
+  await ctx.close();
+}
+
+// Alıcı cihaz: içe aktar (yanlış parola, doğru parola, tekrar, mevcut ilerleme korunur, kişiselleştirme seçimi)
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  await page.clock.setFixedTime(new Date('2026-12-11T09:00:00'));
+  await openAny(page, 'n-dostlar-kopek');
+  await tapPaint(page, cdp, 0); await tapPaint(page, cdp, 1); await tapPaint(page, cdp, 2);
+  await page.waitForTimeout(1200);
+  await page.goto(`${BASE}/#/surprizler`);
+  const doImport = async (pass, apply) => {
+    await page.click('button:has-text("Hediye paketi içe aktar")');
+    await page.setInputFiles('input[aria-label="Hediye paketi dosyası"]', giftFile);
+    await page.fill('#gift-pass', pass);
+    await page.click('.form-modal button:has-text("Aç")');
+    await page.waitForTimeout(1500);
+    const err = await page.locator('.form-modal [role=status]').textContent().catch(() => '');
+    if (await page.locator('.form-modal button:has-text("İçe aktar")').count()) {
+      if (apply) await page.check('.form-modal label:has-text("Kişiselleştirmeyi de uygula") input');
+      await page.click('.form-modal button:has-text("İçe aktar")');
+      await page.waitForTimeout(800);
+    }
+    const msg = await page.locator('.form-modal [role=status]').textContent().catch(() => '');
+    await page.click('.form-modal button:has-text("Kapat")');
+    return { err, msg };
+  };
+  const w = await doImport('yanlis-parola', false);
+  check('v0.7.0 Yanlış parola: anlaşılır hata, hiçbir şey eklenmedi', /Parola yanlış/.test(w.err) && !(await kvOf(page, 'pcollections')), w.err);
+  const r1 = await doImport('kalp-2026', false);
+  const r2 = await doImport('kalp-2026', true);
+  const pc = await kvOf(page, 'pcollections'), lt = await kvOf(page, 'letters'), dy = await kvOf(page, 'specialDays'), ps = await kvOf(page, 'personal');
+  const customs = await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = d.transaction('custom').objectStore('custom').getAll(); q.onsuccess = () => { d.close(); ok(q.result.length); }; }); });
+  check('v0.7.0 Doğru parola: koleksiyon, mektup, özel gün, eser geldi; tekrar içe aktarmada çoğalmadı', /eklendi/.test(r1.msg) && pc?.length === 1 && lt?.length === 1 && dy?.length === 1 && customs === 1 && lt[0].sealed === true, `${r1.msg} | ${pc?.length}/${lt?.length}/${dy?.length}/${customs}`);
+  check('v0.7.0 Kişiselleştirme yalnız alıcı seçince uygulandı', ps?.recipientName === 'Sevgilim');
+  check('v0.7.0 İçe aktarma mevcut boyama ilerlemesini silmedi', (await progOf(page, 'n-dostlar-kopek'))?.paintedCount === 3);
+  await page.goto(`${BASE}/#/surprizler`); await page.waitForTimeout(500);
+  const hub = await page.locator('.page').innerText();
+  await page.goto(`${BASE}/#/hazirla`); await page.click('.segmented button:has-text("Mektuplar")');
+  const ed = await page.locator('.page').innerText();
+  check('v0.7.0 Alıcıda mühürlü: mektup içeriği ne Bize Özel’de ne Hazırla’da görünüyor', !/ben yazdım/.test(hub) && !/ben yazdım/.test(ed) && /Mühürlü mektup \(hediye\)/.test(ed));
+  // Çevrimdışı: Mini Dünya ve Bize Özel
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await ctx.setOffline(true);
+  await page.goto(`${BASE}/#/mini`); await page.reload();
+  const offMini = await page.waitForSelector('.tcard', { timeout: 10000 }).then(async () => (await page.locator('.tcard').count()) === 100, () => false);
+  await page.goto(`${BASE}/#/surprizler`);
+  const offHub = await page.waitForSelector('text=Koleksiyonlarımız', { timeout: 8000 }).then(() => true, () => false);
+  check('v0.7.0 Çevrimdışı: Mini Dünya ve Bize Özel çalışıyor', offMini && offHub);
+  await ctx.setOffline(false);
+  // Tam sıfırlama: kişisel veriler de silinir, 231 yerleşik eser kalır
+  await page.goto(`${BASE}/#/ayarlar`);
+  await page.click('.btn.danger:has-text("Sıfırla")');
+  await page.click('.modal button:has-text("Devam et")');
+  await page.fill('.reset-confirm', 'SIFIRLA');
+  await Promise.all([page.waitForEvent('load', { timeout: 15000 }), page.click('.modal button:has-text("Her şeyi sil")')]);
+  await page.waitForSelector('.worlds');
+  const after = { pc: await kvOf(page, 'pcollections'), lt: await kvOf(page, 'letters'), dy: await kvOf(page, 'specialDays'), log: await kvOf(page, 'surpriseLog') };
+  await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
+  check('v0.7.0 Tam sıfırlama kişisel verileri siler; Mini Dünya 100 eser yerinde', !after.pc && !after.lt && !after.dy && !after.log && (await page.locator('.tcard').count()) === 100, JSON.stringify(after));
+  await ctx.close();
+}
+
+// Hareketi Azalt: mektupta zarf/kalp animasyonu yok, metin okunur
+{
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  await page.goto(BASE); await page.waitForSelector('.worlds');
+  await page.evaluate(async () => {
+    const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+    await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put([{ id: 'm-rm', title: 'Kısa not', body: 'Okunaklı metin.', unlock: {}, createdAt: 1 }], 'letters'); tx.oncomplete = ok; });
+    d.close();
+  });
+  await page.goto(`${BASE}/#/mektup/m-rm`); await page.reload();
+  await page.waitForSelector('.letter-paper');
+  const rm = await page.evaluate(() => ({ hearts: getComputedStyle(document.querySelector('.letter-hearts') ?? document.body).display, flap: document.querySelector('.env-flap') ? getComputedStyle(document.querySelector('.env-flap')).display : 'none', op: Number(getComputedStyle(document.querySelector('.letter-paper')).opacity) }));
+  check('v0.7.0 Hareketi Azalt: mektup animasyonsuz, metin görünür', rm.hearts === 'none' && rm.flap === 'none' && rm.op > 0.9, JSON.stringify(rm));
   await ctx.close();
 }
 

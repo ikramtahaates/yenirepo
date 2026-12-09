@@ -1,5 +1,46 @@
 # Test raporu
 
+## v0.7.0 — Mini Boyama Dünyası ve Bize Özel
+
+**Tür denetimi ✓** · **Birim: 239/239 ✓** (20 yeni, `tests/v070.test.ts`) · **Uçtan uca: 227/227 ✓**
+(24 yeni, `scripts/e2e.mjs` bölüm 13) · **PWA güncelleme v0.6.2 → v0.7.0: 8/8 ✓**
+(`scripts/update-test.mjs 2ba4655`) · **Öne geliş güncellemesi: 8/8 ✓** (`scripts/resume-update-test.mjs`)
+
+> Linux Chromium'da iPhone 13 / iPad Pro **emülasyonu**. Gerçek iPhone veya iPad'de test **yapılmadı**.
+
+**Birim:** 100 mini eser (5 × 10+10, benzersiz kimlik/başlık, takvimle çakışma yok, 16–48 ızgara,
+renkli 6–20 renk, kullanılmayan renk yok, boş kenar yok, saydam hücre boyanacaklara girmiyor);
+231 yerleşik eser; koleksiyon ilerlemesi ve sırayla açılma; mektup koşulları (eser, koleksiyon,
+tarih, birlikte); özel günler (her yıl/bir kez, gece yarısı, saat dilimi, 29 Şubat, kaçırılan gün,
+oluşturulmadan önceki yıllar); kayıt CRUD, koleksiyon silinince ilerleme korunuyor; `markOpened`
+iki sekmede tek sefer; yedek/geri yükleme yeni verileri birleştiriyor; tam sıfırlama siliyor; eski
+kuşaktaki sekme yazamıyor; hediye paketi şifreleme, yanlış parola, bozuk dosya, v1 paket uyumu,
+geçersiz alanlar reddi, tekrar içe aktarmada çoğalma yok, ilerleme korunuyor, kişiselleştirme
+yalnız seçilince, okunmuş kaydı korunuyor.
+
+**Uçtan uca:** ana ekranda tek Mini girişi; 100 eser gri önizlemeli; kategori/tür/durum filtreleri;
+mini eser boyama-kaydetme-yeniden açma; bitince favori, galeri ve Yolculuğum (hücre sayısı tam
+boyanabilir hücre kadar; ana koleksiyon 0/100 ayrı); Hazırla'da koleksiyon oluşturma ve sıralama;
+mektup ve özel gün oluşturma; Bize Özel'de mühürlü mektup içeriği görünmüyor; gizemli ve sırayla
+açılan koleksiyon (doğrudan adresle de açılmıyor); eser bitince "Bir mektup açıldı" → zarf ve
+kalpler → yeniden okuma sade; özel gün ana ekran kartı tek sefer; 5 adımlı paket şifreli
+indiriliyor (dosyada düz metin yok); başka cihazda yanlış parola, doğru parola, tekrar içe aktarma,
+ilerleme korunması, kişiselleştirme seçimi, alıcıda mühür; çevrimdışı Mini ve Bize Özel; tam
+sıfırlama; Hareketi Azalt.
+
+**Testlerin yakaladığı ve düzeltilen hatalar (yayın öncesi):**
+- Eser bitince "Oku"ya hemen dokunulursa tamamlanma kaydı mağazaya ulaşmadan mektup sayfası açılıyor,
+  koşul "hazır değil" görülüp mektup açılmıyordu. Artık koşul sağlandığı anda bir kez açılıyor.
+- Hareketi Azalt açıkken mektup kağıdı animasyon gecikmesi (0,55 sn) boyunca görünmezdi; animasyon
+  tamamen kapatıldı.
+- Eski performans testi kaldırılan "Paket içe aktar" düğmesine bağlıydı; yeni içe aktarma penceresine
+  uyarlandı (davranış ve eşikler aynı).
+- Görsel denetimde hediye paketi seçim satırları sağa yaslanmış ve parola alanları biçimsizdi;
+  düzeltildi.
+- Hiçbir başarı eşiği düşürülmedi. Birim testteki "her mini eserde saydam hücre" koşulu, dikdörtgen
+  bir eserde (Kalpli Mektup) gerçek gereksinimle çeliştiği için "boş kenar yok + en az 95 eserde saydam
+  alan" olarak tanımlandı (KARARLAR K-28).
+
 ## v0.6.2 — Güncelleme denetimi
 
 **Öne geliş + Ayarlar güncelleme: 8/8 ✓** (`scripts/resume-update-test.mjs`) · **Birim: 219/219 ✓** ·

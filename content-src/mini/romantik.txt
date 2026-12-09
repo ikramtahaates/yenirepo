@@ -1,0 +1,344 @@
+# Mini Boyama Dünyası · Romantik Anlar — özgün mini piksel çizimler
+
+== kalpli-mektup|renkli|Kalpli Mektup|ayna
+renk K=5a3a4a W=fff6ee w=eedccc P=f28ab0 R=e04a6a r=b8304e
+KKKKKKKKKK
+KwWWWWWWWW
+KWwWWWWWWW
+KWWwWWWWWW
+KWWWwWWWWW
+KWWWWwWWKK
+KWWWWWwKRP
+KWWWWWKRRR
+KWWWWWKRRR
+KWWWWWWKRR
+KWWWWWWWKr
+KwwwwwwwwK
+KKKKKKKKKK
+
+== kalpli-balon|renkli|Kalpli Balon|ayna
+renk K=5a2a3a R=f05a7a r=c83a5a H=ffa6c0 W=ffffff N=8a7a8a
+..KKK..K
+.KRRRKKR
+KRHHRRRR
+KRHWRRRR
+KRRHRRRR
+KRRRRRRR
+.KRRRRRR
+..KrRRRR
+...KrRRR
+....KrrR
+.....KKK
+......KK
+.......N
+......N.
+.......N
+......N.
+
+== cicek-buketi|renkli|Çiçek Buketi|ayna
+renk K=4a2a3a P=f7a8c8 p=e07aa6 Y=ffd86a W=ffffff G=6ab070 g=4a8a50 B=b8a6e6 R=e8606a
+..KK..KK
+.KPPKKYY
+KPYPKYWY
+.KPPKKYY
+KK.KKBBK
+KRRKBWBK
+KRRKKBBK
+.KKGGKKG
+.KGgGGGG
+..KGGgGG
+...KGGGG
+...KRRRR
+....KRRR
+....KGgK
+.....KGK
+.....KKK
+
+== ask-iksiri|renkli|Aşk İksiri|ayna
+renk K=3a2a4a G=e6f0f8 g=c8d8e8 P=f28ab0 p=d8608e H=ffc0d8 C=b8805a W=ffffff
+......KK
+......KC
+.....KKK
+......KG
+.....KGG
+...KKGGG
+..KGGPPP
+.KGPPPPP
+.KGPPHPP
+KGPPHHHP
+KGPPPHPP
+KGPPPPPP
+.KpPPPPP
+..KppPPP
+...KKKKK
+
+== kalpli-kurabiye|renkli|Kalpli Kurabiye|ayna
+renk K=5a3418 C=e0a866 c=c08444 P=f7a8c8 p=e07aa6 W=ffffff H=ffd0e0
+..KKKK..
+.KCCCCKK
+KCcPPPCK
+KCPHPPPP
+KCPWPPPP
+KCPPPPPP
+KCcPPPPP
+.KCcPPPP
+..KCcPPP
+...KCcPP
+....KCcC
+.....KKK
+
+== ani-defteri|renkli|Anı Defteri
+renk K=4a2a3a B=c8607a b=a0485e P=f7c0d0 W=fff6ee w=e8dccc Y=ffd86a R=e04a6a
+.KKKKKKKKKKKKK
+KbBBBBBBBBBBBK
+KbBBBBBBBBBBBKK
+KbBBBKKBKKBBBKW
+KbBBKRRKRRKBBKW
+KbBBKRRRRRKBBKW
+KbBBBKRRRKBBBKW
+KbBBBBKRKBBBBKW
+KbBBBBBKBBBBBKW
+KbBBBBBBBBBBBKW
+KbYYYYYYYYYYYKW
+KbBBBBBBBBBBBKw
+KKKKKKKKKKKKKKw
+.KwwwwwwwwwwwwK
+..KKKKKKKKKKKK
+
+== kuslar|renkli|İki Muhabbet Kuşu
+renk K=2f3a3a G=7ad08a g=4aa060 B=7ac0f0 b=4a90d0 Y=ffd86a O=f09a3a N=8a5a3a R=f07a9a
+..........R
+...KKK...RRR..KKK
+..KGGGK...R..KBBBK
+.KGGKGGK....KBBKBBK
+.KOGGGGK....KBBBBOK
+..KGGGGK....KBBBBK
+..KGYGGGK..KBBBYBK
+..KGGGgGK..KBbBBBK
+...KGGggK..KbbBBK
+...KGGggKKKKbbBBK
+NNNNKKKKNNNNKKKKNNN
+.......NN......NN
+.......N........N
+
+== iki-fincan|renkli|İki Fincan
+renk K=4a2a2a P=f7a8c8 p=e07aa6 B=a8d0f0 b=78a8d8 W=fff6ee C=8a5a3a R=e04a6a
+..........RR.RR
+..........RRRRR
+...........RRR
+............R
+.KKKKKKK....KKKKKKK
+.KCCCCCK....KCCCCCK
+KKPPPPPKK..KBBBBBKKK
+KKPPRPPKK..KBBBBBKKK
+.KPPPPPK....KBBBBBK
+.KpPPPPK....KbBBBBK
+..KKKKK......KKKKK
+KKKKKKKKK..KKKKKKKKK
+
+== yuzuk-kutusu|renkli|Yüzük Kutusu|ayna
+renk K=3a2a3a R=c8405a r=982a42 W=ffffff Y=ffd86a y=e0b040 V=f0f0ff
+......KK
+.....KWV
+......KK
+.....KYy
+....KY.K
+....KY..
+..KKKKKK
+.KRRRRRR
+KrRRRRRR
+KKKKKKKK
+KRRRRRRR
+KRRRRKKK
+KrRRRRRR
+.KKKKKKK
+
+== kalp-kilit|renkli|Kalpli Kilit
+renk K=4a3a3a Y=ffd86a y=e0b040 G=b8b8c8 g=8a8a9a P=f05a7a p=c83a5a W=ffffff
+....KKKK
+...KGGGG
+..KGgKKK
+..KGK...
+..KGK...
+.KKKKKKK
+KPPPPPPP
+KPWPPPPP
+KPPPPPPK
+KPPPPPPK
+KpPPPPPK
+.KpPPPPP
+..KKpPPP
+....KKpp
+......KK
+
+== sarilan-ayicik|sb|Sarılan Ayıcıklar
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.KK..KK..KK..KK
+KLMKKMLKKLMKKMLK
+KMMMMMMKKMMMMMMK
+KMKMMKMKKMKMMKMK
+KMMLLMMKKMMLLMMK
+KMLLKLMKKMLKLLMK
+.KMLLMKKKKMLLMK
+..KMMKKDDKKMMK
+...KKKDDDDKKK
+.....KDDDDK
+......KDDK
+.......KK
+
+== kuglar|sb|Kalp Kuğular
+renk K=1a1a1a D=4f4f4f M=8c8c8c L=c8c8c8 W=fafafa
+....KKK......KKK
+...KWWWK....KWWWK
+..KDKWWK....KWWKDK
+.KD.KWWK....KWWK.DK
+....KWWK....KWWK
+....KWWK....KWWK
+.....KWWK..KWWK
+..KKKKWWWKKWWWKKKK
+.KWWWWWWWWWWWWWWWWK
+KWLWWWLWWWWWWLWWWLWK
+KWWLLWWWWWWWWWWLLWWK
+.KWWWWWWWWWWWWWWWWK
+..KKKKKKKKKKKKKKKK
+LLLLLLLLLLLLLLLLLLLL
+
+== kupid-oku|sb|Kupid Oku
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+..................KK
+.................KWK
+...KKK..KKK.....KWK
+..KDDDKKDDDK...KMK
+.KDDLDDDDDDDK.KMK
+.KDLDDDDDDDDKKMK
+.KDDDDDDDDDDDMK
+..KDDDDDDDDDMK
+...KDDDDDDDMK
+....KDDDDDMDK
+.....KDDDMDK
+....KMKDMDK
+...KMK.KK
+..KMK
+KKMK
+KWK
+KK
+
+== kalpli-semsiye|sb|Kalpli Şemsiye
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.......KK
+....KKKLLKKK
+..KKLLLLLLLLKK
+.KLLLKKLKKLLLLK
+KLLLKDDKDDKLLLLK
+KLLLKDDDDDKLLLLK
+KLLLLKDDDKLLLLLK
+KKKKKKKKKKKKKKKK
+.......KK
+.......KK
+.......KK
+.......KK
+....KK.KK
+....KKKK
+
+== kalpli-yastik|sb|Kalpli Yastık|ayna
+renk K=1a1a1a D=4f4f4f M=8c8c8c L=c8c8c8 W=fafafa
+K.......
+.KKKKKKK
+.KWWWWWW
+.KWWKKWW
+.KWKDDKK
+.KWKDDDD
+.KWKDDDD
+.KWWKDDD
+.KWWWKDD
+.KWWWWKD
+.KWWWWWK
+.KLWWWWW
+.KKKKKKK
+K.......
+
+== posta-kutusu|sb|Gönül Postası
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+.....KKKKKKKKK.....KK
+...KKLLLLLLLLLKK..KDDK
+..KLLLLLLLLLLLLLK.KDDK
+.KLLLKKKLKKKLLLLLKKDDK
+.KLLKDDDKDDDKLLLLKKKK
+.KLLKDDDDDDDKLLLLK.K
+.KLLLKDDDDDKLLLLLK.K
+.KLLLLKDDDKLLLLLLK.K
+.KLLLLLKDKLLLLLLLK.K
+.KLLLLLLKLLLLLLLLKKK
+.KKKKKKKKKKKKKKKKK
+.......KMK
+.......KMK
+.....KKKMKKK
+
+== sonsuz-kalp|sb|Sonsuz Kalp
+renk K=1a1a1a D=4f4f4f M=8c8c8c L=c8c8c8 W=fafafa
+..KKKK....KKKK
+.KDDDDK..KDDDDK
+KDWWWWDKKDWWWWDK
+KDW..KWDDWK..WDK
+KDW...KWWK...WDK
+KDW..KWDDWK..WDK
+.KDWWWDKKDWWWDK
+..KDDDK..KDDDK
+...KKKKKKKKKK
+....KDDDDDDK
+.....KDDDDK
+......KDDK
+.......KK
+
+== polaroid|sb|Hatıra Fotoğrafı
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+KKKKKKKKKKKKKKKK
+KWWWWWWWWWWWWWWK
+KWKKKKKKKKKKKKWK
+KWKLLLLLLLLLLKWK
+KWKLLLLLLLKLLKWK
+KWKLLKKLLKMKLKWK
+KWKLKMMKKMMMKKWK
+KWKKMMMMMMMMMKWK
+KWKMMDMMMDMMMKWK
+KWKKKKKKKKKKKKWK
+KWWWWWWWWWWWWWWK
+KWWWKWKWWKWKWWWK
+KWWWWKWWWWKWWWWK
+KWWWWWWWWWWWWWWK
+KKKKKKKKKKKKKKKK
+
+== mum-isigi-yemek|sb|Mum Işığında
+renk K=1a1a1a D=4f4f4f M=8a8a8a L=c6c6c6 W=fafafa
+.....W.........W
+....KLK.......KLK
+....KWK.......KWK
+.....K.........K
+....KWK.......KWK
+....KWK.......KWK
+....KWK..KK...KWK
+....KWK.KWWK..KWK
+....KWKKWLLWK.KWK
+...KKKKKWLLWKKKKKK
+..KMMMMMKWWKMMMMMMK
+..KMMMMMMKKMMMMMMMK
+..KKKKKKKKKKKKKKKKK
+...KDK.........KDK
+...KDK.........KDK
+
+== muhur|sb|Aşk Mührü|ayna
+renk K=1a1a1a D=4a4a4a M=8a8a8a L=c6c6c6 W=fafafa
+....KKKK
+..KKDDDD
+.KDDMDDD
+.KDMDDDD
+KDDDKKDK
+KDDKLLKL
+KDMKLLLL
+KDDKLLLL
+KDDDKLLL
+KDDDDKLL
+.KDDDDKL
+.KDDDDDK
+..KKDDDD
+....KKKK
