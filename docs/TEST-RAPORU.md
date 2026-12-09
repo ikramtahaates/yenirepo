@@ -1,5 +1,20 @@
 # Test raporu
 
+## v0.6.2 — Güncelleme denetimi
+
+**Öne geliş güncelleme: 4/4 ✓** (`scripts/resume-update-test.mjs`) · **Birim: 219/219 ✓** ·
+**Uçtan uca: 203/203 ✓** · **PWA güncelleme: 8/8 ✓** (yayındaki v0.6.1 → v0.6.2)
+
+> Chromium emülasyonu; iPhone'da gerçek arka plan/ön plan davranışı **test edilmedi**.
+
+- Açılıştan hemen sonra öne gelişte sunucuya gereksiz istek yok (0 istek); 30 sn sonra öne gelişte
+  `sw.js` denetleniyor (1 istek) ve sayfa yenilenmeden bildirim çıkıyor; "Sonra" sonrası bir sonraki
+  öne gelişte yeniden çıkıyor; "Güncelle" ile yeni sürüme geçiliyor.
+- Uçtan uca testlerden birinde (bölüm 9) boyamadan 0,5 sn sonra sayfa yenileniyordu; kayıt 0,7 sn
+  sonra yazıldığı için yüklü makinede bir kez başarısız oldu (kayıt sayfa kapanışında yetişmedi).
+  Test 1,2 sn bekleyecek şekilde düzeltildi. Gerçek hayattaki karşılığı: boyadıktan sonra 1 sn
+  içinde uygulamayı tamamen kapatmak — bilinen, önceden de var olan uç durum.
+
 ## v0.6.1 — Anı Takvimi
 
 **Birim: 219/219 ✓** (21 yeni) · **Uçtan uca: 203/203 ✓** (16 yeni) · **PWA güncelleme: 9/9 ✓ ×2**

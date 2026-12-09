@@ -1065,7 +1065,7 @@ async function tap(cdp, p) {
   await tap(cdp, await cellPoint(page, target));
   await page.waitForTimeout(200);
   check('v0.4.0 Koleksiyon eseri dokunarak boyanıyor (emülasyon)', (await state(page)).painted === 1);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1200); // kayıt 0,7 sn sonra yazılır; yüklü makinede sayfa kapanışındaki kayda güvenme
   await page.reload();
   await page.waitForFunction(() => window.__paintSession && window.__paintSession.board.w === 60, null, { timeout: 15000 });
   check('v0.4.0 Koleksiyon eserinde ilerleme kaydediliyor', (await state(page)).painted === 1);

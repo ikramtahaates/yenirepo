@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.6.2 — Güncelleme denetimi düzeltmesi
+
+v0.6.1 korunuyor: `claude/surum-v0.6.1` dalı. Yalnız güncelleme bildirimi değişti.
+
+### Düzeltildi
+- iPhone'da ana ekran uygulaması arka plandan dönünce sayfa yeniden yüklenmediği ve zamanlayıcılar
+  arka planda durduğu için yeni sürüm yalnız uygulama tamamen kapatılıp açılınca fark ediliyordu.
+  Artık uygulama öne gelince, odaklanınca ve internet geri gelince de denetlenir (en sık 30 sn'de
+  bir; gereksiz istek yok). "Sonra" denen bekleyen sürümün bildirimi bir sonraki öne gelişte yeniden
+  çıkar. Yeni test: `scripts/resume-update-test.mjs` (gerçek service worker, sayfa yenilenmeden).
+
 ## 0.6.1 — Anı Takvimi ve Aylık Koleksiyonlar
 
 v0.6.0 korunuyor: `claude/surum-v0.6.0` dalı. Doğal Piksel motoru, 100 eser, kayıtlar, rozetler,

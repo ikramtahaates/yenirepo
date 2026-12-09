@@ -1,4 +1,4 @@
-# Gerçek cihaz test listesi — v0.6.1 (test yayını)
+# Gerçek cihaz test listesi — v0.6.2 (test yayını)
 
 Her maddeyi işaretle; sorun olursa **madde numarasını**, **cihaz modelini / iOS sürümünü** ve
 kısa bir açıklama (mümkünse ekran görüntüsü veya ekran kaydı) not et. Sürüm Ayarlar'ın en altında
@@ -234,4 +234,9 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
 - [ ] S6 iPad yatay: gün kartları 7 sütun, rahat okunuyor.
 - [ ] S7 Uçak modunda Anı Takvimi açılıyor, eser boyanıyor.
 - [ ] S8 Yolculuğum'da aylık madalyalar görünüyor.
+
+## T. v0.6.2 — Güncelleme bildirimi
+- [ ] T1 Uygulamayı tamamen kapatmadan (yalnız ana ekrana dönüp) bir süre sonra yeniden aç: yeni
+      sürüm yayımlandıysa "Yeni bir sürüm hazır" bildirimi çıkıyor.
+- [ ] T2 "Sonra" de, ana ekrana dön ve uygulamaya geri gel: bildirim yeniden çıkıyor.
 
