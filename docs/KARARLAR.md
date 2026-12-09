@@ -348,3 +348,29 @@ ekranında yalnız görsel katman değişti (araçların yeri, ⋯ menüsü, oda
 gizleme — son ikisi yalnız görünüm ayarı). "Yeniden yap" motor desteği gerektirdiğinden eklenmedi.
 Ekran geçişinde tuvalin geçici 0 boyuta düşmesi (yeni parçalı yüklemede) arayüz katmanında yok sayılır.
 
+**K-41 · v0.8.1/v0.8.2 iki aşama.** Kullanıcı isteğiyle iyileştirmeler iki sürüme bölündü. v0.8.1 (dal
+`claude/v081-kalite`): işlevsel ve mobil kalite. v0.8.2 (ayrı dal, kullanıcı onayından sonra): iPad,
+koyu tema tutarlılığı, Yolculuğum grafikleri, animasyonlar, son görsel denetim. Hiçbiri onaysız yayına
+geçmez.
+
+**K-42 · Bölümlü eserde "boş gri alan" — kök neden ve çözüm.** Hata yükleme, bölüm geometrisi ya da
+çizimde değil; örnek veriden de kaynaklanmıyor. Oyun aşamasına girerken kamera etkin bölümün tamamını
+sığdırıyor; büyük ya da yatay eserlerde bu telefonda 2–4 px/hücre demek (ör. 265×151 eserin 133×76'lık
+bölümü 390 px ekranda 2,7 px). Bu ölçekte numaralar çizilmez, hücreye dokunulamaz ve "seçili renk
+dışındakiler soluk" katmanı (`--dim`, %62 opak gri) bütün bölümü düz gri bir kutuya çevirir. v0.7.0'da da
+aynıydı. Çözüm (motor algoritması değişmeden, `Paint.tsx`): bölüme girişte (açılış ya da geçiş) kamera
+sığdırma konumundaysa ve ölçek 12 px/hücrenin altındaysa, seçili rengin bölümdeki ilk boyanabilir
+hücresine 22 px/hücre ölçekte yakınlaşılır (Hareketi Azalt'ta animasyonsuz). Kullanıcının kayıtlı
+yakınlaştırmasıyla açılışta dokunulmaz. Soluklaştırma hafifletildi (açık %42; koyu temada daha açık bir gri %46 — eskiden koyu temada soluk hücrelerin numaraları okunmuyordu). Bölümler tasarım
+gereği sırayla açılır (v0.3.0); bölüm göstergesine dokununca dört bölümün durumu ve yüzdesi görünür.
+
+**K-43 · Keşfet filtre düzeni.** Arama + tek satır: Keşfet'te tür (Tümü/Renkli/Siyah-Beyaz/Mini),
+dünyalarda kategori çipleri ve filtre düğmesi. Durum, sıralama (Önerilen, Kolaydan zora, Zordan kolaya,
+Ada göre, Son boyanan), kategori (Keşfet), tür (Mini/Tümü) ve zorluk alt panelde. Etkin filtreler aynı
+satırda kaldırılabilir çip olarak görünür; böylece gizli bir filtre unutulmaz. Hiçbir filtre kaldırılmadı.
+
+**K-44 · Boyamada yanlışlıkla çıkma.** Sekme çubuğu zaten gizli. Boyarken sayfa kaydırması, lastik bant
+ve çekip yenileme kapatıldı (`html.paint-open { overflow: hidden; overscroll-behavior: none }`). iOS
+Safari sekmesinde kenardan geri kaydırma tarayıcıya aittir ve engellenemez; ana ekran uygulamasında bu
+hareket yoktur. İlerleme her durumda kaydedildiği için çıkış veri kaybettirmez.
+

@@ -278,3 +278,16 @@ verilerle dene" kişisel olmayan örnek ilerleme ekler.
 - [ ] V8 Koyu tema ve Hareketi Azalt; uygulama ikonu ve açılış ekranı yeni kalp.
 - [ ] V9 Onaydan sonra yayın: güncelleme bildirimi geliyor, tüm kayıtlar yerinde.
 
+## W. v0.8.1 — Aşama 1 (önizleme adresinde)
+- [ ] W1 Büyük bir koleksiyon eserini "Bölüm Bölüm" aç: giriş animasyonundan sonra numaralar okunur
+      ölçekte; gri kutu yok. Bölüm göstergesine (sağ üst 2×2) dokun: dört bölüm ve yüzdeleri.
+- [ ] W2 Bir bölümü bitir: kamera sonraki bölüme geçip yine rahat ölçekte duruyor. Uygulamayı kapatıp
+      aç: aynı bölüm ve kendi yakınlaştırman.
+- [ ] W3 iPhone'da boyama: Dokun/Boya yazısıyla görünüyor; seçili yöntem dolu mor; renk daireleri
+      rahat seçiliyor; +/−/sığdır tuvalin köşesinde, palete değmiyor; sayfa aşağı çekilince yenilenmiyor.
+- [ ] W4 Keşfet: arama + tek çip satırı; filtre düğmesi panelinde Durum ve Sırala; seçilen filtre satırda
+      çip olarak görünüyor, dokununca kalkıyor.
+- [ ] W5 Atölye 4. adım: son seçenek (Ekstrem) alt düğmelerin üstünde görünüyor; 5. adımda ad alanına
+      dokununca klavye açılıyor, alt düğmeler klavyenin üstünde alanı kapatmıyor.
+- [ ] W6 Güncelleme: v0.8.0 → v0.8.1 sonrası ilerleme, koleksiyonlar, mektuplar yerinde.
+

@@ -82,7 +82,7 @@ for (const [tag, dev] of [['telefon', PHONE], ['tablet', TABLET]] as const) {
     await page.waitForTimeout(1500);
     const b = page.locator('text=Bölüm Bölüm Boya');
     if (await b.count()) await b.click();
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(3800); // giriş animasyonu + (v0.8.1) çalışma ölçeğine yakınlaşma
   });
   await shot(page, `${tag}-takvim`, 'takvim', undefined, true);
   await shot(page, `${tag}-bize-ozel`, 'surprizler', undefined, true);

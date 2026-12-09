@@ -193,6 +193,16 @@ export function Workshop() {
   const file = useRef<HTMLInputElement>(null);
   const runId = useRef(0);
   useHideTabs(step >= 2);
+  useEffect(() => { document.documentElement.classList.toggle('wizard-open', step >= 2); return () => document.documentElement.classList.remove('wizard-open'); }, [step]);
+  // Klavye açıkken (metin alanı odakta) sabit alt düğmeler gizlenir: alanı ve yazılanı kapatmaz
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const isText = (e: Event) => { const el = e.target as HTMLElement; return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|date|password|email|)$/.test((el as HTMLInputElement).type)); };
+    const on = (e: FocusEvent) => isText(e) && setTyping(true);
+    const off = (e: FocusEvent) => isText(e) && setTyping(false);
+    document.addEventListener('focusin', on); document.addEventListener('focusout', off);
+    return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
+  }, []);
 
   useEffect(() => { worker.current = new ConversionWorker(); return () => worker.current?.destroy(); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
@@ -417,7 +427,7 @@ export function Workshop() {
   );
 
   return (
-    <div className={'page workshop' + (step > 1 ? ' wizard-page' : '')}>
+    <div className={'page workshop' + (step > 1 && !typing ? ' wizard-page' : '')}>
       {head}
       <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,image/*" hidden aria-label="Fotoğraf dosyası" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }} />
 
@@ -640,7 +650,7 @@ export function Workshop() {
         </>
       )}
 
-      {step > 1 && (
+      {step > 1 && !typing && (
         <div className="wizard-foot">
           <button className="btn soft" onClick={() => setStep(step - 1)}><Icon name="back" /> Geri</button>
           {step < 5

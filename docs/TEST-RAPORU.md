@@ -1,5 +1,38 @@
 # Test raporu
 
+## v0.8.1 — Aşama 1
+
+**Tür denetimi ✓** · **Birim: 250/250 ✓** · **Uçtan uca: 251/251 ✓** (10 yeni, bölüm 15) ·
+**Güncelleme v0.8.0 → v0.8.1: 9/9 ✓** · **v0.7.0 → v0.8.1: 9/9 ✓** (kişisel veriler ve yolculuk defteri
+birebir) · **Öne geliş güncellemesi: 8/8 ✓**
+
+> Chromium emülasyonu (iPhone 13, iPad Pro 11, 320–1366 px). Gerçek iPhone veya iPad'de test **yapılmadı**.
+
+**Yeni kontroller (bölüm 15):** gerçek bölümlü eser (265×151, koleksiyondan) açılışta çalışma ölçeğinde
+(≥ 20 px/hücre; sığdırma 2,7 px) ve seçili rengin hücreleri görünür · Bölümler paneli (4 bölüm, durum,
+yüzde) · bölüm geçişinde yine çalışma ölçeği · yeniden açılışta bölüm, ilerleme ve kullanıcının kendi
+yakınlaştırması korunuyor · 390 px'te Dokun/Boya metinli, etkin araç ayrışık, renk hedefleri ≥ 56 px,
+yakınlaştırma düğmeleri birbiriyle ve paletle çakışmıyor, sayfa kaydırması kapalı · 320 px'te yalnız
+ikon, düğmeler ≥ 44 px · Keşfet'te arama + tek filtre satırı (≤ 110 px), durum ve sıralama alt
+panelde, etkin filtre satırda kaldırılabilir · Atölye'de son zorluk seçeneği alt çubuğun üstünde,
+metin alanı odaktayken alt çubuk gizli. Önceki taşma/dokunma hedefi denetimi (7 genişlik × 14 ekran)
+yeni düzenle de geçiyor.
+
+**Testlerde yapılan uyarlamalar (beklentiler zayıflatılmadı):**
+- Durum filtreleri çipten alt panele taşındığı için seçiciler güncellendi; dünyalarda kategori filtresi
+  satıra taşındı.
+- Bölümlü eser testleri, bölüme girişteki yakınlaşma animasyonunun bitmesini bekliyor (`playReady`).
+  Beklemeden kamerayı elle ayarlayan test, animasyonla çakışıp kalemi yanlış hücreye vuruyordu (ilk tam
+  turda 3 hata). Kontrollerin kendisi aynı.
+- "Genel ilerleme %25" kontrolü, yüzdenin taşındığı yerde (üst çubuktaki erişilebilir ilerleme göstergesi
+  ve Bölümler paneli) doğrulanıyor.
+- Yüklü makinede iki zamanlama kırılganlığı giderildi: kayıt yazılmadan sayfa yenilenmesi (1,2 sn
+  bekleme, diğer testlerle aynı) ve rozet bildiriminin sabit 700 ms yerine görünmesinin beklenmesi.
+  İkisi de tek başına art arda 3 kez geçti.
+
+**Testlerin ve incelemenin yakaladıkları:** koyu temada soluk hücre numaraları okunmuyordu;
+`html:has()` seçicisi boyama açılışını ~10–15 ms yavaşlatıyordu (sınıfla değiştirildi).
+
 ## v0.8.0 — Arayüz dönüşümü
 
 **Tür denetimi ✓** · **Birim: 250/250 ✓** (11 yeni, `tests/v080.test.ts`) · **Uçtan uca: 241/241 ✓**

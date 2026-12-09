@@ -50,6 +50,12 @@ const wsDone = (page, which = 'both', timeout = 120000) => page.waitForFunction(
 }, which, { timeout });
 const wsBusy = (page) => page.waitForSelector('.wizard-body[data-busy]', { timeout: 10000 });
 
+/** Bölümlü eserde oyun aşaması başladı ve (v0.8.1) çalışma ölçeğine yakınlaşma animasyonu bitti. */
+async function playReady(page, timeout = 20000, extra = 'true') {
+  await page.waitForFunction((extra) => window.__paintSession?.currentPhase === 'play' && eval(extra), extra, { timeout });
+  await page.waitForTimeout(120);
+  await page.waitForFunction(() => !window.__paintSession.renderer.animating, null, { timeout: 5000 });
+}
 async function newCtx(device, extra = {}) {
   const ctx = await browser.newContext({ ...device, ...extra });
   const page = await ctx.newPage();
@@ -732,7 +738,7 @@ async function tap(cdp, p) {
   const introScale = await sess(() => window.__paintSession.renderer.vp.scale);
   await page.screenshot({ path: `${SHOTS}/v030-bolum-giris.png` });
   check('120.000 hücreli görsel açılıyor (dört parçalı genel görünüm)', (await sess(() => window.__paintSession.board.total)) === 120000, `${openMs} ms`);
-  await page.waitForFunction(() => window.__paintSession.currentPhase === 'play', null, { timeout: 8000 });
+  await playReady(page, 8000);
   const play = await sess(() => { const s = window.__paintSession; return { scale: s.renderer.vp.scale, b: s.renderer.vp.bounds, st: s.getState() }; });
   check('Kamera 1. bölüme yakınlaşıyor (bölüm ekranı kaplıyor)', play.scale > introScale * 1.7 && play.b.x0 === 0 && play.b.y0 === 0 && play.b.x1 === 150 && play.b.y1 === 200, `${introScale.toFixed(1)} → ${play.scale.toFixed(1)} px/hücre`);
   check('Bölüm bilgisi: Bölüm 1/4', (await page.locator('.paint-top .title span').innerText()).startsWith('Bölüm 1/4'));
@@ -785,17 +791,20 @@ async function tap(cdp, p) {
   await page.screenshot({ path: `${SHOTS}/v030-bolum-genel-gorunum.png` });
   check('Kamera geçişinde yanlışlıkla boyama yapılmıyor', (await sess(() => window.__paintSession.board.paintedCount)) === lockState.n);
   check('Uzaklaşma: dört parçalı genel görünüm', (await sess(() => window.__paintSession.renderer.sectionView?.mode)) === 'overview');
-  await page.waitForFunction(() => window.__paintSession.currentPhase === 'play', null, { timeout: 8000 });
+  await playReady(page, 8000);
   const p2 = await sess(() => ({ b: window.__paintSession.renderer.vp.bounds, sec: window.__paintSession.getState().sections }));
   check('Kamera 2. bölüme (sağ üst) yakınlaştı', p2.b.x0 === 150 && p2.b.y0 === 0 && p2.sec.active === 1 && p2.sec.done[0]);
-  check('Genel ilerleme gerçek hücre sayısından: %25', (await page.locator('.paint-top .title span').innerText()).includes('genel %25'));
+  // v0.8.1: genel ilerleme üst çubuktaki ilerleme göstergesinde ve Bölümler panelinde (üst satır telefonda kısaltıldı)
+  const barNow = await page.locator('.paint-top .tbar').getAttribute('aria-valuenow');
+  await page.click('.minimap'); const secTxt = await page.locator('.sheet').innerText(); await page.keyboard.press('Escape');
+  check('Genel ilerleme gerçek hücre sayısından: %25', barNow === '25' && /Genel ilerleme %25/.test(secTxt), `${barNow} · ${secTxt.slice(0, 80).replace(/\n/g, ' ')}`);
   await page.screenshot({ path: `${SHOTS}/v030-bolum2.png` });
 
   // 2. bölümü tamamla ve animasyon sırasında uygulamayı yeniden yükle → 3. bölümden devam
   await sess(() => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
   await page.waitForTimeout(120);
   await page.reload();
-  await page.waitForFunction(() => window.__paintSession?.currentPhase === 'play', null, { timeout: 20000 });
+  await playReady(page, 20000);
   const rs = await sess(() => ({ active: window.__paintSession.board.activeSection, done: window.__paintSession.getState().sections.done, b: window.__paintSession.renderer.vp.bounds, n: window.__paintSession.board.paintedCount }));
   check('Animasyon yarıda kesilse de ilerleme kaybolmuyor: 3. bölümden (sol alt) devam', rs.active === 2 && rs.done[0] && rs.done[1] && rs.b.x0 === 0 && rs.b.y0 === 200 && rs.n === 60000, JSON.stringify(rs.done));
 
@@ -804,13 +813,13 @@ async function tap(cdp, p) {
   const keep = await sess(() => { const s = window.__paintSession; return { c: s.board.coverageOf(window.__pi), sel: s.renderer.selected, z: s.renderer.vp.scale / s.renderer.vp.fitScale(), i: window.__pi }; });
   await sess(() => window.__paintSession.flush());
   await page.reload();
-  await page.waitForFunction(() => window.__paintSession?.currentPhase === 'play', null, { timeout: 20000 });
+  await playReady(page, 20000);
   const keep2 = await sess((i) => { const s = window.__paintSession; return { c: s.board.coverageOf(i), sel: s.renderer.selected, z: s.renderer.vp.scale / s.renderer.vp.fitScale() }; }, keep.i);
   check('Yeniden açılışta: aktif bölüm, kısmi boyama, seçili renk, zoom korunuyor', Math.abs(keep2.c - keep.c) < 1e-9 && keep2.sel === keep.sel && Math.abs(keep2.z - keep.z) / keep.z < 0.03, `zoom ${keep.z.toFixed(2)}→${keep2.z.toFixed(2)}`);
 
   // 3. ve 4. bölümü bitir → final
   await sess(() => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
-  await page.waitForFunction(() => window.__paintSession.currentPhase === 'play' && window.__paintSession.board.activeSection === 3, null, { timeout: 10000 });
+  await playReady(page, 10000, 'window.__paintSession.board.activeSection === 3');
   check('Bölüm sırası 1 → 2 → 3 → 4', (await sess(() => window.__paintSession.renderer.vp.bounds)).x0 === 150);
   await sess(() => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
   await page.waitForSelector('.modal', { timeout: 15000 });
@@ -828,6 +837,7 @@ async function tap(cdp, p) {
   // Monokrom: bölümlü + kalemle Ton 10 sembolü
   await page.goto(`${BASE}/#/boya/${mid}`);
   await page.waitForFunction((mid) => window.__paintSession?.template.id === mid && window.__paintSession.currentPhase === 'play', mid, { timeout: 20000 });
+  await playReady(page, 20000).catch(() => {});
   const monoInfo = await sess(() => { const s = window.__paintSession, b = s.board; const sl = s.template.palette.findIndex((p) => p.symbol === 'slash'); s.select(sl); const i = b.cells.findIndex((v, k) => v === sl && b.isPaintable(k) && (k % b.w) > 20 && (k % b.w) < 130 && Math.floor(k / b.w) > 20 && Math.floor(k / b.w) < 180); const vp = s.renderer.vp; const t = vp.centerOn(i % b.w, Math.floor(i / b.w), 80); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); vp.clamp(); s.renderer.viewMoved(); return { i, sys: s.template.symbolSet, inMode: s.getState().inputMode, sec: !!s.board.sections }; });
   check('Monokrom büyük görsel bölümlü açılıyor (Ton 10)', monoInfo.sec && monoInfo.sys === 'ton10');
   const mc = await cellPoint(page, monoInfo.i);
@@ -1014,7 +1024,7 @@ async function tap(cdp, p) {
   // Kaydedilen Doğal Piksel şablonunu boya
   await page.goto(`${BASE}/#/boya/${c.id}`);
   // Atölye'de "Bölüm Bölüm" kaydedildi: giriş animasyonu bitip oyun başlayınca boyanır
-  await page.waitForFunction(() => window.__paintSession && window.__paintSession.currentPhase === 'play', null, { timeout: 20000 });
+  await playReady(page, 20000);
   await page.waitForTimeout(300);
   const target = await S(page, () => {
     const s = window.__paintSession, b = s.board;
@@ -1046,17 +1056,21 @@ async function tap(cdp, p) {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/v040-renkli-dunya.png` });
   check('v0.4.0 Dünya ekranı hücre verisi indirmeden açılıyor (önizlemeler hafif)', lazyReq.length === 0, `${lazyReq.length} istek`);
-  check('v0.4.0 Durum filtreleri (tek satır çip): Tümü / Devam eden / Favoriler / Başlanmamış / Biten',
-    (await page.locator('[aria-label="Durum"] .chip').allTextContents()).join('|') === 'Tümü|Devam eden|Favoriler|Başlanmamış|Biten');
+  await page.click('button[aria-label^="Filtreler"]');
+  const statusChips = (await page.locator('.sheet [aria-label="Durum"] .chip').allTextContents()).join('|');
+  const sortChips = (await page.locator('.sheet [aria-label="Sırala"] .chip').allTextContents()).join('|');
+  await page.keyboard.press('Escape');
+  check('v0.8.1 Durum filtreleri ve sıralama alt panelde (Tümü / Devam eden / Favoriler / Başlanmamış / Biten)',
+    statusChips === 'Tümü|Devam eden|Favoriler|Başlanmamış|Biten' && sortChips === 'Önerilen|Kolaydan zora|Zordan kolaya|Ada göre|Son boyanan', `${statusChips} · ${sortChips}`);
   const titles = await page.locator('.tcard b').allTextContents();
   check('v0.8.0 Başlanmamış normal eserler gerçek adıyla, sürprizler gizemli adıyla', titles.every((x) => !SURPRISE_TITLES.has(x)) && titles.includes('Palmiyeler Arasında'));
 
-  await sheetFilter(page, 'Kategori', 'Romantik Anlar');
-  check('v0.4.0 Kategori filtresi (alt panel; Romantik Anlar: 10 renkli)', (await page.locator('.tcard').count()) === 10);
+  await chip(page, 'Kategori', 'Romantik Anlar');
+  check('v0.4.0 Kategori filtresi (dünyada tek satır çip; Romantik Anlar: 10 renkli)', (await page.locator('.tcard').count()) === 10);
   await sheetFilter(page, 'Zorluk', 'Zor');
   const romZor = CATALOG.filter((t) => t.kind === 'color' && t.category === 'romantik' && t.difficulty === 'zor').length;
   check('v0.4.0 Kategori + zorluk filtresi birlikte', (await page.locator('.tcard').count()) === romZor, `${romZor} eser`);
-  await sheetFilter(page, 'Kategori', 'Tümü');
+  await chip(page, 'Kategori', 'Tümü');
   await sheetFilter(page, 'Zorluk', 'Ekstrem');
   check('v0.4.0 Zorluk filtresi (Ekstrem: 2 renkli)', (await page.locator('.tcard').count()) === 2);
   await sheetFilter(page, 'Zorluk', 'Tümü');
@@ -1095,9 +1109,9 @@ async function tap(cdp, p) {
 
   await page.goto(`${BASE}/#/dunya/color`);
   await page.waitForSelector('.tcard');
-  await chip(page, 'Durum', 'Devam eden');
+  await sheetFilter(page, 'Durum', 'Devam eden');
   check('v0.4.0 "Devam eden" filtresi: başlanan eser (normal eser: gerçek adıyla, ilerleme çizgisiyle)', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Palmiyeler Arasında' && (await page.locator('.tcard .bar').count()) === 1);
-  await chip(page, 'Durum', 'Başlanmamış');
+  await sheetFilter(page, 'Durum', 'Başlanmamış');
   check('v0.4.0 "Başlanmamış" filtresi', (await page.locator('.tcard').count()) === 49);
 
   // Küçük bir siyah-beyaz koleksiyon eserini bitir: gerçek ad yalnız tamamlanınca açılır; favoriye ekle
@@ -1122,11 +1136,11 @@ async function tap(cdp, p) {
   await page.waitForTimeout(400);
   await page.goto(`${BASE}/#/dunya/monochrome`);
   await page.waitForSelector('.tcard');
-  await chip(page, 'Durum', 'Biten');
+  await sheetFilter(page, 'Durum', 'Biten');
   check('v0.4.0 "Biten" filtresi: gerçek adıyla görünüyor', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Ay Altında Kara Kedi');
-  await chip(page, 'Durum', 'Favoriler');
+  await sheetFilter(page, 'Durum', 'Favoriler');
   check('v0.4.0 Favoriler filtresi', (await page.locator('.tcard').count()) === 1);
-  await chip(page, 'Durum', 'Tümü');
+  await sheetFilter(page, 'Durum', 'Tümü');
 
   // Çevrimdışı: hiç açılmamış eserler önbellekten açılıyor
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -1247,7 +1261,7 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   // D) Dört bölümlü eser: 1. bölümü bitir → sıfırla → bölüm seçimi yeniden sorulur
   await page.goto(`${BASE}/#/boya/k-c-4300726`);
   await page.click('text=Bölüm Bölüm Boya');
-  await page.waitForFunction(() => window.__paintSession && window.__paintSession.currentPhase === 'play', null, { timeout: 20000 });
+  await playReady(page, 20000);
   await page.waitForTimeout(300);
   await S(page, () => {
     const s = window.__paintSession, b = s.board;
@@ -1260,6 +1274,7 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.waitForTimeout(150);
   await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
   await page.waitForFunction(() => window.__paintSession.board.activeSection === 1 && window.__paintSession.currentPhase === 'play', null, { timeout: 20000 }).catch(() => {});
+  await playReady(page, 20000).catch(() => {});
   await page.waitForTimeout(1200);
   const sp = await progOf(page, 'k-c-4300726');
   check('v0.5.0 Hazırlık: bölümlü eserde 1. bölüm bitti ve kaydedildi', sp?.sections?.active === 1, JSON.stringify(sp?.sections));
@@ -1293,9 +1308,9 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   check('v0.5.0 Eser sıfırlanınca favori korunuyor', (await idb(page)).fav.includes('k-m-2497739'));
   await page.goto(`${BASE}/#/dunya/monochrome`);
   await page.waitForSelector('.tcard');
-  await chip(page, 'Durum', 'Biten');
+  await sheetFilter(page, 'Durum', 'Biten');
   const doneAfter = await page.locator('.tcard').count();
-  await chip(page, 'Durum', 'Favoriler');
+  await sheetFilter(page, 'Durum', 'Favoriler');
   const favTitle = await page.locator('.tcard b').first().textContent(), rec = await progOf(page, 'k-m-2497739');
   const favDone = await page.locator('.tcard .badge').count();
   // Ekrandan çıkınca yeni (boş) oturum 0 hücrelik kayıt bırakabilir. v0.8.0: normal eser başlanmamış hâline (çizgi önizleme, gerçek ad) döner
@@ -1389,7 +1404,7 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.goto(`${BASE}/#/dunya/color`);
   await page.waitForSelector('.tcard');
   const allCards = await page.locator('.tcard').count();
-  await chip(page, 'Durum', 'Başlanmamış');
+  await sheetFilter(page, 'Durum', 'Başlanmamış');
   check('v0.5.0 Yerleşik eserler duruyor, hepsi başlanmamış (renkli 50)', allCards === 50 && (await page.locator('.tcard').count()) === 50);
   await page.goto(`${BASE}/#/dunya/monochrome`);
   await page.waitForSelector('.tcard');
@@ -1513,7 +1528,8 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await page.clock.setFixedTime(new Date('2026-12-09T00:02:00'));
   await openAny(page, 'k-m-2497739');
   await finishWork(page, cdp);
-  await page.waitForTimeout(700);
+  // Bildirim kayıttan (~0,7 sn) sonra gelir: sabit süre yerine görünmesini bekle (yüklü makinede de)
+  await page.waitForSelector('.cheer', { timeout: 4000 }).catch(() => {});
   const cheer = page.locator('.cheer');
   const cheerOk = (await cheer.count()) === 1 && (await cheer.evaluate((e) => getComputedStyle(e).pointerEvents)) === 'none';
   await page.screenshot({ path: `${SHOTS}/v060-rozet-kutlamasi.png` });
@@ -1762,11 +1778,11 @@ let giftFile = '';
   await page.screenshot({ path: `${SHOTS}/v070-mini-dunya.png` });
   const m0 = await page.evaluate(() => ({ n: document.querySelectorAll('.tcard').length, q: document.querySelectorAll('.tcard .q').length, img: document.querySelectorAll('.tcard img').length }));
   check('v0.7.0 Mini Dünya: 100 eser, gri önizlemeli (soru işareti yok)', m0.n === 100 && m0.q === 0 && m0.img === 100, JSON.stringify(m0));
-  await sheetFilter(page, 'Kategori', 'Tatlı Lezzetler');
+  await chip(page, 'Kategori', 'Tatlı Lezzetler');
   const nCat = await page.locator('.tcard').count();
   await sheetFilter(page, 'Renk türü', 'Siyah-beyaz');
   const nCatMono = await page.locator('.tcard').count();
-  await sheetFilter(page, 'Kategori', 'Tümü'); await sheetFilter(page, 'Renk türü', 'Renkli ve siyah-beyaz');
+  await chip(page, 'Kategori', 'Tümü'); await sheetFilter(page, 'Renk türü', 'Renkli ve siyah-beyaz');
   check('v0.7.0 Mini Dünya: kategori (20) ve tür (10) filtreleri', nCat === 20 && nCatMono === 10, `${nCat}/${nCatMono}`);
   await openAny(page, 'n-dostlar-tavsan');
   const total = await S(page, () => window.__paintSession.board.total);
@@ -1778,7 +1794,7 @@ let giftFile = '';
   await page.waitForTimeout(300);
   check('v0.7.0 Mini eser boyanıyor, kaydediliyor, kapatıp açınca sürüyor; saydam hücre boyanacaklara girmiyor', (await state(page)).painted === 2 && total < grid, `${total}/${grid}`);
   await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
-  await chip(page, 'Durum', 'Devam eden');
+  await sheetFilter(page, 'Durum', 'Devam eden');
   check('v0.7.0 Mini Dünya: devam eden filtresi', (await page.locator('.tcard').count()) === 1);
   await openAny(page, 'n-lezzetler-cilek');
   const cilekTotal = await S(page, () => window.__paintSession.board.total);
@@ -1788,9 +1804,9 @@ let giftFile = '';
   await page.waitForTimeout(800);
   const jj = (await journeyOf(page)).j;
   await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
-  await chip(page, 'Durum', 'Favoriler');
+  await sheetFilter(page, 'Durum', 'Favoriler');
   const fav = await page.locator('.tcard').count();
-  await chip(page, 'Durum', 'Biten');
+  await sheetFilter(page, 'Durum', 'Biten');
   const done = await page.locator('.tcard').count();
   await page.goto(`${BASE}/#/galeri`); await page.waitForTimeout(600);
   const inGallery = await page.locator('.tcard b', { hasText: 'Taze Çilek' }).count();
@@ -2111,6 +2127,111 @@ let giftFile = '';
   await page.click('.wizard-foot .btn.primary:has-text("Boyamaya başla")');
   await page.waitForFunction(() => window.__paintSession && window.__paintSession.template.kind === 'monochrome', null, { timeout: 15000 });
   check('v0.8.0 "Boyamaya başla" eseri kaydedip boyama ekranını açıyor', /#\/boya\/u-/.test(page.url()));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 15) v0.8.1 — Aşama 1: bölümlü eser, Keşfet filtreleri, mobil boyama araçları, Atölye alt çubuğu
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  await page.goto(BASE); await page.waitForSelector('.worlds');
+  // A) Gerçek bölümlü eser (265×151, koleksiyondan): giriş → çalışma ölçeği → bölüm geçişi → yeniden açılış
+  await page.goto(`${BASE}/#/boya/k-c-4237909`);
+  await page.waitForSelector('text=Bölüm Bölüm Boya'); await page.click('text=Bölüm Bölüm Boya');
+  await playReady(page, 15000);
+  await page.waitForTimeout(900);
+  const p1 = await S(page, () => { const s = window.__paintSession, vp = s.renderer.vp, b = s.board; const sel = s.renderer.selected; let vis = 0; for (let i = 0; i < b.cells.length; i++) { if (!b.isPaintable(i) || b.cells[i] !== sel) continue; const x = vp.tx + (i % b.w + 0.5) * vp.scale, y = vp.ty + (Math.floor(i / b.w) + 0.5) * vp.scale; if (x > 0 && y > 0 && x < vp.viewW && y < vp.viewH) vis++; } return { scale: vp.scale, fit: vp.fitTarget().scale, active: b.activeSection, b: vp.bounds, vis }; });
+  await page.screenshot({ path: `${SHOTS}/v081-bolumlu-calisma-olcegi.png` });
+  check('v0.8.1 Bölümlü eser: bölüme girişte çalışma ölçeği (numaralar okunur, seçili rengin hücreleri görünür)', p1.scale >= 20 && p1.fit < 12 && p1.active === 0 && p1.vis > 0 && p1.b.x1 === 133, JSON.stringify(p1));
+  await page.click('.minimap');
+  const rows = await page.locator('.sheet .sec-row').allInnerTexts();
+  check('v0.8.1 Bölümler paneli: 4 bölüm, durumları ve yüzdeleri', rows.length === 4 && /Şu an boyanıyor/.test(rows[0]) && /Sırası gelince açılır/.test(rows[1]), rows.join(' | ').replace(/\n/g, ' ').slice(0, 160));
+  await page.keyboard.press('Escape');
+  // 1. bölümü bitir → otomatik geçiş → 2. bölümde de çalışma ölçeği
+  await S(page, () => { const b = window.__paintSession.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.isPaintable(i)) b.tryPaint(i, b.cells[i]); b.endStroke(); });
+  await page.waitForFunction(() => window.__paintSession.board.activeSection === 1 && window.__paintSession.currentPhase === 'play', null, { timeout: 15000 });
+  await page.waitForTimeout(900);
+  const p2 = await S(page, () => { const s = window.__paintSession; return { scale: s.renderer.vp.scale, b: s.renderer.vp.bounds, done: s.getState().sections.done }; });
+  check('v0.8.1 Bölüm geçişi: 2. bölüm açıldı, kamera yine çalışma ölçeğinde, 1. bölüm tamam', p2.scale >= 20 && p2.done[0] && !p2.done[1] && p2.b.x0 > 0, JSON.stringify(p2));
+  // Kullanıcının kendi yakınlaştırması korunur (otomatik yakınlaşma yalnız sığdırma konumunda)
+  await S(page, () => { const s = window.__paintSession, vp = s.renderer.vp; const t = vp.centerOn((vp.bounds.x0 + vp.bounds.x1) / 2, (vp.bounds.y0 + vp.bounds.y1) / 2, 9); Object.assign(vp, { scale: t.scale, tx: t.tx, ty: t.ty }); vp.clamp(); s.renderer.viewMoved(); s.flush(); });
+  const userScale = await S(page, () => window.__paintSession.renderer.vp.scale);
+  await page.waitForTimeout(1200); // kayıt (görünüm dahil) yazılsın; sayfa kapanışındaki kayda güvenme
+  await page.reload();
+  await playReady(page, 20000);
+  await page.waitForTimeout(900);
+  const p3 = await S(page, () => ({ scale: window.__paintSession.renderer.vp.scale, active: window.__paintSession.board.activeSection, painted: window.__paintSession.board.paintedCount }));
+  check('v0.8.1 Yeniden açılışta 2. bölümden devam; kullanıcının yakınlaştırması korunuyor, ilerleme kaybolmuyor', p3.active === 1 && Math.abs(p3.scale - userScale) / userScale < 0.05 && p3.painted > 0, `${userScale.toFixed(1)} → ${p3.scale.toFixed(1)} · ${p3.painted} hücre`);
+
+  // B) Boyama araçları telefonda: 390 px'te ikon + metin, etkin araç belirgin, görünüm denetimleri çakışmıyor
+  await page.goto(`${BASE}/#/boya/n-dostlar-tavsan`);
+  await page.waitForFunction(() => window.__paintSession);
+  await page.waitForTimeout(400);
+  const tools = await page.evaluate(() => {
+    const lbls = [...document.querySelectorAll('.mode-toggle .lbl')].map((e) => e.getBoundingClientRect().width);
+    const on = document.querySelector('.mode-toggle button.on'), off = document.querySelector('.mode-toggle button:not(.on)');
+    const bg = (e) => getComputedStyle(e).backgroundColor;
+    const rect = (e) => e.getBoundingClientRect();
+    const zs = [...document.querySelectorAll('.float-ctrl .icon-btn')].map(rect);
+    const dock = rect(document.querySelector('.palette-dock'));
+    const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    let clash = false;
+    for (let i = 0; i < zs.length; i++) { if (zs[i].bottom > dock.top) clash = true; for (let j = i + 1; j < zs.length; j++) if (overlap(zs[i], zs[j])) clash = true; }
+    const sw = [...document.querySelectorAll('.swatch')].map(rect);
+    return { lbls, distinct: bg(on) !== bg(off), clash, swatchMin: Math.min(...sw.map((r) => Math.min(r.width, r.height))), htmlOverflow: getComputedStyle(document.documentElement).overflow };
+  });
+  check('v0.8.1 Boyama (390 px): Dokun/Boya ikon + metin, etkin araç ayrışıyor, renk hedefleri ≥ 56 px, yakınlaştırma denetimleri çakışmıyor, sayfa kaydırması kapalı', tools.lbls.every((w) => w > 20) && tools.distinct && !tools.clash && tools.swatchMin >= 56 && tools.htmlOverflow === 'hidden', JSON.stringify(tools));
+  await ctx.close();
+}
+{
+  // C) 320 px: etiketler sığmayınca yalnız ikon, düğmeler yine ≥ 44 px
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/#/boya/n-dostlar-tavsan`); await page.waitForFunction(() => window.__paintSession);
+  const n = await page.evaluate(() => ({ lbl: [...document.querySelectorAll('.mode-toggle .lbl')].map((e) => e.getBoundingClientRect().width), btn: [...document.querySelectorAll('.mode-toggle button')].map((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height)), sw: document.documentElement.scrollWidth }));
+  check('v0.8.1 Boyama (320 px): yalnız ikon, düğmeler ≥ 44 px, taşma yok', n.lbl.every((w) => w === 0) && n.btn.every((x) => x >= 44) && n.sw <= 320, JSON.stringify(n));
+  await ctx.close();
+}
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  await page.goto(BASE); await page.waitForSelector('.worlds');
+  // D) Keşfet: arama + tek filtre satırı; durum ve sıralama alt panelde; etkin filtre satırda kaldırılabilir
+  await page.goto(`${BASE}/#/kesfet`); await page.waitForSelector('.library .tcard');
+  const head = await page.evaluate(() => ({ tools: document.querySelector('.lib-tools').getBoundingClientRect().height, rows: document.querySelectorAll('.lib-tools .chips').length, firstSection: document.querySelector('.library .section-head').getBoundingClientRect().top }));
+  check('v0.8.1 Keşfet: arama + tek filtre satırı (filtre alanı ≤ 110 px, ilk kategori ekranın üst yarısında)', head.rows === 1 && head.tools <= 110 && head.firstSection < 260, JSON.stringify(head));
+  await sheetFilter(page, 'Durum', 'Başlanmamış');
+  const activeChip = await page.locator('.lib-row .chip.active-filter').allTextContents();
+  const nNew = await page.locator('.tcard').count();
+  await sheetFilter(page, 'Sırala', 'Ada göre');
+  const firstTitles = await page.locator('.library .section').first().locator('.tcard b').allTextContents();
+  const sorted = [...firstTitles].sort((a, b) => a.localeCompare(b, 'tr'));
+  await page.click('.lib-row .chip.active-filter:has-text("Başlanmamış")');
+  const after = { chips: await page.locator('.lib-row .chip.active-filter').allTextContents(), more: await page.locator('.library .section-head .more').count() };
+  check('v0.8.1 Keşfet: durum ve sıralama alt panelde çalışıyor; etkin filtre satırda görünüyor ve dokununca kalkıyor', activeChip.includes('Başlanmamış') && nNew > 0 && JSON.stringify(firstTitles) === JSON.stringify(sorted) && !after.chips.includes('Başlanmamış') && after.more > 0, `${nNew} başlanmamış · ${firstTitles.slice(0, 3).join(', ')} · sonra ${JSON.stringify(after)}`);
+  await sheetFilter(page, 'Sırala', 'Önerilen');
+
+  // E) Atölye: alt çubuk içeriği kapatmıyor (zorluk listesinin sonuna kadar), klavye açıkken gizleniyor
+  await page.goto(`${BASE}/#/atolye`); await page.waitForSelector('text=Fotoğraf seç');
+  await page.setInputFiles('input[aria-label="Fotoğraf dosyası"]', 'content-src/test-images/chelsea.png');
+  await page.waitForSelector('.crop-box');
+  await page.click('.wizard-foot .btn.primary'); await page.click('.wizard-foot .btn.primary');
+  await page.waitForSelector('.level-list');
+  const lv = await page.evaluate(async () => {
+    window.scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 200));
+    const last = [...document.querySelectorAll('.level')].pop().getBoundingClientRect();
+    const foot = document.querySelector('.wizard-foot').getBoundingClientRect();
+    return { lastBottom: Math.round(last.bottom), footTop: Math.round(foot.top), timesOk: [...document.querySelectorAll('.level .time')].every((e) => e.getBoundingClientRect().width > 0) };
+  });
+  check('v0.8.1 Atölye zorluk: son seçenek alt çubuğun üstünde kalıyor (içerik arkasına girmiyor)', lv.lastBottom <= lv.footTop && lv.timesOk, JSON.stringify(lv));
+  await page.click('.wizard-foot .btn.primary');
+  await page.waitForSelector('#ws-title');
+  await page.focus('#ws-title');
+  await page.waitForTimeout(150);
+  const footWhileTyping = await page.locator('.wizard-foot').count();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(150);
+  check('v0.8.1 Atölye: metin alanı odaktayken (klavye) alt çubuk gizli, sonra geri geliyor', footWhileTyping === 0 && (await page.locator('.wizard-foot').count()) === 1);
   await ctx.close();
 }
 

@@ -18,7 +18,7 @@ import { formatDuration, shareOrDownload, slug } from '../util';
 import { sectionsAvailable } from '../../imaging/profiles';
 import { itemUnlocked, letterReady } from '../../core/personal';
 import { dayKey } from '../../core/journey';
-import { Dialog, Empty, Loading, Sheet } from '../kit';
+import { Bar, Dialog, Empty, Loading, Sheet } from '../kit';
 
 export function Paint({ id }: { id: string }) {
   const meta = templateById(id);
@@ -50,6 +50,9 @@ export function Paint({ id }: { id: string }) {
   return <PaintInner key={`${id}:${gen}`} t={full} onReset={() => setGen((g) => g + 1)} />;
 }
 
+/** Bölüme girişte rahat çalışma ölçeği (hücre başına CSS pikseli): numaralar okunur, parmakla dokunulur. */
+const WORK_MIN = 12, WORK_SCALE = 22;
+
 const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };
 
 function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
@@ -68,6 +71,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
   const [menu, setMenu] = useState(false);
   const [focus, setFocus] = useState(false);
   const [askReset, setAskReset] = useState(false);
+  const [secSheet, setSecSheet] = useState(false);
   const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
@@ -112,6 +116,30 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
     if (st.lastRecognition && session && st.inputMode === 'brush' && t.kind === 'monochrome') setToast({ text: st.lastRecognition, k: Date.now() });
   }, [st.lastRecognition, session, st.painted]);
 
+  // v0.8.1: bölüme girişte (açılış ya da bölüm geçişi) kamera bölümün tamamını sığdırır; büyük eserde bu,
+  // telefonda hücre başına birkaç piksel demektir (numara görünmez, dokunulamaz, ekran gri bir kutu
+  // gibi görünür). Bu durumda seçili rengin bölümdeki ilk hücresine rahat bir çalışma ölçeğinde
+  // yakınlaşılır. Motorun boyama mantığı değişmez; yalnız kameranın ilk konumu.
+  const prevPhase = useRef<string | null>(null);
+  useEffect(() => {
+    const ph = st.sections?.phase ?? null;
+    const was = prevPhase.current;
+    prevPhase.current = ph;
+    if (!session || ph !== 'play' || (was !== 'intro' && was !== 'transition')) return;
+    const r = session.renderer, vp = r.vp, b = session.board;
+    // Kayıtlı bir görünümle (kullanıcının kendi yakınlaştırması) açıldıysa dokunulmaz: yalnız sığdırma konumu
+    const fitS = vp.fitTarget().scale;
+    if (vp.scale >= WORK_MIN || Math.abs(vp.scale - fitS) / fitS > 0.02) return;
+    const sel = r.selected;
+    let target = -1;
+    for (let i = 0; i < b.cells.length && target < 0; i++) if (b.isPaintable(i) && b.cells[i] === sel) target = i;
+    const bd = vp.bounds;
+    const x = target >= 0 ? target % b.w : bd ? (bd.x0 + bd.x1) / 2 : b.w / 2;
+    const y = target >= 0 ? Math.floor(target / b.w) : bd ? (bd.y0 + bd.y1) / 2 : b.h / 2;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    void r.animateTo(vp.centerOn(x, y, WORK_SCALE), reduce ? 0 : 520).then(() => { vp.clamp(); r.viewMoved(); });
+  }, [st.sections?.phase, session]); // eslint-disable-line
+
   useEffect(() => {
     if (!st.justCompleted || !session) return;
     setFocus(false);
@@ -152,7 +180,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
   const leave = () => back(t.miniCategory ? 'mini' : t.kind === 'color' ? 'dunya/color' : 'dunya/monochrome');
 
   const progressText = st.sections && !st.complete
-    ? `Bölüm ${Math.max(1, st.sections.active + 1)}/4 · bölüm %${st.sections.activePct} · genel %${st.totalPct} · ${st.sections.activeLeft.toLocaleString('tr-TR')} hücre`
+    ? `Bölüm ${Math.max(1, st.sections.active + 1)}/4 · %${st.sections.activePct} · ${st.sections.activeLeft.toLocaleString('tr-TR')} hücre kaldı`
     : st.complete ? 'Tamamlandı ♡' : `%${pct} · ${(st.total - st.painted).toLocaleString('tr-TR')} hücre kaldı`;
 
   return (
@@ -163,15 +191,15 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
           <div className="title">
             <b>{title}</b>
             <span>{progressText}</span>
-            {!st.complete && <div className="tbar" aria-hidden><i style={{ width: `${st.sections ? st.totalPct : pct}%` }} /></div>}
+            {!st.complete && <div className="tbar" role="progressbar" aria-label={`Genel ilerleme %${st.sections ? st.totalPct : pct}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={st.sections ? st.totalPct : pct}><i style={{ width: `${st.sections ? st.totalPct : pct}%` }} /></div>}
           </div>
           <div className="actions">
             {st.sections && !st.complete && (
-              <div className="minimap" aria-label={`Bölüm ${st.sections.active + 1} / 4`} title="Bölümler">
+              <button className="minimap" onClick={() => setSecSheet(true)} aria-label={`Bölüm ${st.sections.active + 1} / 4 · bölümleri göster`} title="Bölümler">
                 {[0, 1, 2, 3].map((k) => (
                   <i key={k} className={(st.sections!.done[k] ? 'done' : '') + (k === st.sections!.active ? ' active' : '')}>{st.sections!.done[k] ? '✓' : k + 1}</i>
                 ))}
-              </div>
+              </button>
             )}
             <button className={'icon-btn' + (fav ? ' on' : '')} onClick={() => toggleFavorite(t.id)} aria-label="Favori" aria-pressed={fav}><Icon name="heart" filled={fav} /></button>
             <button className={'icon-btn' + (menu ? ' on' : '')} onClick={() => setMenu(true)} aria-label="Diğer seçenekler" aria-haspopup="dialog"><Icon name="more" /></button>
@@ -186,9 +214,11 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
         {st.sections?.message && <div className="section-banner" key={st.sections.message}>{st.sections.message}</div>}
         {focus && <button className="btn small focus-exit" onClick={() => setFocus(false)}><Icon name="focus" /> Odaktan çık</button>}
         {!focus && (
-          <div className="float-ctrl">
-            <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
-            <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
+          <div className="float-ctrl" role="group" aria-label="Görünüm">
+            <div className="zoom-group">
+              <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
+              <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
+            </div>
             <button className="icon-btn" onClick={() => session?.fit()} aria-label="Sığdır"><Icon name="fit" /></button>
           </div>
         )}
@@ -278,6 +308,23 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
           <button role="menuitem" className="danger" disabled={!session} onClick={() => { setMenu(false); setAskReset(true); }}>
             <Icon name="reset" /><span>Eseri sıfırla<small>Bu eser baştan başlar</small></span>
           </button>
+        </div>
+      </Sheet>
+
+      <Sheet open={secSheet && !!st.sections} onClose={() => setSecSheet(false)} title="Bölümler" label="Bölümler">
+        <p className="muted small">Resim dört bölüme ayrıldı; bölümler sırayla açılır. Bir bölüm bitince kamera kendiliğinden sonrakine geçer. Genel ilerleme %{st.totalPct}.</p>
+        <div className="sec-list">
+          {session?.board.sections && [0, 1, 2, 3].map((k) => {
+            const b = session.board, tot = b.secTotal[k], done = b.secPainted[k];
+            const state = st.sections!.done[k] ? 'Tamamlandı' : k === st.sections!.active ? 'Şu an boyanıyor' : k < st.sections!.active ? '' : 'Sırası gelince açılır';
+            return (
+              <div key={k} className={'sec-row' + (k === st.sections!.active ? ' on' : '') + (st.sections!.done[k] ? ' done' : '')}>
+                <span className="sec-num">{st.sections!.done[k] ? <Icon name="check" /> : k + 1}</span>
+                <span className="lbl"><b>{k + 1}. bölüm</b><small>{state} · %{tot ? Math.floor((done / tot) * 100) : 0}</small></span>
+                <Bar pct={tot ? (done / tot) * 100 : 0} />
+              </div>
+            );
+          })}
         </div>
       </Sheet>
 

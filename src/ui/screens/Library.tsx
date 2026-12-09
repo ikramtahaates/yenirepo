@@ -19,6 +19,9 @@ import { art } from '../art';
 
 export type Scope = 'all' | 'color' | 'monochrome' | 'mini';
 type Status = 'all' | 'new' | 'progress' | 'done' | 'fav';
+type Sort = 'rec' | 'easy' | 'hard' | 'name' | 'recent';
+const STATUS_LABEL: Record<Status, string> = { all: 'Tümü', progress: 'Devam eden', fav: 'Favoriler', new: 'Başlanmamış', done: 'Biten' };
+const SORT_LABEL: Record<Sort, string> = { rec: 'Önerilen', easy: 'Kolaydan zora', hard: 'Zordan kolaya', name: 'Ada göre', recent: 'Son boyanan' };
 const LEVELS: Difficulty[] = ['cok-kolay', 'kolay', 'orta', 'zor', 'uzman', 'usta', 'ekstrem'];
 const RANK = Object.fromEntries(LEVELS.map((l, i) => [l, i])) as Record<string, number>;
 const fold = (s: string) => s.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
@@ -46,6 +49,7 @@ export function Library({ scope: initial, fixed }: { scope: Scope; fixed?: boole
   const [kind, setKind] = useSticky<string>(`lib:${key}:kind`, 'all');
   const [level, setLevel] = useSticky<string>(`lib:${key}:level`, 'all');
   const [q, setQ] = useSticky<string>(`lib:${key}:q`, '');
+  const [sort, setSort] = useSticky<Sort>(`lib:${key}:sort`, 'rec');
   const [sheet, setSheet] = useState(false);
   const isMini = scope === 'mini';
   const list = useMemo(() => allTemplates().filter((t) => inScope(t, scope)), [scope, customVersion]);
@@ -68,9 +72,27 @@ export function Library({ scope: initial, fixed }: { scope: Scope; fixed?: boole
     { id: '_', name: 'Bize Özel' },
   ];
   const groups = groupDefs.map((g) => ({ ...g, items: shown.filter((t) => catOf(t) === g.id) })).filter((g) => g.items.length);
-  for (const g of groups) g.items.sort((a, b) => (RANK[a.difficulty ?? 'orta'] ?? 2) - (RANK[b.difficulty ?? 'orta'] ?? 2));
+  const rank = (t: Template) => RANK[t.difficulty ?? 'orta'] ?? 2;
+  const nameOf = (t: Template) => cardTitle(t, progress.get(t.id), isSealed(t, mysteryIds));
+  const cmp: Record<Sort, (a: Template, b: Template) => number> = {
+    rec: (a, b) => rank(a) - rank(b),
+    easy: (a, b) => rank(a) - rank(b) || a.width * a.height - b.width * b.height,
+    hard: (a, b) => rank(b) - rank(a) || b.width * b.height - a.width * a.height,
+    name: (a, b) => nameOf(a).localeCompare(nameOf(b), 'tr'),
+    recent: (a, b) => (progress.get(b.id)?.updatedAt ?? 0) - (progress.get(a.id)?.updatedAt ?? 0) || rank(a) - rank(b),
+  };
+  for (const g of groups) g.items.sort(cmp[sort]);
   const filtering = status !== 'all' || cat !== 'all' || kind !== 'all' || level !== 'all' || !!q.trim();
-  const sheetCount = (cat !== 'all' ? 1 : 0) + (kind !== 'all' ? 1 : 0) + (level !== 'all' ? 1 : 0);
+  const sheetCount = (status !== 'all' ? 1 : 0) + (sort !== 'rec' ? 1 : 0) + (fixed && !isMini ? 0 : cat !== 'all' ? 1 : 0) + (kind !== 'all' ? 1 : 0) + (level !== 'all' ? 1 : 0);
+  const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? (id === '_' ? 'Bize Özel' : id);
+  // Satırda görünen etkin filtreler (dokununca kaldırılır)
+  const active: [string, () => void][] = [
+    ...(status !== 'all' ? [[STATUS_LABEL[status], () => setStatus('all')] as [string, () => void]] : []),
+    ...(!fixed && cat !== 'all' ? [[catName(cat), () => setCat('all')] as [string, () => void]] : []),
+    ...(kind !== 'all' ? [[kind === 'color' ? 'Renkli' : 'Siyah-beyaz', () => setKind('all')] as [string, () => void]] : []),
+    ...(level !== 'all' ? [[DIFFICULTY_LABEL[level], () => setLevel('all')] as [string, () => void]] : []),
+    ...(sort !== 'rec' ? [[SORT_LABEL[sort], () => setSort('rec')] as [string, () => void]] : []),
+  ];
   // Keşfet ana görünümü: her kategoriden ilk eserler + "Tümü"
   const preview = scope === 'all' && !filtering;
   const done = list.filter((t) => progress.get(t.id)?.completedAt).length;
@@ -79,7 +101,7 @@ export function Library({ scope: initial, fixed }: { scope: Scope; fixed?: boole
     if (t) go('boya/' + encodeURIComponent(t.id));
   };
   const [title, sub] = TITLES[fixed ? initial : 'all'];
-  const reset = () => { setStatus('all'); setCat('all'); setKind('all'); setLevel('all'); setQ(''); };
+  const reset = () => { setStatus('all'); setSort('rec'); setCat('all'); setKind('all'); setLevel('all'); setQ(''); };
 
   return (
     <div className="page library">
@@ -92,14 +114,22 @@ export function Library({ scope: initial, fixed }: { scope: Scope; fixed?: boole
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Eser ara" aria-label="Eser ara" enterKeyHint="search" />
           {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Aramayı temizle"><Icon name="close" /></button> : null}
         </label>
-        {!fixed && (
-          <Chips label="Tür" value={scope} onChange={(v) => { setScope(v); setCat('all'); setKind('all'); setLevel('all'); }}
-            options={[['all', 'Tümü'], ['color', 'Renkli'], ['monochrome', 'Siyah-Beyaz'], ['mini', 'Mini']]} />
-        )}
         <div className="lib-row">
-          <Chips label="Durum" value={status} onChange={setStatus}
-            options={[['all', 'Tümü'], ['progress', 'Devam eden'], ['fav', 'Favoriler'], ['new', 'Başlanmamış'], ['done', 'Biten']]} />
-          <button className={'icon-btn' + (sheetCount ? ' on' : '')} onClick={() => setSheet(true)} aria-label={`Filtreler${sheetCount ? ` (${sheetCount} etkin)` : ''}`}><Icon name="filter" /></button>
+          <div className="chips" role="radiogroup" aria-label={fixed ? 'Kategori' : 'Tür'}>
+            {(fixed
+              ? ([['all', 'Tümü'], ...cats.map((c) => [c.id, c.name]), ...(!isMini && list.some((t) => catOf(t) === '_') ? [['_', 'Bize Özel']] : [])] as [string, string][]).map(([k, l]) => (
+                <button key={k} className={'chip' + (cat === k ? ' on' : '')} role="radio" aria-checked={cat === k} onClick={() => setCat(k)}>{l}</button>
+              ))
+              : ([['all', 'Tümü'], ['color', 'Renkli'], ['monochrome', 'Siyah-Beyaz'], ['mini', 'Mini']] as [Scope, string][]).map(([k, l]) => (
+                <button key={k} className={'chip' + (scope === k ? ' on' : '')} role="radio" aria-checked={scope === k} onClick={() => { setScope(k); setCat('all'); setKind('all'); setLevel('all'); }}>{l}</button>
+              )))}
+            {active.map(([l, clear]) => (
+              <button key={'x' + l} className="chip active-filter" onClick={clear} aria-label={`${l} filtresini kaldır`}>{l}<Icon name="close" /></button>
+            ))}
+          </div>
+          <button className={'icon-btn filter-btn' + (sheetCount ? ' on' : '')} onClick={() => setSheet(true)} aria-label={`Filtreler${sheetCount ? ` (${sheetCount} etkin)` : ''}`}>
+            <Icon name="filter" />{sheetCount ? <span className="count">{sheetCount}</span> : null}
+          </button>
         </div>
       </div>
 
@@ -123,11 +153,21 @@ export function Library({ scope: initial, fixed }: { scope: Scope; fixed?: boole
         );
       })}
 
-      <Sheet open={sheet} onClose={() => setSheet(false)} title="Filtreler">
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Filtrele ve sırala">
+        <div className="sheet-sec">
+          <b>Durum</b>
+          <Chips wrap label="Durum" value={status} onChange={setStatus} options={(['all', 'progress', 'fav', 'new', 'done'] as Status[]).map((k) => [k, STATUS_LABEL[k]] as [Status, string])} />
+        </div>
+        <div className="sheet-sec">
+          <b>Sırala</b>
+          <Chips wrap label="Sırala" value={sort} onChange={setSort} options={(['rec', 'easy', 'hard', 'name', 'recent'] as Sort[]).map((k) => [k, SORT_LABEL[k]] as [Sort, string])} />
+        </div>
+        {!fixed && (
         <div className="sheet-sec">
           <b>Kategori</b>
           <Chips wrap label="Kategori" value={cat} onChange={setCat} options={[['all', 'Tümü'], ...cats.map((c) => [c.id, c.name] as [string, string]), ...(!isMini && list.some((t) => catOf(t) === '_') ? [['_', 'Bize Özel'] as [string, string]] : [])]} />
         </div>
+        )}
         {(isMini || scope === 'all') && (
           <div className="sheet-sec">
             <b>Tür</b>
@@ -141,7 +181,7 @@ export function Library({ scope: initial, fixed }: { scope: Scope; fixed?: boole
           </div>
         )}
         <div className="sheet-actions">
-          <button className="btn soft" onClick={() => { setCat('all'); setKind('all'); setLevel('all'); }}>Temizle</button>
+          <button className="btn soft" onClick={() => { setStatus('all'); setSort('rec'); setCat('all'); setKind('all'); setLevel('all'); }}>Temizle</button>
           <button className="btn primary" onClick={() => setSheet(false)}>{shown.length} eseri göster</button>
         </div>
       </Sheet>

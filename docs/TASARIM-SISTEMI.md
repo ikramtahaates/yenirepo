@@ -82,3 +82,18 @@ sıfırlanır; zarf ve kalpler hiç gösterilmez.
 Bkz. `src/core/preview.ts` ve KARARLAR K-35: tamamlanan → gerçek sonuç; devam eden → soluk taban +
 boyananlar; başlanmamış → gri (renkli, mini, takvim) ya da çizgi (siyah-beyaz koleksiyon); gizemli →
 mühürlü kart.
+
+## v0.8.1 güncellemeleri (Aşama 1)
+- **Boyama araç satırı:** yöntem düğmeleri ikon + kısa metin (360 px ve üstü; daha darda yalnız ikon);
+  etkin yöntem dolu vurgu rengi ve beyaz yazı. Araçlar zeminsiz ikincil düğmeler; palet ile aralarında
+  ince ayırıcı. Renk daireleri 52 px (büyük palette 62 px), seçili renkte vurgu halkası ve kalan sayı.
+- **Görünüm denetimleri:** yakınlaştır/uzaklaştır tek kapsülde, sığdır ayrı; tuvalin sağ alt köşesinde.
+- **Soluklaştırma** (`--dim`): açık temada %42, koyu temada daha açık bir gri %46 (önce %62 / %72). Tuval kâğıdı her iki temada açık olduğundan, koyu temada da soluk hücrelerdeki numaralar okunur.
+- **Keşfet:** arama + tek çip satırı + filtre düğmesi (etkin filtre sayısı rozetli); etkin filtreler
+  kaldırılabilir çip (`.chip.active-filter`).
+- **Atölye alt çubuğu:** düz zemin ve üst gölge; içerik altta 112 px + güvenli alan boşluk bırakır;
+  metin alanı odaktayken gizlenir.
+- **Metin kesilmesi:** eser ve dünya adları iki satıra kadar sarılır.
+- **Bildirim** (`.toast-top`): güncelleme/çevrimdışı bildirimi ortak bileşene taşındı; boyamada üst
+  çubuğun altında.
+

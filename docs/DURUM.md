@@ -1,8 +1,24 @@
 # Proje durumu
 
-**Sürüm:** 0.8.0 — **tasarım onayı bekliyor** (dal `claude/v080-arayuz`, önizleme: https://claude-v080-arayuz.renkli-anlar.pages.dev; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %80
+**Sürüm:** 0.8.1 — **Aşama 1 tamam, onay bekliyor** (dal `claude/v081-kalite`; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %82
 
-Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.6.2`, `claude/surum-v0.7.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`.
+Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.7.0`; v0.8.0 tasarımı `claude/v080-arayuz` (`def5da2`) dalında değişmeden duruyor.
+
+## Yol haritası (iki aşama, K-41)
+- **v0.8.1 Aşama 1 (bu dal):** boyama ergonomisi, bölümlü eserler, Keşfet filtreleri, Atölye mobil uyum,
+  telefon taşma/kesilme, kayıt ve çevrimdışı güvencesi, kritik performans. ✓
+- **v0.8.2 Aşama 2 (onay bekliyor, ayrı dal):** iPad/tablet düzeni (yan palet, sütunlar, yönler),
+  koyu tema tutarlılığı, Yolculuğum grafik ve boş durumları, animasyonlar, tasarım sistemi denetimi,
+  son görsel geçiş, erişilebilirlik ve performans optimizasyonu.
+
+## v0.8.1 bilinen eksikler
+- Gerçek iPhone/iPad'de test edilmedi (CIHAZ-TEST-LISTESI §W).
+- Bölümler tasarım gereği sırayla açılır; kullanıcı bölüm atlayamaz (v0.3.0 kararı; panel yalnız durum gösterir).
+- Bölüme giriş yakınlaşması (0,5 sn) sürerken iki parmakla yakınlaştırma animasyonla çakışabilir
+  (motorun diğer kamera animasyonlarında da böyle; motor değiştirilmedi).
+- iOS Safari sekmesinde kenardan geri kaydırma engellenemez (ana ekran uygulamasında bu hareket yok);
+  ilerleme her durumda kayıtlı.
+- iPad yan palet, koyu tema genel tutarlılığı, Yolculuğum boş grafikleri Aşama 2'ye bırakıldı.
 
 ## v0.8.0 özeti
 Büyük arayüz dönüşümü: merkezi tasarım sistemi, dört sekmeli alt gezinme, yeni ana sayfa, Keşfet
