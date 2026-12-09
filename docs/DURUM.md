@@ -1,6 +1,6 @@
 # Proje durumu
 
-**Sürüm:** 0.6.2 (dal `claude/v062-guncelleme`; yayın dalı `claude/akilli-boyama-motoru` şimdilik 0.6.1) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
+**Sürüm:** 0.6.2 (dal `claude/v062-guncelleme` → `claude/akilli-boyama-motoru`, Cloudflare test yayını) · **Tarih:** 2026-12-08 · **Genel ilerleme:** ≈ %70
 
 Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0`, `claude/surum-v0.6.0`, `claude/surum-v0.6.1` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
 (etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
