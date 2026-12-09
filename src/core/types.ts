@@ -165,6 +165,10 @@ export interface Settings {
   penWidth: number;
   /** Monokrom tamamlanmış görüntü: gerçek semboller veya gri önizleme. */
   monoPreview: 'symbols' | 'gray';
+  /** v0.8.0: bitmiş renkler paletten gizlensin (yalnız görünüm; motor değişmez). */
+  hideDoneColors: boolean;
+  /** v0.8.0: büyük palet daireleri (çok renkli eserlerde ve tablette rahat seçim). */
+  bigPalette: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -183,6 +187,8 @@ export const DEFAULT_SETTINGS: Settings = {
   keepHandInk: true,
   penWidth: 1,
   monoPreview: 'symbols',
+  hideDoneColors: false,
+  bigPalette: false,
 };
 
 export const AUTO_FILL_LEVELS: { value: number; label: string; hint: string }[] = [

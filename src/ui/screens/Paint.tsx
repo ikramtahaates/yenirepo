@@ -1,12 +1,16 @@
+/**
+ * v0.8.0 boyama ekranı. Motor (PaintSession, Board, Renderer, giriş denetimi) değişmedi; yalnız görsel
+ * katman yenilendi: ince üst çubuk (geri, ad, ilerleme, favori, ⋯), olabildiğince büyük tuval, altta
+ * büyük dokunma hedefli palet ve sık araçlar; seyrek seçenekler ⋯ alt panelinde. İsteğe bağlı odak modu.
+ */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
 import { ensureTemplate, loadedTemplate, templateById } from '../../content/registry';
 import type { Template } from '../../core/types';
 import { PaintSession, type SessionState } from '../../engine/PaintSession';
 import { deleteProgress, getProgress, requestPersistence } from '../../storage/db';
 import { Icon } from '../components/Icon';
 import { SymbolGlyph } from '../components/SymbolGlyph';
-import { displayTitle } from '../components/Thumb';
+import { cardTitle, cleanTitle, isSealed } from '../components/Thumb';
 import { Celebration } from '../components/Celebration';
 import { back, go } from '../router';
 import { useApp } from '../store';
@@ -14,15 +18,16 @@ import { formatDuration, shareOrDownload, slug } from '../util';
 import { sectionsAvailable } from '../../imaging/profiles';
 import { itemUnlocked, letterReady } from '../../core/personal';
 import { dayKey } from '../../core/journey';
+import { Dialog, Empty, Loading, Sheet } from '../kit';
 
 export function Paint({ id }: { id: string }) {
   const meta = templateById(id);
-  // Yüklü koleksiyon eseri: hücresiz üst bilgi değil, bellekteki tam şablon (v0.6.0 düzeltmesi)
+  // Yüklü koleksiyon eseri: hücresiz üst bilgi değil, bellekteki tam şablon
   const [full, setFull] = useState<Template | null>((meta && loadedTemplate(meta)) ?? null);
   const [err, setErr] = useState('');
   /** Eser sıfırlanınca boyama ekranı sıfırdan kurulur (eski oturum kaydetmeden kapanmıştır). */
   const [gen, setGen] = useState(0);
-  // v0.7.0: sırayla açılan kişisel koleksiyonda henüz sırası gelmeyen eser açılmaz
+  // Sırayla açılan kişisel koleksiyonda henüz sırası gelmeyen eser açılmaz
   const { pdata, progress: allProgress } = useApp();
   const seqLock = useMemo(() => {
     const done = (tid: string) => !!allProgress.get(tid)?.completedAt;
@@ -36,11 +41,11 @@ export function Paint({ id }: { id: string }) {
     return () => { alive = false; };
   }, [id]); // eslint-disable-line
   if (!meta || err) return (
-    <div className="page"><div className="empty"><p>{err ? 'Bu boyama yüklenemedi. İnternete bağlanıp bir kez açınca çevrimdışı da çalışır.' : 'Bu boyama bulunamadı.'}</p><button className="btn" onClick={() => go('')}>Ana sayfa</button></div></div>
+    <div className="page"><Empty icon="image" title={err ? 'Bu boyama yüklenemedi' : 'Bu boyama bulunamadı'} text={err ? 'İnternete bağlanıp bir kez açınca çevrimdışı da çalışır.' : undefined} action={<button className="btn soft" onClick={() => go('')}>Ana sayfa</button>} /></div>
   );
-  if (!full || full.id !== id) return <div className="page"><div className="empty"><p className="muted">Hazırlanıyor…</p></div></div>;
+  if (!full || full.id !== id) return <div className="page"><Loading text="Hazırlanıyor…" /></div>;
   if (seqLock) return (
-    <div className="page"><div className="empty"><Icon name="lock" /><p>Bu eser “{seqLock}” koleksiyonunda sırayla açılıyor; önceki eser bitince açılacak.</p><button className="btn" onClick={() => back('surprizler')}>Geri</button></div></div>
+    <div className="page"><Empty icon="lock" title="Sırası henüz gelmedi" text={`Bu eser “${seqLock}” koleksiyonunda sırayla açılıyor; önceki eser bitince açılacak.`} action={<button className="btn soft" onClick={() => back('surprizler')}>Geri</button>} /></div>
   );
   return <PaintInner key={`${id}:${gen}`} t={full} onReset={() => setGen((g) => g + 1)} />;
 }
@@ -48,7 +53,7 @@ export function Paint({ id }: { id: string }) {
 const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };
 
 function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
-  const { settings, setSettings, refreshProgress, toggleFavorite, favorites, pdata, progress } = useApp();
+  const { settings, setSettings, refreshProgress, toggleFavorite, favorites, pdata, progress, mysteryIds } = useApp();
   // Bu eserin tamamlanmasıyla açılan (henüz okunmamış) mektup
   const newLetter = pdata.letters.find((l) => !pdata.log.letters[l.id] && (l.unlock.templateId === t.id || (l.unlock.collectionId && pdata.collections.find((c) => c.id === l.unlock.collectionId)?.items.includes(t.id)))
     && letterReady(l, { today: dayKey(), isDone: (x) => x === t.id || !!progress.get(x)?.completedAt, collections: pdata.collections }));
@@ -61,6 +66,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
   const [askMode, setAskMode] = useState(false);
   const [mode, setMode] = useState<null | { sections: boolean }>(null);
   const [menu, setMenu] = useState(false);
+  const [focus, setFocus] = useState(false);
   const [askReset, setAskReset] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -77,7 +83,8 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
       const el = wrap.current;
       s.renderer.resize(el.clientWidth, el.clientHeight, true);
       s.restoreView();
-      ro = new ResizeObserver(() => s?.renderer.resize(el.clientWidth, el.clientHeight));
+      // Ekran geçişinde (ör. sonraki ekran yüklenirken) alan geçici olarak 0 boyuta düşebilir: yok sayılır
+      ro = new ResizeObserver(() => { if (el.clientWidth > 0 && el.clientHeight > 0) s?.renderer.resize(el.clientWidth, el.clientHeight); });
       ro.observe(el);
       setSession(s);
     });
@@ -107,13 +114,15 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
 
   useEffect(() => {
     if (!st.justCompleted || !session) return;
+    setFocus(false);
     session.exportPng().then((b) => setFinalUrl(URL.createObjectURL(b)));
   }, [st.justCompleted, session]);
 
   const pct = Math.floor((st.painted / Math.max(1, st.total)) * 100);
-  const progressLike = st.complete ? { completedAt: 1 } : { mystery: st.mystery };
-  const title = displayTitle(t, progressLike as never);
+  const sealed = isSealed(t, mysteryIds);
+  const title = st.complete ? cleanTitle(t.title, t.custom ? 'Bize Özel Bir Anı' : 'Adsız eser') : cardTitle(t, undefined, sealed);
   const isMono = t.kind === 'monochrome';
+  const fav = favorites.includes(t.id);
 
   // Fırça kalınlığı: ince / orta / kalın (renkli: hücre oranı; monokrom: mürekkep çarpanı)
   const BRUSH = isMono ? [0.7, 1, 1.4] : [0.28, 0.42, 0.62];
@@ -138,85 +147,64 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
 
   const download = async () => {
     if (!session) return;
-    await shareOrDownload(await session.exportPng(), `${slug(t.title)}.png`);
+    await shareOrDownload(await session.exportPng(), `${slug(cleanTitle(t.title, 'boyama'))}.png`);
   };
+  const leave = () => back(t.miniCategory ? 'mini' : t.kind === 'color' ? 'dunya/color' : 'dunya/monochrome');
+
+  const progressText = st.sections && !st.complete
+    ? `Bölüm ${Math.max(1, st.sections.active + 1)}/4 · bölüm %${st.sections.activePct} · genel %${st.totalPct} · ${st.sections.activeLeft.toLocaleString('tr-TR')} hücre`
+    : st.complete ? 'Tamamlandı ♡' : `%${pct} · ${(st.total - st.painted).toLocaleString('tr-TR')} hücre kaldı`;
 
   return (
-    <div className={'paint side-' + settings.paletteSide}>
-      <div className="paint-top">
-        <button className="icon-btn" onClick={() => back(t.kind === 'color' ? 'dunya/color' : 'dunya/monochrome')} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title">
-          <b>{title}</b>
-          {st.sections && !st.complete ? (
-            <span>Bölüm {Math.max(1, st.sections.active + 1)}/4 · bölüm %{st.sections.activePct} · genel %{st.totalPct} · {st.sections.activeLeft} hücre</span>
-          ) : (
-            <span>{st.complete ? 'Tamamlandı ♡' : `%${pct} · ${st.total - st.painted} hücre kaldı`}</span>
-          )}
-        </div>
-        <div className="actions">
-          {st.sections && !st.complete && (
-            <div className="minimap" aria-label={`Bölüm ${st.sections.active + 1} / 4`} title="Bölümler">
-              {[0, 1, 2, 3].map((k) => (
-                <i key={k} className={(st.sections!.done[k] ? 'done' : '') + (k === st.sections!.active ? ' active' : '')}>{st.sections!.done[k] ? '✓' : k + 1}</i>
-              ))}
-            </div>
-          )}
-          {!st.complete ? (
-            <>
-              <button className={'icon-btn' + (st.mystery ? '' : ' on')} onClick={() => session?.toggleMystery()} aria-label={st.mystery ? 'Gizemli mod açık' : 'Normal mod'} title={st.mystery ? 'Gizemli mod: resim gizli' : 'Normal mod: soluk önizleme'}>
-                <Icon name={st.mystery ? 'eyeOff' : 'eye'} />
-              </button>
-            </>
-          ) : (
-            <>
-              <button className={'icon-btn' + (favorites.includes(t.id) ? ' on' : '')} onClick={() => toggleFavorite(t.id)} aria-label="Favori"><Icon name="heart" filled={favorites.includes(t.id)} /></button>
-              <button className="icon-btn" onClick={download} aria-label="PNG indir"><Icon name="download" /></button>
-            </>
-          )}
-          <button className={'icon-btn' + (menu ? ' on' : '')} onClick={() => setMenu(!menu)} aria-label="Diğer seçenekler" aria-haspopup="menu" aria-expanded={menu}><Icon name="more" /></button>
-          {menu && createPortal(
-            <>
-              <div className="menu-scrim" onClick={() => setMenu(false)} />
-              <div className="menu" role="menu">
-                <button role="menuitem" className="danger" disabled={!session} onClick={() => { setMenu(false); setAskReset(true); }}>
-                  <Icon name="reset" className="" /> Eseri sıfırla
-                </button>
+    <div className={'paint side-' + settings.paletteSide + (focus ? ' focus' : '')}>
+      {!focus && (
+        <div className="paint-top">
+          <button className="icon-btn" onClick={leave} aria-label="Geri"><Icon name="back" /></button>
+          <div className="title">
+            <b>{title}</b>
+            <span>{progressText}</span>
+            {!st.complete && <div className="tbar" aria-hidden><i style={{ width: `${st.sections ? st.totalPct : pct}%` }} /></div>}
+          </div>
+          <div className="actions">
+            {st.sections && !st.complete && (
+              <div className="minimap" aria-label={`Bölüm ${st.sections.active + 1} / 4`} title="Bölümler">
+                {[0, 1, 2, 3].map((k) => (
+                  <i key={k} className={(st.sections!.done[k] ? 'done' : '') + (k === st.sections!.active ? ' active' : '')}>{st.sections!.done[k] ? '✓' : k + 1}</i>
+                ))}
               </div>
-            </>,
-            document.body,
-          )}
+            )}
+            <button className={'icon-btn' + (fav ? ' on' : '')} onClick={() => toggleFavorite(t.id)} aria-label="Favori" aria-pressed={fav}><Icon name="heart" filled={fav} /></button>
+            <button className={'icon-btn' + (menu ? ' on' : '')} onClick={() => setMenu(true)} aria-label="Diğer seçenekler" aria-haspopup="dialog"><Icon name="more" /></button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="canvas-wrap" ref={wrap}>
         <canvas ref={canvas} aria-label="Boyama alanı" className={st.panMode ? 'pan-mode' : ''} />
         {st.panMode && <div className="pan-hint">Kaydırma modu · tek parmakla resmi taşı</div>}
         {toast && <div className="toast" key={toast.k}>{toast.text}</div>}
         {st.sections?.message && <div className="section-banner" key={st.sections.message}>{st.sections.message}</div>}
-        <div className="float-ctrl">
-          {!st.complete && (
-            <button className={'icon-btn' + (st.panMode ? ' on' : '')} onClick={() => session?.setPanMode(!st.panMode)}
-              aria-label={st.panMode ? 'Kaydırma modu açık: tek parmakla resmi taşı' : 'Kaydırma modu'} aria-pressed={st.panMode} title="Kaydırma modu (el)">
-              <Icon name="hand" />
-            </button>
-          )}
-          <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
-          <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
-          <button className="icon-btn" onClick={() => session?.fit()} aria-label="Sığdır"><Icon name="fit" /></button>
-        </div>
+        {focus && <button className="btn small focus-exit" onClick={() => setFocus(false)}><Icon name="focus" /> Odaktan çık</button>}
+        {!focus && (
+          <div className="float-ctrl">
+            <button className="icon-btn" onClick={() => session?.zoom(1.5)} aria-label="Yakınlaştır"><Icon name="plus" /></button>
+            <button className="icon-btn" onClick={() => session?.zoom(1 / 1.5)} aria-label="Uzaklaştır"><Icon name="minus" /></button>
+            <button className="icon-btn" onClick={() => session?.fit()} aria-label="Sığdır"><Icon name="fit" /></button>
+          </div>
+        )}
       </div>
 
       {!st.complete && (
         <div className={'palette-dock side-' + settings.paletteSide}>
           <div className="palette-tools">
             <div className="segmented mode-toggle" role="radiogroup" aria-label="Boyama yöntemi">
-              <button className={st.inputMode === 'tap' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'tap'}
+              <button className={st.inputMode === 'tap' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'tap'} aria-label="Dokun"
                 onClick={() => { session?.setInputMode('tap'); setSettings({ inputMode: 'tap' }); }}>
-                <Icon name="tap" className="" /> Dokun
+                <Icon name="tap" /><span className="lbl">Dokun</span>
               </button>
-              <button className={st.inputMode === 'brush' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'brush'}
+              <button className={st.inputMode === 'brush' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'brush'} aria-label={isMono ? 'Çiz' : 'Boya'}
                 onClick={() => { session?.setInputMode('brush'); setSettings({ inputMode: 'brush' }); }}>
-                <Icon name="pen" className="" /> {isMono ? 'Çiz' : 'Boya'}
+                <Icon name="brush" /><span className="lbl">{isMono ? 'Çiz' : 'Boya'}</span>
               </button>
             </div>
             <div className="tool-btns">
@@ -225,25 +213,29 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
                   <span className="brush-dot" style={{ width: brushDot, height: brushDot }} />
                 </button>
               )}
-              <button className="icon-btn small side-btn" onClick={cycleSide} aria-label="Paleti taşı" title="Paleti kenara taşı"><Icon name="gallery" /></button>
-              <button className="icon-btn small" onClick={() => session?.hint()} aria-label="İpucu"><Icon name="bulb" /></button>
               <button className="icon-btn small" onClick={() => session?.undo()} disabled={!st.canUndo} aria-label="Geri al"><Icon name="undo" /></button>
+              <button className={'icon-btn small' + (st.panMode ? ' on' : '')} onClick={() => session?.setPanMode(!st.panMode)}
+                aria-label={st.panMode ? 'Kaydırma modu açık: tek parmakla resmi taşı' : 'Kaydırma modu'} aria-pressed={st.panMode} title="Kaydırma modu (el)">
+                <Icon name="hand" />
+              </button>
+              <button className="icon-btn small side-btn" onClick={cycleSide} aria-label="Paleti taşı" title="Paleti kenara taşı"><Icon name="sidebar" /></button>
             </div>
           </div>
-          <div className="palette" role="listbox" aria-label="Palet">
+          <div className={'palette' + (settings.bigPalette ? ' big' : '')} role="listbox" aria-label="Palet">
             {t.palette.map((entry, i) => {
               // Bölümlü modda yalnızca etkin bölümde kullanılan renk/semboller; numaralar global
               if (st.paletteVisible.length && !st.paletteVisible[i]) return null;
               const left = st.remainingInView[i] ?? st.remaining[i] ?? 0;
+              if (settings.hideDoneColors && left === 0 && i !== st.selected) return null;
               const cls = 'swatch' + (isMono ? ' mono' : '') + (i === st.selected ? ' sel' : '') + (left === 0 ? ' done' : '');
               return (
-                <button key={i} className={cls} onClick={() => session?.select(i)} role="option" aria-selected={i === st.selected} aria-label={`${isMono ? i : i + 1} numara, ${left} kaldı`}>
+                <button key={i} className={cls} onClick={() => session?.select(i)} role="option" aria-selected={i === st.selected} aria-label={`${isMono ? i : i + 1} numara, ${left ? `${left} kaldı` : 'tamamlandı'}`}>
                   {isMono && t.kind === 'monochrome' ? (
                     <span className="dot"><SymbolGlyph system={t.symbolSet} id={(entry as { symbol: string }).symbol} /><span className="num">{i}</span></span>
                   ) : (
                     <span className="dot" style={{ background: (entry as { hex: string }).hex, color: textOn((entry as { hex: string }).hex) }}>{i + 1}</span>
                   )}
-                  <span className="left">{left || '✓'}</span>
+                  <span className="left">{left ? left.toLocaleString('tr-TR') : ''}</span>
                 </button>
               );
             })}
@@ -251,60 +243,92 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
         </div>
       )}
 
-      {askReset && (
-        <div className="overlay" onClick={() => !resetting && setAskReset(false)}>
-          <div className="modal" role="alertdialog" aria-labelledby="reset-title" onClick={(e) => e.stopPropagation()}>
-            <h2 id="reset-title">Eseri sıfırla</h2>
-            <p className="muted"><b>{title}</b> baştan başlayacak. Bu işlem geri alınamaz.</p>
-            <ul className="reset-list">
-              <li><b>Silinecek:</b> boyanan {st.painted.toLocaleString('tr-TR')} hücre{st.partialCells ? `, yarım boyanmış ${st.partialCells} hücre` : ''}{isMono ? ', el çizimleri' : ''}{st.sections ? ', bölüm ilerlemesi' : ''}, boyama süresi ve son görünüm{st.complete ? '; tamamlanmış hâli galeriden kalkar' : ''}.</li>
-              <li><b>Korunacak:</b> eserin kendisi, favorin, ayarların ve diğer eserlerdeki ilerleme.</li>
-            </ul>
-            <div className="row">
-              <button className="btn soft" disabled={resetting} onClick={() => setAskReset(false)}>Vazgeç</button>
-              <button className="btn danger-solid" disabled={resetting} onClick={resetWork}>{resetting ? 'Sıfırlanıyor…' : 'Sıfırla'}</button>
-            </div>
-          </div>
+      <Sheet open={menu} onClose={() => setMenu(false)} title={title} label="Boyama seçenekleri">
+        <div className="menu-list" role="menu">
+          {!st.complete && (
+            <button role="menuitem" aria-label="İpucu" onClick={() => { setMenu(false); session?.hint(); }}>
+              <Icon name="bulb" /><span>İpucu<small>Kalan bir hücreyi göster</small></span>
+            </button>
+          )}
+          {!st.complete && (
+            <button role="menuitem" aria-label={st.mystery ? 'Gizemli mod açık' : 'Normal mod'} onClick={() => session?.toggleMystery()}>
+              <Icon name={st.mystery ? 'eyeOff' : 'eye'} /><span>{st.mystery ? 'Soluk önizlemeyi göster' : 'Önizlemeyi gizle'}<small>{st.mystery ? 'Gizemli mod açık: resim boyadıkça belirir' : 'Boyanacak hücrelerde soluk renkler görünür'}</small></span>
+            </button>
+          )}
+          {!st.complete && (
+            <button role="menuitem" onClick={() => { setMenu(false); setFocus(true); }}>
+              <Icon name="focus" /><span>Odak modu<small>Üst çubuk gizlenir; palet ve geri al kalır</small></span>
+            </button>
+          )}
+          {!st.complete && (
+            <button role="menuitemcheckbox" aria-checked={settings.hideDoneColors} onClick={() => setSettings({ hideDoneColors: !settings.hideDoneColors })}>
+              <Icon name="check" /><span>{settings.hideDoneColors ? 'Biten renkleri göster' : 'Biten renkleri gizle'}<small>Paletten tamamlanan renkler kalkar</small></span>
+            </button>
+          )}
+          {!st.complete && (
+            <button role="menuitemcheckbox" aria-checked={settings.bigPalette} onClick={() => setSettings({ bigPalette: !settings.bigPalette })}>
+              <Icon name="palette" /><span>{settings.bigPalette ? 'Normal palet' : 'Büyük palet'}<small>Renk dairelerinin boyutu</small></span>
+            </button>
+          )}
+          {st.complete && (
+            <button role="menuitem" onClick={() => { setMenu(false); void download(); }}>
+              <Icon name="download" /><span>PNG kaydet<small>Fotoğraflara kaydet ya da paylaş</small></span>
+            </button>
+          )}
+          <button role="menuitem" className="danger" disabled={!session} onClick={() => { setMenu(false); setAskReset(true); }}>
+            <Icon name="reset" /><span>Eseri sıfırla<small>Bu eser baştan başlar</small></span>
+          </button>
         </div>
+      </Sheet>
+
+      {askReset && (
+        <Dialog role="alertdialog" labelledBy="reset-title" onClose={() => !resetting && setAskReset(false)}>
+          <h2 id="reset-title">Eseri sıfırla</h2>
+          <p className="muted"><b>{title}</b> baştan başlayacak. Bu işlem geri alınamaz.</p>
+          <ul className="reset-list">
+            <li><b>Silinecek:</b> boyanan {st.painted.toLocaleString('tr-TR')} hücre{st.partialCells ? `, yarım boyanmış ${st.partialCells} hücre` : ''}{isMono ? ', el çizimleri' : ''}{st.sections ? ', bölüm ilerlemesi' : ''}, boyama süresi ve son görünüm{st.complete ? '; tamamlanmış hâli albümden kalkar' : ''}.</li>
+            <li><b>Korunacak:</b> eserin kendisi, favorin, ayarların ve diğer eserlerdeki ilerleme.</li>
+          </ul>
+          <div className="row">
+            <button className="btn soft" disabled={resetting} onClick={() => setAskReset(false)}>Vazgeç</button>
+            <button className="btn danger-solid" disabled={resetting} onClick={resetWork}>{resetting ? 'Sıfırlanıyor…' : 'Sıfırla'}</button>
+          </div>
+        </Dialog>
       )}
 
       {askMode && (
-        <div className="overlay">
-          <div className="modal">
-            <h2>Nasıl boyamak istersin?</h2>
-            <p className="muted">Bu büyük bir resim ({t.width}×{t.height} = {(t.width * t.height).toLocaleString('tr-TR')} hücre).</p>
-            <div className="choice-list">
-              <button className="choice on" onClick={() => { setAskMode(false); setMode({ sections: true }); }}>
-                <span className="mini4"><i /><i /><i /><i /></span>
-                <span><b>Bölüm Bölüm Boya</b><small>Önerilen · resim dört parçaya ayrılır; sırayla tamamlarsın</small></span>
-              </button>
-              <button className="choice" onClick={() => { setAskMode(false); setMode({ sections: false }); }}>
-                <span className="mini1" />
-                <span><b>Tüm Resmi Boya</b><small>Bütün resim tek seferde açık</small></span>
-              </button>
-            </div>
+        <Dialog>
+          <h2>Nasıl boyamak istersin?</h2>
+          <p className="muted">Bu büyük bir resim. Dört parçaya bölünürse her parça kısa bir oturumda biter.</p>
+          <div className="choice-list">
+            <button className="choice on" onClick={() => { setAskMode(false); setMode({ sections: true }); }}>
+              <span className="mini4"><i /><i /><i /><i /></span>
+              <span><b>Bölüm Bölüm Boya</b><small>Önerilen · resim dört parçaya ayrılır; sırayla tamamlarsın</small></span>
+            </button>
+            <button className="choice" onClick={() => { setAskMode(false); setMode({ sections: false }); }}>
+              <span className="mini1" />
+              <span><b>Tüm Resmi Boya</b><small>Bütün resim tek seferde açık</small></span>
+            </button>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {st.justCompleted && session && (
         <>
           {settings.celebrations && <Celebration />}
-          <div className="overlay" onClick={() => session.ackCompletion()}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <h2>{t.title}</h2>
-              <p className="muted tiny">Tamamlandı · {formatDuration(session.seconds)}</p>
-              {finalUrl && <img className="final" src={finalUrl} alt={t.title} />}
-              {t.revealMessage && <div className="note">{t.revealMessage}</div>}
-              <div className="row">
-                <button className="btn" onClick={download}><Icon name="download" /> PNG kaydet</button>
-                <button className="btn soft" onClick={() => toggleFavorite(t.id)}><Icon name="heart" filled={favorites.includes(t.id)} /> Favori</button>
-                <button className="btn primary" onClick={() => session.ackCompletion()}>Seyret</button>
-              </div>
-              {newLetter && <p style={{ marginTop: 12 }}><button className="btn soft" onClick={() => go('mektup/' + encodeURIComponent(newLetter.id))}><Icon name="letter" /> Bir mektup açıldı · Oku</button></p>}
-              {t.twinId && <p className="tiny muted" style={{ marginTop: 14 }}>Bu resmin {t.kind === 'color' ? 'siyah-beyaz sembol' : 'renkli piksel'} versiyonu da var. <a href={`#/boya/${t.twinId}`}>Onu da boya →</a></p>}
+          <Dialog onClose={() => session.ackCompletion()}>
+            <h2>{title}</h2>
+            <p className="muted tiny">Tamamlandı · {formatDuration(session.seconds)}</p>
+            {finalUrl && <img className="final" src={finalUrl} alt={title} />}
+            {t.revealMessage && <div className="note">{t.revealMessage}</div>}
+            {newLetter && <button className="btn soft block" style={{ marginTop: 6 }} onClick={() => go('mektup/' + encodeURIComponent(newLetter.id))}><Icon name="letter" /> Bir mektup açıldı · Oku</button>}
+            <div className="row">
+              <button className="btn soft" onClick={download}><Icon name="download" /> PNG kaydet</button>
+              <button className="btn soft" onClick={() => toggleFavorite(t.id)}><Icon name="heart" filled={fav} /> Favori</button>
             </div>
-          </div>
+            <div className="stack"><button className="btn primary block" onClick={() => session.ackCompletion()}>Seyret</button></div>
+            {t.twinId && <p className="tiny muted" style={{ marginTop: 14 }}>Bu resmin {t.kind === 'color' ? 'siyah-beyaz sembol' : 'renkli piksel'} versiyonu da var. <a href={`#/boya/${t.twinId}`}>Onu da boya →</a></p>}
+          </Dialog>
         </>
       )}
     </div>

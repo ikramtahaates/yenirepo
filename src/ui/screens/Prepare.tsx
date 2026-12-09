@@ -11,7 +11,8 @@ import type { Template } from '../../core/types';
 import { deleteLetter, deletePersonalCollection, deleteSpecialDay, saveLetter, savePersonalCollection, saveSpecialDay } from '../../storage/db';
 import { createPack } from '../../storage/pack';
 import { Icon } from '../components/Icon';
-import { back } from '../router';
+import { cleanTitle } from '../components/Thumb';
+import { TopBar } from '../kit';
 import { useApp } from '../store';
 import { downloadBlob, slug } from '../util';
 
@@ -36,7 +37,7 @@ function TemplateSelect({ value, onChange, label, id }: { value?: string; onChan
       <label htmlFor={id}>{label}</label>
       <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
         <option value="">—</option>
-        {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.items.map((t: Template) => <option key={t.id} value={t.id}>{t.title}{t.kind === 'monochrome' ? ' (siyah-beyaz)' : ''}</option>)}</optgroup>)}
+        {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.items.map((t: Template) => <option key={t.id} value={t.id}>{cleanTitle(t.title)}{t.kind === 'monochrome' ? ' (siyah-beyaz)' : ''}</option>)}</optgroup>)}
       </select>
     </div>
   );
@@ -46,10 +47,7 @@ export function Prepare() {
   const [tab, setTab] = useState<Tab>('koleksiyon');
   return (
     <div className="page prepare">
-      <div className="topbar">
-        <button className="icon-btn" onClick={() => back('surprizler')} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title"><h1>Hazırla</h1><div className="sub">Koleksiyon, mektup, özel gün ve hediye paketi</div></div>
-      </div>
+      <TopBar title="Hazırla" sub="Hazırlayan için: koleksiyon, mektup, özel gün, paket" backTo="surprizler" />
       <div className="segmented scroll" role="tablist">
         {([['koleksiyon', 'Koleksiyonlar'], ['mektup', 'Mektuplar'], ['gun', 'Özel günler'], ['paket', 'Hediye paketi']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>
@@ -287,7 +285,7 @@ function GiftPack() {
       <p className="muted tiny">Paket yalnız bu cihazda hazırlanır ve dosya olarak indirilir; hiçbir sunucuya yüklenmez. Dosyayı mesajla gönderebilirsin.</p>
       <h3>1 · Eserleri seç</h3>
       <div className="card list">
-        {customs.map((t) => <label className="item check" key={t.id}><input type="checkbox" checked={on('t:' + t.id)} onChange={() => toggle('t:' + t.id)} /> {t.title}</label>)}
+        {customs.map((t) => <label className="item check" key={t.id}><input type="checkbox" checked={on('t:' + t.id)} onChange={() => toggle('t:' + t.id)} /> {cleanTitle(t.title)}</label>)}
         {!customs.length && <div className="item"><span className="muted tiny">Henüz kişisel boyama yok — Atölye'de fotoğraflarından oluşturabilirsin. Koleksiyonlara Mini Dünya eserleri de eklenebilir.</span></div>}
       </div>
       <h3>2 · Koleksiyonlar</h3>

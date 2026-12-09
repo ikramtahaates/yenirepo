@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>Renkli Anlar</title>
     <meta name="description" content="Sana özel, reklamsız, çevrimdışı çalışan sayılarla boyama." />
-    <meta name="theme-color" content="#f8f3ee" />
+    <meta name="theme-color" content="#fdf6f9" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
     <!-- iOS ana ekran uygulaması -->
@@ -17,8 +17,8 @@
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
     <style>
       /* Açılış ekranı: JS yüklenmeden görünür, iOS standalone'da beyaz flaşı önler */
-      html, body { background: #f8f3ee; }
-      @media (prefers-color-scheme: dark) { html, body { background: #1b1720; } }
+      html, body { background: #fdf6f9; }
+      @media (prefers-color-scheme: dark) { html, body { background: #19141e; } }
       #splash { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; background: inherit; transition: opacity .45s ease, visibility .45s; }
       #splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
       #splash svg { width: 84px; height: 84px; animation: breathe 1.6s ease-in-out infinite; }
@@ -27,7 +27,7 @@
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#f6dbe7"/><g transform="translate(12 14)"><rect x="4" y="0" width="8" height="8" rx="2" fill="#e45c86"/><rect x="28" y="0" width="8" height="8" rx="2" fill="#e45c86"/><rect x="0" y="8" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="8" y="8" width="8" height="8" rx="2" fill="#b893f0"/><rect x="16" y="8" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="24" y="8" width="8" height="8" rx="2" fill="#b893f0"/><rect x="32" y="8" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="4" y="16" width="8" height="8" rx="2" fill="#ffcf6e"/><rect x="12" y="16" width="8" height="8" rx="2" fill="#ff9fb8"/><rect x="20" y="16" width="8" height="8" rx="2" fill="#7fd1e8"/><rect x="28" y="16" width="8" height="8" rx="2" fill="#ffcf6e"/><rect x="10" y="24" width="8" height="8" rx="2" fill="#e45c86"/><rect x="22" y="24" width="8" height="8" rx="2" fill="#e45c86"/><rect x="16" y="30" width="8" height="6" rx="2" fill="#e45c86"/></g></svg>
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbeaf2"/><stop offset="1" stop-color="#eddaf3"/></linearGradient></defs><rect id="bg" width="64" height="64" rx="16" fill="url(#g)"/><g id="heart" shape-rendering="crispEdges"><rect x="17" y="14" width="6" height="6" fill="#e07a9f"/><rect x="23" y="14" width="6" height="6" fill="#e07a9f"/><rect x="35" y="14" width="6" height="6" fill="#e07a9f"/><rect x="41" y="14" width="6" height="6" fill="#e07a9f"/><rect x="11" y="20" width="6" height="6" fill="#e07a9f"/><rect x="17" y="20" width="6" height="6" fill="#fdeef4"/><rect x="23" y="20" width="6" height="6" fill="#f4adc4"/><rect x="29" y="20" width="6" height="6" fill="#e07a9f"/><rect x="35" y="20" width="6" height="6" fill="#f4adc4"/><rect x="41" y="20" width="6" height="6" fill="#f4adc4"/><rect x="47" y="20" width="6" height="6" fill="#e07a9f"/><rect x="11" y="26" width="6" height="6" fill="#e07a9f"/><rect x="17" y="26" width="6" height="6" fill="#f4adc4"/><rect x="23" y="26" width="6" height="6" fill="#f4adc4"/><rect x="29" y="26" width="6" height="6" fill="#f4adc4"/><rect x="35" y="26" width="6" height="6" fill="#f4adc4"/><rect x="41" y="26" width="6" height="6" fill="#f4adc4"/><rect x="47" y="26" width="6" height="6" fill="#e07a9f"/><rect x="17" y="32" width="6" height="6" fill="#e07a9f"/><rect x="23" y="32" width="6" height="6" fill="#f4adc4"/><rect x="29" y="32" width="6" height="6" fill="#f4adc4"/><rect x="35" y="32" width="6" height="6" fill="#f4adc4"/><rect x="41" y="32" width="6" height="6" fill="#e07a9f"/><rect x="23" y="38" width="6" height="6" fill="#e07a9f"/><rect x="29" y="38" width="6" height="6" fill="#f4adc4"/><rect x="35" y="38" width="6" height="6" fill="#e07a9f"/><rect x="29" y="44" width="6" height="6" fill="#e07a9f"/></g></svg>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

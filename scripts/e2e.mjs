@@ -9,6 +9,11 @@ import { mkdirSync, readFileSync } from 'node:fs';
 
 const CATALOG = JSON.parse(readFileSync('src/content/generated/catalog.json', 'utf8'));
 const CATALOG_TITLES = new Set(CATALOG.map((t) => t.title));
+// v0.8.0: gerçek sürpriz eserler — her kategori ve türün en büyük eseri (src/content/surprise.ts ile aynı kural)
+const SURPRISE = (() => { const best = new Map(); for (const t of CATALOG) { const k = `${t.category}|${t.kind}`, b = best.get(k); if (!b || t.width * t.height > b.width * b.height || (t.width * t.height === b.width * b.height && t.id < b.id)) best.set(k, t); } return new Set([...best.values()].map((t) => t.id)); })();
+const SURPRISE_TITLES = new Set(CATALOG.filter((t) => SURPRISE.has(t.id)).map((t) => t.title));
+const sheetFilter = async (page, label, value) => { await page.click('button[aria-label^="Filtreler"]'); await page.click(`.sheet [aria-label="${label}"] .chip:text-is("${value}")`); await page.click('.sheet .sheet-actions .btn.primary'); await page.waitForTimeout(150); };
+const chip = (page, label, text) => page.click(`[aria-label="${label}"] .chip:has-text("${text}")`);
 const LEGACY = JSON.parse(readFileSync('src/content/generated/templates.json', 'utf8'));
 const TAKVIM = JSON.parse(readFileSync('src/content/generated/takvim.json', 'utf8'));
 const MINI = JSON.parse(readFileSync('src/content/generated/mini.json', 'utf8'));
@@ -20,6 +25,30 @@ const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok, info }); console.log(`${ok ? '✅' : '❌'} ${name}${info ? ' — ' + info : ''}`); };
 
 const browser = await chromium.launch();
+
+// v0.8.0 Atölye sihirbazı: fotoğraf → kadraj → tür → zorluk → önizleme; "Gelişmiş ayarlar" açılır
+const KIND_TEXT = { both: 'İkisi birden', color: 'Renkli', mono: 'Siyah-beyaz' };
+async function workshop(page, file, { which = 'both', aspect, level = 'Zor', method, open = true } = {}) {
+  await page.goto(`${BASE}/#/atolye`);
+  await page.waitForSelector('text=Fotoğraf seç');
+  await page.setInputFiles('input[aria-label="Fotoğraf dosyası"]', file);
+  await page.waitForSelector('.crop-box');
+  if (aspect) await page.click(`.edit-tools .chip:has-text("${aspect}")`);
+  await page.click('.wizard-foot .btn.primary');
+  await page.click(`.kind-card:has-text("${KIND_TEXT[which]}")`);
+  await page.click('.wizard-foot .btn.primary');
+  if (level) await page.click(`.level:has(b:text-is("${level}"))`);
+  await page.click('.wizard-foot .btn.primary');
+  await page.waitForSelector('.wizard-body[data-results]');
+  if (open) await page.click('summary:has-text("Gelişmiş ayarlar")');
+  if (method) { await page.click(`.adv .segmented button:has-text("${method}")`); await page.waitForTimeout(700); }
+}
+/** Önizleme hazır: istenen türler üretildi, iş sürmüyor. */
+const wsDone = (page, which = 'both', timeout = 120000) => page.waitForFunction((w) => {
+  const b = document.querySelector('.wizard-body[data-results]');
+  return b && !b.dataset.busy && b.dataset.results === (w === 'both' ? 'color,mono' : w === 'color' ? 'color' : 'mono');
+}, which, { timeout });
+const wsBusy = (page) => page.waitForSelector('.wizard-body[data-busy]', { timeout: 10000 });
 
 async function newCtx(device, extra = {}) {
   const ctx = await browser.newContext({ ...device, ...extra });
@@ -69,8 +98,10 @@ async function tap(cdp, p) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/iphone-renkli-dunya.png` });
   check('Renkli dünyada 50 boyama (v0.4.0 koleksiyonu dahil)', (await page.locator('.tcard').count()) === 50, String(await page.locator('.tcard').count()));
-  check('Başlıklar sürprizi bozmuyor (eski 6 eser "Gizemli Resim", yeni eserler gizemli adlarıyla)', (await page.locator('.tcard b', { hasText: 'Gizemli Resim' }).count()) === 6
-    && (await page.locator('.tcard b').allTextContents()).every((x) => !CATALOG_TITLES.has(x)));
+  const sealedTitles = await page.locator('.tcard.sealed b').allTextContents();
+  const allTitles = await page.locator('.tcard b').allTextContents();
+  check('v0.8.0 Yalnız gerçek sürprizler mühürlü (5 renkli), adları gizli; diğerleri gri önizleme ve gerçek adıyla', sealedTitles.length === 5 && sealedTitles.every((x) => !CATALOG_TITLES.has(x))
+    && allTitles.every((x) => !SURPRISE_TITLES.has(x)) && allTitles.includes('Palmiyeler Arasında') && (await page.locator('.tcard:not(.sealed) .thumb img').count()) === 45, `${sealedTitles.length} mühürlü`);
 
   // Açılıştan HEMEN sonra dokunma (v0.2.0'da açılış ekranı ~0,5 sn dokunuşları yutuyordu)
   {
@@ -202,6 +233,7 @@ async function tap(cdp, p) {
   check('El modu kapanınca tek parmak yine boyuyor', !(await state(page)).panMode);
 
   // İpucu
+  await page.click('button[aria-label="Diğer seçenekler"]');
   await page.click('[aria-label="İpucu"]');
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${SHOTS}/iphone-boyama-ipucu.png` });
@@ -354,7 +386,7 @@ async function tap(cdp, p) {
   await page.screenshot({ path: `${SHOTS}/ipad-kalem-cizim-sonuc.png` });
 
   // Dokun moduna dön, tüm resmi tamamla ve sembol görünümünü kaydet
-  await page.click('.segmented button:has-text("Dokun")');
+  await page.click('.mode-toggle [aria-label="Dokun"]');
   await S(page, () => { const s = window.__paintSession, b = s.board; b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.cells[i] !== 255) b.tryPaint(i, b.cells[i]); b.endStroke(); });
   await page.waitForSelector('.modal');
   await page.waitForTimeout(1500);
@@ -383,15 +415,13 @@ async function tap(cdp, p) {
 // ---------------------------------------------------------------------------
 {
   const { ctx, page } = await newCtx(devices['Pixel 7']);
-  await page.goto(`${BASE}/#/atolye`);
-  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.click('.segmented button:has-text("Klasik")'); // v0.3.2: varsayılan Doğal Piksel; bu test v0.3.0 (Klasik) motorunu doğrular
-  await page.setInputFiles('input[type=file]', 'content-src/raster/balonlar.png');
-  // v0.3.0: dönüştürme worker'da; ilerleme bitene ve iki önizleme oluşana kadar bekle
-  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 60000 });
+  // v0.3.2: varsayılan Doğal Piksel; bu test v0.3.0 (Klasik) motorunu doğrular
+  await workshop(page, 'content-src/raster/balonlar.png', { method: 'Klasik' });
+  // v0.3.0: dönüştürme worker'da; renkli ve monokrom şablon oluşana kadar bekle
+  await wsDone(page, 'both', 60000);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/android-atolye.png`, fullPage: true });
-  check('Atölye: fotoğraftan iki şablon üretiyor', (await page.locator('.preview-box canvas').count()) === 2);
+  check('Atölye: fotoğraftan iki şablon üretiyor (renkli + siyah-beyaz)', (await page.locator('.wizard-body').getAttribute('data-results')) === 'color,mono' && (await page.locator('.preview-box canvas').count()) >= 1);
   await page.click('text=Bu cihaza kaydet');
   await page.waitForSelector('text=Bu cihaza kaydedildi');
   await page.goto(`${BASE}/#/surprizler`);
@@ -665,18 +695,14 @@ async function tap(cdp, p) {
   const idbGet = (store, key) => page.evaluate(async ([store, key]) => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction(store).objectStore(store).get(key); q.onsuccess = () => ok(q.result); }); }, [store, key]);
 
   // Atölye: 3:4, Ekstrem, 96 renk, renkli + monokrom
-  await page.goto(`${BASE}/#/atolye`);
-  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.click('.segmented button:has-text("Klasik")');
-  await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
-  await page.click('.segmented button:has-text("3:4")');
-  await page.click('.chip:has-text("Ekstrem")');
+  await workshop(page, 'content-src/test-images/astronaut.png', { aspect: '3:4', level: 'Ekstrem', method: 'Klasik' });
+  await wsDone(page, 'both');
   // Dönüştürme sürerken ana iş parçacığının en uzun kare aralığı ölçülür (donma yok mu?)
   await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
   await setRange('Renk sayısı', 96);
   const t0 = Date.now();
-  await page.waitForSelector('.progress-card', { timeout: 10000 });
-  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 120000 });
+  await wsBusy(page);
+  await wsDone(page, 'both');
   const convMs = Date.now() - t0;
   const uiLatency = Math.round(await page.evaluate(() => { window.__stopGap = true; return window.__gap; }));
   const statsTxt = (await page.locator('.stats').allInnerTexts()).join(' | ');
@@ -691,7 +717,8 @@ async function tap(cdp, p) {
   await page.click('.progress-card button:has-text("İptal")');
   check('Dönüştürme iptal edilebiliyor', await page.locator('text=İptal edildi.').count() === 1);
   await setRange('Renk sayısı', 96);
-  await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= 2, null, { timeout: 120000 });
+  await wsBusy(page);
+  await wsDone(page, 'both');
   await page.click('text=Bu cihaza kaydet');
   await page.waitForSelector('text=Bu cihaza kaydedildi');
   const ids = await page.evaluate(async () => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction('custom').objectStore('custom').getAllKeys(); q.onsuccess = () => ok(q.result); }); });
@@ -841,53 +868,43 @@ async function tap(cdp, p) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v));
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }, [label, v]);
-  const done = (n = 3) => page.waitForFunction((n) => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= n, n, { timeout: 90000 });
   const statsTxt = async () => (await page.locator('.stats').allInnerTexts()).join(' | ');
-  const tplSig = () => page.evaluate(() => { const boxes = [...document.querySelectorAll('.preview-box canvas')]; const c = boxes[2] ?? boxes[0]; return c.toDataURL().slice(-200); });
+  const tplSig = () => page.evaluate(() => document.querySelector('.wizard-body > .section .preview-box canvas').toDataURL().slice(-200));
 
-  await page.goto(`${BASE}/#/atolye`);
-  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.click('.segmented button:has-text("Sanatsal — deneysel")');
-  check('v0.3.1 Sanatsal motor (deneysel) seçilebiliyor', await page.locator('.segmented button.on:has-text("Sanatsal — deneysel")').count() === 1);
+  await workshop(page, 'content-src/test-images/sentetik-gozluk-sakal.png', { aspect: '3:4', method: 'Sanatsal — deneysel' });
+  check('v0.3.1 Sanatsal motor (deneysel) Gelişmiş ayarlarda seçilebiliyor', await page.locator('.segmented button.on:has-text("Sanatsal — deneysel")').count() === 1);
   check('Beş illüstrasyon tarzı sunuluyor', await page.locator('.profile-grid .profile').count() === 5);
   check('Üç öncelikli boyut sunuluyor (60×80 · 90×120 · 150×200)', await page.locator('.chip:has-text("60×80")').count() === 1 && await page.locator('.chip:has-text("90×120")').count() === 1 && await page.locator('.chip:has-text("150×200")').count() === 1);
   await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
-  await page.setInputFiles('input[type=file]', 'content-src/test-images/sentetik-gozluk-sakal.png');
-  await page.click('.segmented button:has-text("3:4")');
   const t0 = Date.now();
-  await page.waitForSelector('.progress-card', { timeout: 10000 });
-  await done(4);
+  await wsDone(page, 'both');
   const ms = Date.now() - t0;
   const gap = Math.round(await page.evaluate(() => { window.__stopGap = true; return window.__gap; }));
   const st = await statsTxt();
   check('İllüstrasyon + şablon (renkli ve monokrom) üretiliyor: 90×120 = 10.800 hücre', st.includes('90×120') && st.includes('10.800'), `${ms} ms (iki şablon, emülasyon)`);
-  check('Orijinal, sadeleştirilmiş illüstrasyon ve boyama şablonu ayrı önizleniyor', await page.locator('text=1 · Orijinal fotoğraf').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 1 && await page.locator('text=3 · Boyama şablonu').count() === 1);
+  await page.click('.wizard-body .segmented button:has-text("Fotoğraf")');
+  const photoView = await page.locator('text=1 · Orijinal fotoğraf').count();
+  await page.click('.wizard-body .segmented button:has-text("Boyama")');
+  check('Orijinal, sadeleştirilmiş illüstrasyon ve boyama şablonu ayrı önizleniyor', photoView === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 1 && await page.locator('text=3 · Boyama şablonu').count() === 1);
   check('İllüstrasyon dönüşümünde arayüz donmuyor (en uzun kare aralığı < 300 ms)', gap < 300, `${gap} ms`);
   const nCol = +(st.match(/(\d+) renk/) || [0, 99])[1];
   check('Renk sayısı hedefte (20 + çizgi ≤ 21)', nCol <= 21 && nCol >= 8, `${nCol} renk`);
   await page.screenshot({ path: `${SHOTS}/v031-atolye-iphone.png`, fullPage: true });
-  const colorCard = page.locator('.card', { has: page.locator('b', { hasText: 'Renkli Dünya' }) });
-  await colorCard.locator('.segmented button', { hasText: /^İllüstrasyon$/ }).click();
-  check('Yalnızca illüstrasyon görünümü', await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 1 && await page.locator('text=1 · Orijinal fotoğraf').count() === 0);
-  await colorCard.locator('.segmented button', { hasText: /^Şablon$/ }).click();
-  check('Yalnızca şablon görünümü', await page.locator('text=3 · Boyama şablonu').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 0);
-  await colorCard.locator('.segmented button', { hasText: /^Üçü$/ }).click();
-  // Monokrom: illüstrasyon kaynağı görülebiliyor
-  const monoCard = page.locator('.card', { has: page.locator('b', { hasText: 'Siyah Beyaz Dünya' }) });
-  await monoCard.locator('.segmented button', { hasText: /^İllüstrasyon$/ }).click();
-  check('Monokrom motoru illüstrasyonu kaynak olarak kullanıyor (önizlenebilir)', await page.locator('text=Kaynak: sadeleştirilmiş illüstrasyon').count() === 1);
-  await monoCard.locator('.segmented button', { hasText: /^Uzak görünüm$/ }).click();
+  // Siyah-beyaz önizleme de illüstrasyonu kaynak alır (illüstrasyon önizlemesi Gelişmiş ayarlarda)
+  await page.click('.compare-toggle button:has-text("Siyah-beyaz")');
+  check('Monokrom motoru illüstrasyonu kaynak olarak kullanıyor (önizlenebilir)', await page.locator('text=Tamamlanınca, uzaktan').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 1);
+  await page.click('.compare-toggle button:has-text("Renkli")');
 
   // Tarz değişimi sonucu değiştirir
   const sig0 = await tplSig();
   await page.click('.profile:has-text("Retro Piksel Sanatı")');
-  await page.waitForSelector('.progress-card', { timeout: 10000 });
-  await done(4);
+  await wsBusy(page);
+  await wsDone(page, 'both');
   check('Tarz değişince şablon değişiyor (Animasyon → Retro)', (await tplSig()) !== sig0);
   // Öncelikli boyut 60×80 / 14 renk
   await page.click('.chip:has-text("60×80")');
-  await page.waitForSelector('.progress-card', { timeout: 10000 });
-  await done(4);
+  await wsBusy(page);
+  await wsDone(page, 'both');
   const st2 = await statsTxt();
   const n2 = +(st2.match(/(\d+) renk/) || [0, 99])[1];
   check('60×80 · 12–16 renk hedefi', st2.includes('60×80') && n2 <= 15, `${n2} renk`);
@@ -897,6 +914,10 @@ async function tap(cdp, p) {
   await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.res-grid canvas').length === 3, null, { timeout: 120000 });
   const lbl = (await page.locator('.res-grid').innerText());
   check('Yöntem karşılaştırması: illüstrasyon · doğrudan aynı boyut · doğrudan 120.000 hücre', lbl.includes('İllüstrasyon') && lbl.includes('Doğrudan, aynı boyut') && lbl.includes('120.000'));
+  // Karşılaştırma bitti; önizlemeyi yeniden üret (kaydet öncesi sonuçlar hazır olsun)
+  await page.click('.chip:has-text("60×80")');
+  await page.waitForTimeout(500);
+  await wsDone(page, 'both');
 
   // Kaydet ve boya
   await page.click('text=Bu cihaza kaydet');
@@ -934,22 +955,18 @@ async function tap(cdp, p) {
 {
   const { ctx, page } = await newCtx(devices['iPhone 13']);
   const cdp = await ctx.newCDPSession(page);
-  const done = (n = 2) => page.waitForFunction((n) => !document.querySelector('.progress-card') && document.querySelectorAll('.preview-box canvas').length >= n, n, { timeout: 90000 });
   const statsTxt = async () => (await page.locator('.stats').allInnerTexts()).join(' | ');
-  await page.goto(`${BASE}/#/atolye`);
-  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  check('v0.3.2 Atölye: üç motor; varsayılan Doğal Piksel', await page.locator('.segmented button.on:has-text("Doğal Piksel — önerilen")').count() === 1
-    && await page.locator('.segmented button:has-text("Klasik")').count() === 1 && await page.locator('.segmented button:has-text("Sanatsal — deneysel")').count() === 1);
   await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
-  await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
-  await page.click('.segmented button:has-text("3:4")');
   const t0 = Date.now();
-  await done(2);
+  await workshop(page, 'content-src/test-images/astronaut.png', { aspect: '3:4' });
+  check('v0.3.2 Atölye: üç motor (Gelişmiş ayarlarda); varsayılan Doğal Piksel', await page.locator('.segmented button.on:has-text("Doğal Piksel — önerilen")').count() === 1
+    && await page.locator('.segmented button:has-text("Klasik")').count() === 1 && await page.locator('.segmented button:has-text("Sanatsal — deneysel")').count() === 1);
+  await wsDone(page, 'both');
   const ms = Date.now() - t0;
   const gap = Math.round(await page.evaluate(() => { window.__stopGap = true; return window.__gap; }));
   const st = await statsTxt();
   const nCol = +(st.match(/(\d+) renk/) || [0, 99])[1];
-  check('Doğal Piksel: 90×120 = 10.800 hücre, en fazla 32 renk', st.includes('90×120') && st.includes('10.800') && nCol <= 32 && nCol >= 20, `${nCol} renk · ${ms} ms (renkli + monokrom, emülasyon) · en uzun kare aralığı ${gap} ms`);
+  check('Doğal Piksel: 90×120 = 10.800 hücre, en fazla 32 renk', st.includes('90×120') && st.includes('10.800') && nCol <= 32 && nCol >= 20, `${nCol} renk · ${ms} ms (sihirbaz + renkli + monokrom, emülasyon) · en uzun kare aralığı ${gap} ms`);
   // ImageMagick referansıyla aynı sonuç (tarayıcıda, kullanıcı akışı içinde)
   const saved0 = async () => page.evaluate(async () => { const r = indexedDB.open('renkli-anlar'); const db = await new Promise((ok) => (r.onsuccess = () => ok(r.result))); return new Promise((ok) => { const q = db.transaction('custom').objectStore('custom').getAll(); q.onsuccess = () => ok(q.result); }); });
   await page.click('text=Bu cihaza kaydet');
@@ -975,11 +992,9 @@ async function tap(cdp, p) {
     check('Tarayıcıda üretilen şablon ImageMagick referansıyla hücre hücre aynı', same === 10800, `${same}/10800`);
   }
   // Motorlar karşılaştırması
-  await page.goto(`${BASE}/#/atolye`); await page.reload();
-  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.setInputFiles('input[type=file]', 'content-src/test-images/astronaut.png');
-  await page.click('.segmented button:has-text("3:4")');
-  await done(2);
+  await page.goto(`${BASE}/#/`); await page.reload();
+  await workshop(page, 'content-src/test-images/astronaut.png', { aspect: '3:4' });
+  await wsDone(page, 'both');
   await page.click('button:has-text("Motorlar")');
   await page.waitForFunction(() => !document.querySelector('.progress-card') && document.querySelectorAll('.res-grid canvas').length === 3, null, { timeout: 120000 });
   const lbl = await page.locator('.res-grid').innerText();
@@ -988,15 +1003,13 @@ async function tap(cdp, p) {
   // Hafif temizlik ayarı
   await page.click('.segmented button:has-text("Hafif")');
   await page.waitForTimeout(1200); // Doğal Piksel çok hızlı: ilerleme kartı görünmeden bitebilir
-  await done(2);
+  await wsDone(page, 'both');
   check('Tekil hücre temizliği seçeneği (Kapalı / Hafif) çalışıyor', await page.locator('.segmented button.on:has-text("Hafif")').count() === 1);
   // Hazır illüstrasyon + Sanatsal → yeniden illüstrasyon yok
-  await page.goto(`${BASE}/#/atolye`); await page.reload();
-  await page.waitForSelector('text=Fotoğraf veya illüstrasyon seç');
-  await page.click('.segmented button:has-text("Sanatsal — deneysel")');
-  await page.setInputFiles('input[type=file]', 'content-src/test-images/anime-portre.png');
-  await done(2);
-  check('Hazır illüstrasyon Sanatsal motorda yeniden illüstrasyona dönüştürülmüyor (uyarı + Doğal Piksel)', await page.locator('text=yeniden illüstrasyona dönüştürülmez').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 0);
+  await page.goto(`${BASE}/#/`); await page.reload();
+  await workshop(page, 'content-src/test-images/anime-portre.png', { method: 'Sanatsal — deneysel' });
+  await wsDone(page, 'both');
+  check('Hazır illüstrasyon Sanatsal motorda yeniden illüstrasyona dönüştürülmüyor (uyarı + Doğal Piksel)', await page.locator('text=zaten illüstrasyon gibi görünüyor').count() === 1 && await page.locator('text=2 · Sadeleştirilmiş illüstrasyon').count() === 0);
   // Kaydedilen Doğal Piksel şablonunu boya
   await page.goto(`${BASE}/#/boya/${c.id}`);
   // Atölye'de "Bölüm Bölüm" kaydedildi: giriş animasyonu bitip oyun başlayınca boyanır
@@ -1032,25 +1045,25 @@ async function tap(cdp, p) {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/v040-renkli-dunya.png` });
   check('v0.4.0 Dünya ekranı hücre verisi indirmeden açılıyor (önizlemeler hafif)', lazyReq.length === 0, `${lazyReq.length} istek`);
-  check('v0.4.0 Durum filtreleri: Tümü / Başlanmamış / Devam eden / Biten / Favoriler',
-    (await page.locator('.segmented button').allTextContents()).join('|') === 'Tümü|Başlanmamış|Devam eden|Biten|Favoriler');
+  check('v0.4.0 Durum filtreleri (tek satır çip): Tümü / Devam eden / Favoriler / Başlanmamış / Biten',
+    (await page.locator('[aria-label="Durum"] .chip').allTextContents()).join('|') === 'Tümü|Devam eden|Favoriler|Başlanmamış|Biten');
   const titles = await page.locator('.tcard b').allTextContents();
-  check('v0.4.0 Başlanmamış eserlerde gerçek ad görünmüyor', titles.every((x) => !CATALOG_TITLES.has(x)) && titles.includes('Turuncu Ufuk'));
+  check('v0.8.0 Başlanmamış normal eserler gerçek adıyla, sürprizler gizemli adıyla', titles.every((x) => !SURPRISE_TITLES.has(x)) && titles.includes('Palmiyeler Arasında'));
 
-  await page.selectOption('select[aria-label="Kategori"]', 'romantik');
-  check('v0.4.0 Kategori filtresi (Romantik Anlar: 10 renkli)', (await page.locator('.tcard').count()) === 10);
-  await page.selectOption('select[aria-label="Zorluk"]', 'zor');
+  await sheetFilter(page, 'Kategori', 'Romantik Anlar');
+  check('v0.4.0 Kategori filtresi (alt panel; Romantik Anlar: 10 renkli)', (await page.locator('.tcard').count()) === 10);
+  await sheetFilter(page, 'Zorluk', 'Zor');
   const romZor = CATALOG.filter((t) => t.kind === 'color' && t.category === 'romantik' && t.difficulty === 'zor').length;
   check('v0.4.0 Kategori + zorluk filtresi birlikte', (await page.locator('.tcard').count()) === romZor, `${romZor} eser`);
-  await page.selectOption('select[aria-label="Kategori"]', 'all');
-  await page.selectOption('select[aria-label="Zorluk"]', 'ekstrem');
+  await sheetFilter(page, 'Kategori', 'Tümü');
+  await sheetFilter(page, 'Zorluk', 'Ekstrem');
   check('v0.4.0 Zorluk filtresi (Ekstrem: 2 renkli)', (await page.locator('.tcard').count()) === 2);
-  await page.selectOption('select[aria-label="Zorluk"]', 'all');
+  await sheetFilter(page, 'Zorluk', 'Tümü');
 
-  // Rastgele gizem
-  await page.click('button[aria-label="Rastgele gizemli eser"]');
+  // Rastgele eser
+  await page.click('button[aria-label="Rastgele eser"]');
   await page.waitForTimeout(300);
-  check('v0.4.0 Rastgele gizemli eser açılıyor', /#\/boya\//.test(page.url()), page.url().split('#')[1]);
+  check('v0.4.0 Rastgele eser açılıyor', /#\/boya\//.test(page.url()), page.url().split('#')[1]);
 
   // Koleksiyon eseri gerektiğinde yüklenir ve boyanır
   await page.goto(`${BASE}/#/boya/k-c-2936496`);
@@ -1081,9 +1094,9 @@ async function tap(cdp, p) {
 
   await page.goto(`${BASE}/#/dunya/color`);
   await page.waitForSelector('.tcard');
-  await page.click('.segmented button:has-text("Devam eden")');
-  check('v0.4.0 "Devam eden" filtresi: başlanan eser gizemli adıyla görünüyor', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Turuncu Ufuk');
-  await page.click('.segmented button:has-text("Başlanmamış")');
+  await chip(page, 'Durum', 'Devam eden');
+  check('v0.4.0 "Devam eden" filtresi: başlanan eser (normal eser: gerçek adıyla, ilerleme çizgisiyle)', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Palmiyeler Arasında' && (await page.locator('.tcard .bar').count()) === 1);
+  await chip(page, 'Durum', 'Başlanmamış');
   check('v0.4.0 "Başlanmamış" filtresi', (await page.locator('.tcard').count()) === 49);
 
   // Küçük bir siyah-beyaz koleksiyon eserini bitir: gerçek ad yalnız tamamlanınca açılır; favoriye ekle
@@ -1108,11 +1121,11 @@ async function tap(cdp, p) {
   await page.waitForTimeout(400);
   await page.goto(`${BASE}/#/dunya/monochrome`);
   await page.waitForSelector('.tcard');
-  await page.click('.segmented button:has-text("Biten")');
+  await chip(page, 'Durum', 'Biten');
   check('v0.4.0 "Biten" filtresi: gerçek adıyla görünüyor', (await page.locator('.tcard').count()) === 1 && (await page.locator('.tcard b').first().textContent()) === 'Ay Altında Kara Kedi');
-  await page.click('.segmented button:has-text("Favoriler")');
+  await chip(page, 'Durum', 'Favoriler');
   check('v0.4.0 Favoriler filtresi', (await page.locator('.tcard').count()) === 1);
-  await page.click('.segmented button:has-text("Tümü")');
+  await chip(page, 'Durum', 'Tümü');
 
   // Çevrimdışı: hiç açılmamış eserler önbellekten açılıyor
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -1176,7 +1189,7 @@ async function openWork(page, id, w) {
 }
 async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.click('button[aria-label="Diğer seçenekler"]');
-  await page.click('.menu button:has-text("Eseri sıfırla")');
+  await page.click('.sheet .menu-list button:has-text("Eseri sıfırla")');
   await page.waitForSelector('.modal h2:has-text("Eseri sıfırla")');
   const text = await page.locator('.modal').innerText();
   if (cancelFirst) {
@@ -1275,16 +1288,17 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.waitForTimeout(900);
   check('v0.5.0 Hazırlık: eser tamamlandı', !!(await progOf(page, 'k-m-2497739'))?.completedAt);
   const ctxt = await resetWorkUI(page);
-  check('v0.5.0 Tamamlanmış eser sıfırlandı (onay galeriden kalkacağını söylüyor)', /galeriden kalkar/.test(ctxt) && !(await progOf(page, 'k-m-2497739')) && (await state(page)).painted === 0 && !(await state(page)).complete);
+  check('v0.5.0 Tamamlanmış eser sıfırlandı (onay albümden kalkacağını söylüyor)', /albümden kalkar/.test(ctxt) && !(await progOf(page, 'k-m-2497739')) && (await state(page)).painted === 0 && !(await state(page)).complete);
   check('v0.5.0 Eser sıfırlanınca favori korunuyor', (await idb(page)).fav.includes('k-m-2497739'));
   await page.goto(`${BASE}/#/dunya/monochrome`);
   await page.waitForSelector('.tcard');
-  await page.click('.segmented button:has-text("Biten")');
+  await chip(page, 'Durum', 'Biten');
   const doneAfter = await page.locator('.tcard').count();
-  await page.click('.segmented button:has-text("Favoriler")');
+  await chip(page, 'Durum', 'Favoriler');
   const favTitle = await page.locator('.tcard b').first().textContent(), rec = await progOf(page, 'k-m-2497739');
-  // Ekrandan çıkınca yeni (boş) oturum 0 hücrelik kayıt bırakabilir: resim yine gizli kalır
-  check('v0.5.0 Sıfırlanan eser "Biten"den çıktı, gizemli adına döndü, hücresi boyalı değil', doneAfter === 0 && favTitle === 'Mor Gece' && (!rec || (rec.paintedCount === 0 && !rec.completedAt)), `biten=${doneAfter} ad=${favTitle} kayıt=${rec?.paintedCount}`);
+  const favDone = await page.locator('.tcard .badge').count();
+  // Ekrandan çıkınca yeni (boş) oturum 0 hücrelik kayıt bırakabilir. v0.8.0: normal eser başlanmamış hâline (çizgi önizleme, gerçek ad) döner
+  check('v0.5.0 Sıfırlanan eser "Biten"den çıktı, başlanmamış hâline döndü, hücresi boyalı değil', doneAfter === 0 && favTitle === 'Ay Altında Kara Kedi' && favDone === 0 && (!rec || (rec.paintedCount === 0 && !rec.completedAt)), `biten=${doneAfter} ad=${favTitle} kayıt=${rec?.paintedCount}`);
   await page.goto(`${BASE}/#/galeri`);
   await page.waitForTimeout(600);
   check('v0.5.0 Galeride sıfırlanan eser yok', (await page.locator('.tcard b', { hasText: 'Ay Altında Kara Kedi' }).count()) === 0);
@@ -1331,8 +1345,8 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
 
   await page.goto(`${BASE}/#/ayarlar`);
   await page.waitForSelector('text=Uygulamayı sıfırla');
-  const lastGroup = await page.evaluate(() => [...document.querySelectorAll('.section-head h2')].pop()?.textContent);
-  check('v0.5.0 "Uygulamayı sıfırla" Ayarlar\'ın en altında', lastGroup === 'Sıfırlama');
+  const lastGroup = await page.evaluate(() => [...document.querySelectorAll('.group-title')].pop()?.textContent);
+  check('v0.5.0 "Uygulamayı sıfırla" Ayarlar\'ın en altında (ayrı "Verileri sıfırla" bölümü)', lastGroup === 'Verileri sıfırla');
   await page.click('.btn.danger:has-text("Sıfırla")');
   await page.waitForSelector('.modal h2:has-text("Uygulamayı sıfırla")');
   await page.waitForTimeout(400);
@@ -1374,7 +1388,7 @@ async function resetWorkUI(page, { cancelFirst = false } = {}) {
   await page.goto(`${BASE}/#/dunya/color`);
   await page.waitForSelector('.tcard');
   const allCards = await page.locator('.tcard').count();
-  await page.click('.segmented button:has-text("Başlanmamış")');
+  await chip(page, 'Durum', 'Başlanmamış');
   check('v0.5.0 Yerleşik eserler duruyor, hepsi başlanmamış (renkli 50)', allCards === 50 && (await page.locator('.tcard').count()) === 50);
   await page.goto(`${BASE}/#/dunya/monochrome`);
   await page.waitForSelector('.tcard');
@@ -1436,7 +1450,9 @@ async function finishWork(page, cdp) {
   await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
   await page.waitForSelector('.modal', { timeout: 5000 });
 }
-const statOf = (page, label) => page.evaluate((label) => { const s = [...document.querySelectorAll('.stat')].find((x) => x.textContent.includes(label)); return s ? Number(s.querySelector('b').textContent.replace(/\D/g, '')) : NaN; }, label);
+const statOf = (page, label) => page.evaluate((label) => { const s = [...document.querySelectorAll('.stat, .journey-hero > div')].find((x) => x.textContent.includes(label)); return s ? Number(s.querySelector('b').textContent.replace(/\D/g, '')) : NaN; }, label);
+/** v0.8.0 Yolculuğum bölümleri: Genel / Rozetler / İlerleme */
+const jTab = async (page, name) => { await page.click(`[aria-label="Yolculuğum bölümleri"] button:has-text("${name}")`); await page.waitForTimeout(150); };
 const dayParity = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000) % 2; };
 const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
 
@@ -1447,7 +1463,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await page.clock.setFixedTime(new Date('2026-12-08T23:56:00'));
   await page.goto(BASE);
   await page.waitForSelector('.worlds');
-  const dailyCard = page.locator('.section:has(h2:has-text("Günün boyaması")) .tcard');
+  const dailyCard = page.locator('.daily-card');
   await dailyCard.waitFor();
   await page.screenshot({ path: `${SHOTS}/v060-ana-ekran-gunun-boyamasi.png` });
   const d1 = (await journeyOf(page)).daily;
@@ -1459,7 +1475,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await page.reload();
   await dailyCard.waitFor();
   check('v0.6.0 Yeniden açınca günün boyaması değişmiyor', (await journeyOf(page)).daily?.id === d1.id && (await dailyCard.locator('b').textContent()) === title1);
-  check('v0.6.0 Ana ekrana yalnız sade bir "Yolculuğum" bağlantısı eklendi', (await page.locator('button:has-text("Yolculuğum")').count()) === 1 && (await page.locator('.quick button').count()) === 4);
+  check('v0.6.0/v0.8.0 Ana ekranda yalnız küçük bir ilerleme alanı (Yolculuğum bağlantısı); alt gezinmede 4 sekme', (await page.locator('button[aria-label="Yolculuğum"]').count()) === 1 && (await page.locator('.tabbar button').count()) === 4);
 
   // Uygulamayı açmak, eser açıp yakınlaştırmak boyama günü sayılmaz
   await openAny(page, 'c-balonlar');
@@ -1485,8 +1501,8 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
 
   // Haftalık hedef aç: 1.000 hücre
   await page.goto(`${BASE}/#/yolculuk`);
-  await page.waitForSelector('.stat');
-  check('v0.6.0 Yolculuğum: seri 1, hücre 3, hedefler varsayılan kapalı', (await statOf(page, 'günlük seri')) === 1 && (await statOf(page, 'boyanan hücre')) === 3 && (await page.locator('select[aria-label="Boyanan hücre hedefi"]').count()) === 0);
+  await page.waitForSelector('[aria-label="Yolculuğum bölümleri"]'); await jTab(page, 'Genel');
+  check('v0.6.0 Yolculuğum: seri 1, hücre 3, hedefler varsayılan kapalı', (await statOf(page, 'güncel seri')) === 1 && (await statOf(page, 'boyanan hücre')) === 3 && (await page.locator('select[aria-label="Boyanan hücre hedefi"]').count()) === 0);
   await page.check('input[aria-label="Haftalık hedefler"]');
   await page.selectOption('select[aria-label="Boyanan hücre hedefi"]', '1000');
   await page.waitForTimeout(300);
@@ -1508,10 +1524,12 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   check('v0.6.0 Bildirimler kendiliğinden kapandı', (await page.locator('.cheer').count()) === 0);
 
   await page.goto(`${BASE}/#/yolculuk`);
-  await page.waitForSelector('.stat');
+  await page.waitForSelector('[aria-label="Yolculuğum bölümleri"]'); await jTab(page, 'Genel');
   await page.screenshot({ path: `${SHOTS}/v060-yolculugum.png`, fullPage: true });
-  check('v0.6.0 Gece yarısından sonra seri 2 gün (yerel takvim)', (await statOf(page, 'günlük seri')) === 2);
-  check('v0.6.0 Tamamlanan 1 (siyah-beyaz), rozetler kazanılmış/kilitli ayrışıyor', (await statOf(page, 'tamamlanan eser')) === 1 && (await page.locator('.badge-card.earned').count()) >= 3 && (await page.locator('.badge-card.locked').count()) >= 17);
+  check('v0.6.0 Gece yarısından sonra seri 2 gün (yerel takvim)', (await statOf(page, 'güncel seri')) === 2);
+  const doneStat = await statOf(page, 'tamamlanan eser');
+  await jTab(page, 'Rozetler');
+  check('v0.6.0 Tamamlanan 1 (siyah-beyaz), rozetler kazanılmış/kilitli ayrışıyor', doneStat === 1 && (await page.locator('.badge-card.earned').count()) >= 3 && (await page.locator('.badge-card.locked').count()) >= 17);
 
   // Aynı başarı tekrar ödüllendirilmez: sıfırla ve yeniden bitir
   await openAny(page, 'k-m-2497739');
@@ -1552,8 +1570,10 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await page.waitForSelector('.worlds');
   await page.waitForTimeout(800);
   await page.goto(`${BASE}/#/yolculuk`);
-  await page.waitForSelector('.stat');
-  check('v0.6.0 Tam sıfırlama: rozetler, seri, hücre ve süre sıfır', (await page.locator('.badge-card.earned').count()) === 0 && (await statOf(page, 'boyanan hücre')) === 0 && (await statOf(page, 'günlük seri')) === 0 && (await statOf(page, 'tamamlanan eser')) === 0);
+  await page.waitForSelector('[aria-label="Yolculuğum bölümleri"]'); await jTab(page, 'Genel');
+  const z = [await statOf(page, 'boyanan hücre'), await statOf(page, 'güncel seri'), await statOf(page, 'tamamlanan eser')];
+  await jTab(page, 'Rozetler');
+  check('v0.6.0 Tam sıfırlama: rozetler, seri, hücre ve süre sıfır', (await page.locator('.badge-card.earned').count()) === 0 && z.every((x) => x === 0), JSON.stringify(z));
   await ctx.close();
 }
 
@@ -1598,7 +1618,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
   await page.goto(BASE);
   await page.waitForSelector('.worlds');
-  const dailyCard = page.locator('.section:has(h2:has-text("Günün boyaması")) .tcard');
+  const dailyCard = page.locator('.daily-card');
   await dailyCard.waitFor();
   check('v0.6.1 Ana ekran: günün boyaması 9 Aralık mini eseri (gerçek ad, gri önizleme)', (await dailyCard.locator('b').textContent()) === 'Kışlık Kazak' && (await dailyCard.locator('.q').count()) === 0);
   await page.click('button:has-text("Anı Takvimi")');
@@ -1608,7 +1628,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   const head = await page.locator('.month-block .month-head').innerText();
   const g = await page.evaluate(() => {
     const days = [...document.querySelectorAll('.month-block .day-grid > *')];
-    return { n: days.length, fut: days.filter((d) => d.classList.contains('future')).length, futImg: days.filter((d) => d.classList.contains('future') && d.querySelector('img')).length,
+    return { n: days.length, fut: days.filter((d) => d.classList.contains('future')).length, futImg: days.filter((d) => d.classList.contains('future') && d.querySelector('.thumb')).length,
       past: days.filter((d) => !d.classList.contains('future')).length, q: document.querySelectorAll('.month-block .day .q').length, today: document.querySelector('.month-block .day.today .dnum')?.textContent };
   });
   check('v0.6.1 Takvim: Aralık 2026 · Kış Masalı, 31 gün; bugün belirgin', /Aralık 2026/.test(head) && /Kış Masalı/.test(head) && g.n === 31 && g.today === '9' && (await page.locator('.today-card b').textContent()) === 'Kışlık Kazak', head.replace(/\n/g, ' '));
@@ -1668,7 +1688,9 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   const janId = (await journeyOf(page)).cal.assign['2027-01-02'];
   const janT = ALL_META.find((t) => t.id === janId);
   check('v0.6.1 Ocak 2027 · Karlar Ülkesi; içerik hazır değil notu; 31 gün, 2 geçmiş', /Ocak 2027/.test(jan.head) && /Karlar Ülkesi/.test(jan.head) && /henüz hazırlanmadı/.test(jan.note) && jan.days === 31 && jan.past === 2, JSON.stringify(jan));
-  check('v0.6.1 Koleksiyondan seçilen eser gizemli: soru işareti ve gizemli ad', jan.todayQ && !!janT && !janT.calendarDay && todayTitle !== janT.title, `${janId} · ${todayTitle}`);
+  // v0.8.0: koleksiyondan seçilen normal eser gri önizleme ve gerçek adıyla; seçilmiş sürpriz eserse mühürlü ve gizemli adıyla
+  const janSurprise = SURPRISE.has(janId);
+  check('v0.8.0 Koleksiyondan seçilen eser önizleme kuralına uyuyor (normal: gerçek ad, gri; sürpriz: mühürlü, gizemli ad)', !!janT && !janT.calendarDay && (janSurprise ? jan.todayQ && todayTitle !== janT.title : !jan.todayQ && todayTitle === janT.title), `${janId} · ${todayTitle} · sürpriz=${janSurprise}`);
   check('v0.6.1 Aralık önceki aylar arasında, daraltılmış', jan.folds === 1 && jan.foldOpen === false);
   await page.click('details.month-fold > summary');
   await page.waitForTimeout(400);
@@ -1680,6 +1702,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
 
   // Yolculuğum: madalyalar
   await page.goto(`${BASE}/#/yolculuk`);
+  await page.waitForSelector('[aria-label="Yolculuğum bölümleri"]'); await jTab(page, 'Rozetler');
   await page.waitForSelector('.medal-row');
   const rows = await page.evaluate(() => [...document.querySelectorAll('.medal-row')].map((r) => `${r.querySelector('.lbl').firstChild.textContent}:${r.querySelectorAll('.medal-slot.earned').length}`));
   check('v0.6.1 Yolculuğum\'da aylık madalyalar (Ocak 0, Aralık 1)', rows.join(',') === 'Ocak 2027:0,Aralık 2026:1', rows.join(','));
@@ -1729,20 +1752,20 @@ let giftFile = '';
   await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
   await page.goto(BASE);
   await page.waitForSelector('.worlds');
-  check('v0.7.0 Ana ekranda tek, sade Mini Dünya girişi (hızlı düğmeler aynı)', (await page.locator('.mini-entry').count()) === 1 && (await page.locator('.quick button').count()) === 4);
+  check('v0.8.0 Ana ekranda "Dünyanı keşfet": 4 kart (Renkli, Siyah Beyaz, Mini, Bize Özel); alt gezinme 4 sekme', (await page.locator('.worlds .world').count()) === 4 && (await page.locator('.world.mini').count()) === 1 && (await page.locator('.tabbar button').count()) === 4);
 
   // A) Mini Boyama Dünyası
-  await page.click('.mini-entry');
+  await page.click('.world.mini');
   await page.waitForSelector('.tcard');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/v070-mini-dunya.png` });
   const m0 = await page.evaluate(() => ({ n: document.querySelectorAll('.tcard').length, q: document.querySelectorAll('.tcard .q').length, img: document.querySelectorAll('.tcard img').length }));
   check('v0.7.0 Mini Dünya: 100 eser, gri önizlemeli (soru işareti yok)', m0.n === 100 && m0.q === 0 && m0.img === 100, JSON.stringify(m0));
-  await page.selectOption('select[aria-label="Kategori"]', 'lezzetler');
+  await sheetFilter(page, 'Kategori', 'Tatlı Lezzetler');
   const nCat = await page.locator('.tcard').count();
-  await page.selectOption('select[aria-label="Tür"]', 'monochrome');
+  await sheetFilter(page, 'Renk türü', 'Siyah-beyaz');
   const nCatMono = await page.locator('.tcard').count();
-  await page.selectOption('select[aria-label="Kategori"]', 'all'); await page.selectOption('select[aria-label="Tür"]', 'all');
+  await sheetFilter(page, 'Kategori', 'Tümü'); await sheetFilter(page, 'Renk türü', 'Renkli ve siyah-beyaz');
   check('v0.7.0 Mini Dünya: kategori (20) ve tür (10) filtreleri', nCat === 20 && nCatMono === 10, `${nCat}/${nCatMono}`);
   await openAny(page, 'n-dostlar-tavsan');
   const total = await S(page, () => window.__paintSession.board.total);
@@ -1754,7 +1777,7 @@ let giftFile = '';
   await page.waitForTimeout(300);
   check('v0.7.0 Mini eser boyanıyor, kaydediliyor, kapatıp açınca sürüyor; saydam hücre boyanacaklara girmiyor', (await state(page)).painted === 2 && total < grid, `${total}/${grid}`);
   await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
-  await page.click('.segmented button:has-text("Devam eden")');
+  await chip(page, 'Durum', 'Devam eden');
   check('v0.7.0 Mini Dünya: devam eden filtresi', (await page.locator('.tcard').count()) === 1);
   await openAny(page, 'n-lezzetler-cilek');
   const cilekTotal = await S(page, () => window.__paintSession.board.total);
@@ -1764,14 +1787,14 @@ let giftFile = '';
   await page.waitForTimeout(800);
   const jj = (await journeyOf(page)).j;
   await page.goto(`${BASE}/#/mini`); await page.waitForSelector('.tcard');
-  await page.click('.segmented button:has-text("Favoriler")');
+  await chip(page, 'Durum', 'Favoriler');
   const fav = await page.locator('.tcard').count();
-  await page.click('.segmented button:has-text("Biten")');
+  await chip(page, 'Durum', 'Biten');
   const done = await page.locator('.tcard').count();
   await page.goto(`${BASE}/#/galeri`); await page.waitForTimeout(600);
   const inGallery = await page.locator('.tcard b', { hasText: 'Taze Çilek' }).count();
   check('v0.7.0 Mini eser bitince favori, biten, galeri; istatistikte boyanabilir hücre kadar', fav === 1 && done === 1 && inGallery === 1 && jj.tp['n-lezzetler-cilek'].hw === cilekTotal && !!jj.tp['n-lezzetler-cilek'].done, `fav=${fav} biten=${done} galeri=${inGallery} hw=${jj.tp['n-lezzetler-cilek'].hw}/${cilekTotal}`);
-  await page.goto(`${BASE}/#/yolculuk`); await page.waitForSelector('.stat');
+  await page.goto(`${BASE}/#/yolculuk`); await page.waitForSelector('[aria-label="Yolculuğum bölümleri"]'); await jTab(page, 'İlerleme');
   const jt = await page.locator('.stat-grid').first().innerText();
   const jt2 = await page.locator('.stat-grid').nth(1).innerText();
   check('v0.7.0 Yolculuğum: ana koleksiyon 0/100 (mini ayrı), Mini Dünya 1/100', /Ana koleksiyon · 0\/100/.test(jt) && /1\/100/.test(jt2), (jt + ' | ' + jt2).replace(/\n/g, ' ').slice(0, 160));
@@ -1941,6 +1964,152 @@ let giftFile = '';
   await page.waitForSelector('.letter-paper');
   const rm = await page.evaluate(() => ({ hearts: getComputedStyle(document.querySelector('.letter-hearts') ?? document.body).display, flap: document.querySelector('.env-flap') ? getComputedStyle(document.querySelector('.env-flap')).display : 'none', op: Number(getComputedStyle(document.querySelector('.letter-paper')).opacity) }));
   check('v0.7.0 Hareketi Azalt: mektup animasyonsuz, metin görünür', rm.hearts === 'none' && rm.flap === 'none' && rm.op > 0.9, JSON.stringify(rm));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 14) v0.8.0 — Arayüz dönüşümü: gezinme, taşma/çakışma/dokunma hedefi denetimi, boyama ekranı, Atölye
+// ---------------------------------------------------------------------------
+{
+  // A) Ekran genişlikleri: yatay taşma yok, dokunma hedefleri ≥ 44 px, alt sekme içeriği kapatmıyor
+  const ROUTES = ['', 'kesfet', 'dunya/color', 'dunya/monochrome', 'mini', 'takvim', 'surprizler', 'hazirla', 'galeri', 'yolculuk', 'ayarlar', 'atolye', 'boya/n-romantik-kalpli-balon', 'boya/m-baykus'];
+  const audit = (page) => page.evaluate(async () => {
+    const W = innerWidth, bad = [], small = [];
+    const scrollers = (el) => { for (let e = el.parentElement; e; e = e.parentElement) { const o = getComputedStyle(e).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+    for (const el of document.querySelectorAll('.page *, .paint *, .tabbar *')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;
+      if ((r.right > W + 1 || r.left < -1) && !scrollers(el)) bad.push((el.className || el.tagName).toString().slice(0, 40));
+    }
+    for (const el of document.querySelectorAll('button, a[href], select, [role=radio], [role=tab]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || el.closest('[aria-hidden=true]') || getComputedStyle(el).visibility === 'hidden') continue;
+      if (r.right < 0 || r.left > W) continue; // yatay şeritte ekran dışındaki
+      if (r.width < 43.5 || r.height < 43.5) small.push(`${(el.getAttribute('aria-label') || el.textContent || el.className).toString().trim().slice(0, 24)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    }
+    // Alt sekme çubuğu: sayfa sonuna kaydırınca son içerik çubuğun üstünde kalır
+    let covered = false;
+    const tab = document.querySelector('.tabbar');
+    if (tab) {
+      // content-visibility bölümleri çizildikçe yükseklik değişir: dip sabitlenene kadar kaydır
+      for (let k = 0, h = -1; k < 8 && h !== document.documentElement.scrollHeight; k++) { h = document.documentElement.scrollHeight; window.scrollTo(0, h); await new Promise((r) => setTimeout(r, 120)); }
+      const items = [...document.querySelectorAll('.page button, .page a, .page input, .page .card, .page .tcard')].filter((e) => e.getBoundingClientRect().height > 0);
+      const last = items.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+      if (last && last.getBoundingClientRect().bottom > tab.getBoundingClientRect().top + 1 && !last.closest('.wizard-foot')) covered = true;
+      window.scrollTo(0, 0);
+    }
+    return { overflow: document.documentElement.scrollWidth > W + 1, bad: [...new Set(bad)].slice(0, 6), small: [...new Set(small)].slice(0, 8), covered };
+  });
+  const sizes = [[320, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [1024, 1366], [1366, 1024]];
+  const problems = [];
+  for (const [w, h] of sizes) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 1100, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => check('Sayfa hatası yok', false, e.message));
+    await page.goto(BASE); await page.waitForSelector('.worlds');
+    for (const r of ROUTES) {
+      await page.goto(`${BASE}/#/${r}`);
+      await page.waitForTimeout(r.startsWith('boya') ? 900 : 500);
+      const a = await audit(page);
+      if (a.overflow || a.bad.length || a.small.length || a.covered) problems.push(`${w}px #/${r}: ${a.overflow ? 'yatay kaydırma ' : ''}${a.bad.length ? 'taşan ' + a.bad.join(',') + ' ' : ''}${a.small.length ? 'küçük ' + a.small.join(', ') + ' ' : ''}${a.covered ? 'sekme çubuğu içeriği kapatıyor' : ''}`);
+    }
+    await ctx.close();
+  }
+  if (problems.length) console.log(problems.join('\n'));
+  check('v0.8.0 320–1366 px, 14 ekran: yatay taşma yok, dokunma hedefleri ≥ 44 px, alt sekme içeriği kapatmıyor', problems.length === 0, problems.slice(0, 6).join(' | '));
+}
+
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  await page.goto(BASE); await page.waitForSelector('.worlds');
+  // B) Gezinme: dört sekme; boyamada sekme çubuğu yok; filtre ve kaydırma konumu korunuyor; geri hareketi
+  check('v0.8.0 Alt gezinme: Ana Sayfa, Keşfet, Atölye, Albümüm', (await page.locator('.tabbar button').allTextContents()).join('|') === 'Ana Sayfa|Keşfet|Atölye|Albümüm');
+  await page.click('.tabbar button:has-text("Keşfet")');
+  await page.waitForSelector('.library .tcard');
+  await chip(page, 'Tür', 'Mini');
+  await page.evaluate(() => window.scrollTo(0, 900)); await page.waitForTimeout(300);
+  await page.click('.tabbar button:has-text("Albümüm")'); await page.waitForTimeout(400);
+  await page.click('.tabbar button:has-text("Keşfet")'); await page.waitForTimeout(700);
+  const kept = await page.evaluate(() => ({ mini: document.querySelector('[aria-label="Tür"] .chip.on')?.textContent, y: Math.round(scrollY) }));
+  check('v0.8.0 Sekmeler arasında filtre ve kaydırma konumu korunuyor', kept.mini === 'Mini' && kept.y > 600, JSON.stringify(kept));
+  await page.locator('.library .tcard').first().click();
+  await page.waitForFunction(() => window.__paintSession);
+  check('v0.8.0 Boyama ekranında alt gezinme gizli', (await page.locator('.tabbar').count()) === 0);
+  await page.goBack(); await page.waitForTimeout(700);
+  check('v0.8.0 Tarayıcı geri hareketi Keşfet’e döndürüyor (filtre korunmuş)', /#\/kesfet$/.test(page.url()) && (await page.locator('[aria-label="Tür"] .chip.on').textContent()) === 'Mini');
+
+  // C) Boyama ekranı: ince üst çubuk, teknik kimlik yok, ⋯ menüsü, odak modu, biten renkleri gizleme, büyük palet
+  await openAny(page, 'n-dostlar-tavsan');
+  const top = await page.evaluate(() => ({ title: document.querySelector('.paint-top .title b').textContent, h: document.querySelector('.paint-top').getBoundingClientRect().height, canvas: document.querySelector('.canvas-wrap').getBoundingClientRect().height, vh: innerHeight }));
+  check('v0.8.0 Boyama: tuval ekranın en büyük bölümü (≥ %60), üst çubuk ince, ad kullanıcı dostu', top.canvas / top.vh >= 0.6 && top.title === 'Pamuk Tavşan', JSON.stringify(top));
+  await page.click('button[aria-label="Diğer seçenekler"]');
+  const menu = await page.locator('.sheet .menu-list button').allTextContents();
+  check('v0.8.0 ⋯ menüsü: ipucu, önizleme, odak, biten renkler, büyük palet, sıfırla', ['İpucu', 'önizleme', 'Odak modu', 'Biten renkleri', 'palet', 'Eseri sıfırla'].every((k) => menu.some((m) => m.includes(k))), menu.join(' / ').slice(0, 160));
+  await page.click('.sheet .menu-list button:has-text("Büyük palet")');
+  check('v0.8.0 Büyük palet seçeneği paleti büyütüyor', (await page.locator('.palette.big').count()) === 1);
+  await page.click('.sheet .menu-list button:has-text("Odak modu")');
+  const foc = await page.evaluate(() => ({ top: !!document.querySelector('.paint-top'), palette: !!document.querySelector('.palette .swatch'), undo: !!document.querySelector('[aria-label="Geri al"]') }));
+  check('v0.8.0 Odak modu: üst çubuk gizli, palet ve geri al erişilebilir', !foc.top && foc.palette && foc.undo, JSON.stringify(foc));
+  await page.click('button:has-text("Odaktan çık")');
+  // Bir rengi bitir → "Biten renkleri gizle"
+  const doneColor = await S(page, () => { const s = window.__paintSession, b = s.board; const v = b.cells.find((c) => c !== 255); b.beginStroke(); for (let i = 0; i < b.cells.length; i++) if (b.cells[i] === v) b.tryPaint(i, v); b.endStroke(); s.select(b.cells.find((c) => c !== 255 && c !== v)); return v; });
+  await page.waitForTimeout(300);
+  const n0 = await page.locator('.palette .swatch').count();
+  await page.click('button[aria-label="Diğer seçenekler"]');
+  await page.click('.sheet .menu-list button:has-text("Biten renkleri gizle")');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  const n1 = await page.locator('.palette .swatch').count();
+  check('v0.8.0 Biten renkleri gizleme: tamamlanan renk paletten kalkıyor', n1 === n0 - 1 && (await page.locator('.swatch.done').count()) === 0, `${n0} → ${n1} (renk ${doneColor})`);
+  await page.click('button[aria-label="Diğer seçenekler"]');
+  await page.click('.sheet .menu-list button:has-text("Biten renkleri göster")');
+  await page.click('.sheet .menu-list button:has-text("Normal palet")');
+  await page.keyboard.press('Escape');
+  // Ekranla boya (motor API'si kayıt tetiklemez): yarım kalan eser olarak kaydedilsin
+  await page.reload(); await page.waitForFunction(() => window.__paintSession);
+  await tapPaint(page, cdp, 0); await page.waitForTimeout(1200);
+
+  // D) Teknik kimlik başlık olmuyor (iPhone fotoğraf adıyla kaydedilmiş eski kişisel eser)
+  await injectCustom(page, { ...LEGACY[1], id: 'u-uuid-test-c', title: 'FEE0D2FE-CBCF-4333-B073-D1BC09150AAB', collection: 'bize-ozel', custom: true });
+  await page.goto(`${BASE}/#/`); await page.reload(); await page.waitForSelector('.worlds');
+  await openAny(page, 'u-uuid-test-c');
+  await finishWork(page, cdp);
+  const ttl = await page.locator('.modal h2').textContent();
+  await page.click('text=Seyret');
+  await page.goto(`${BASE}/#/galeri`); await page.waitForTimeout(600);
+  const albumTitles = await page.locator('.tcard b').allTextContents();
+  check('v0.8.0 Teknik kimlik (FEE0D2FE-…) hiçbir yerde başlık olarak görünmüyor', ttl === 'Bize Özel Bir Anı' && !albumTitles.some((x) => /FEE0D2FE/.test(x)) && albumTitles.includes('Bize Özel Bir Anı'), `${ttl} | ${albumTitles.join(',')}`);
+  check('v0.8.0 Albümüm: Tamamlananlar ve Yarım kalanlar sekmeleri', (await page.locator('[aria-label="Albüm"] button').allTextContents()).join('|').startsWith('Tamamlananlar|Yarım kalanlar'));
+  await page.click('[aria-label="Albüm"] button:has-text("Yarım kalanlar")');
+  check('v0.8.0 Yarım kalanlar sekmesinde başlanan eser var', (await page.locator('.tcard').count()) >= 1);
+
+  // E) Atölye sihirbazı: adımlar, sekme çubuğu adımlarda gizli, geri dönünce seçimler korunuyor
+  await page.goto(`${BASE}/#/atolye`);
+  await page.waitForSelector('text=Fotoğraf seç');
+  const tabsStep1 = await page.locator('.tabbar').count();
+  await page.setInputFiles('input[aria-label="Fotoğraf dosyası"]', 'content-src/test-images/chelsea.png');
+  await page.waitForSelector('.crop-box');
+  const tabsStep2 = await page.locator('.tabbar').count();
+  await page.click('.edit-tools .chip:has-text("Kare")');
+  await page.click('.wizard-foot .btn.primary');
+  await page.click('.kind-card:has-text("Siyah-beyaz")');
+  await page.click('.wizard-foot .btn.primary');
+  await page.click('.level:has(b:text-is("Kolay"))');
+  const lvTimes = await page.locator('.level .time').allTextContents();
+  await page.click('.wizard-foot .btn.soft'); await page.click('.wizard-foot .btn.soft');
+  const keptAspect = await page.locator('.edit-tools .chip.on').textContent();
+  await page.click('.wizard-foot .btn.primary');
+  const keptKind = await page.locator('.kind-card.on b').textContent();
+  await page.click('.wizard-foot .btn.primary');
+  const keptLevel = await page.locator('.level.on b').textContent();
+  check('v0.8.0 Atölye: sekme çubuğu yalnız 1. adımda; geri dönünce seçimler korunuyor; zorlukta tahmini süre aralığı', tabsStep1 === 1 && tabsStep2 === 0 && keptAspect === 'Kare' && keptKind === 'Siyah-beyaz' && keptLevel === 'Kolay' && lvTimes.length === 7 && lvTimes.every((x) => /^yaklaşık .+–.+/.test(x)), `${keptAspect}/${keptKind}/${keptLevel} · ${lvTimes[0]}`);
+  await page.click('.wizard-foot .btn.primary');
+  await wsDone(page, 'mono');
+  check('v0.8.0 Atölye önizlemesi: fotoğraf ↔ boyama karşılaştırması, teknik ayrıntılar Gelişmiş ayarlar içinde', (await page.locator('.wizard-body .segmented button').count()) >= 2 && !(await page.locator('.stats').isVisible().catch(() => false)));
+  await page.click('.wizard-foot .btn.primary:has-text("Boyamaya başla")');
+  await page.waitForFunction(() => window.__paintSession && window.__paintSession.template.kind === 'monochrome', null, { timeout: 15000 });
+  check('v0.8.0 "Boyamaya başla" eseri kaydedip boyama ekranını açıyor', /#\/boya\/u-/.test(page.url()));
   await ctx.close();
 }
 

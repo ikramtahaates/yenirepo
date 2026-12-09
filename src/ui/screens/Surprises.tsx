@@ -1,5 +1,5 @@
 /**
- * Bize Özel (v0.7.0): gizli mektuplar, kişisel koleksiyonlar, özel gün sürprizleri, kişisel boyamalar ve
+ * Bize Özel (v0.7.0; v0.8.0 anı defteri görünümü): gizli mektuplar, kişisel koleksiyonlar, özel gün sürprizleri, kişisel boyamalar ve
  * hediye paketi içe aktarma. Alıcının sade görünümü — düzenleme araçları ayrı ("Hazırla").
  * Kilitli mektupların içeriği, gelecekteki sürprizlerin içeriği burada görünmez.
  */
@@ -13,7 +13,9 @@ import { openPack, packNeedsPassword, type PackPayload } from '../../storage/pac
 import { Icon } from '../components/Icon';
 import { LetterView } from '../components/LetterView';
 import { TemplateCard } from '../components/TemplateCard';
-import { back, go } from '../router';
+import { go } from '../router';
+import { art } from '../art';
+import { Bar, Empty, Group, Row, SectionHead, TopBar } from '../kit';
 import { useApp } from '../store';
 
 export function Surprises({ openLetterId }: { openLetterId?: string }) {
@@ -52,42 +54,47 @@ export function Surprises({ openLetterId }: { openLetterId?: string }) {
   const empty = !ready.length && !locked.length && !pdata.collections.length && !due.length && !upcoming.length && !loose.length && !legacy;
 
   return (
-    <div className="page">
-      <div className="topbar">
-        <button className="icon-btn" onClick={() => back()} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title"><h1>Bize Özel</h1><div className="sub">Sana özel küçük şeyler</div></div>
-        <button className="icon-btn" onClick={() => go('hazirla')} aria-label="Hazırla: koleksiyon, mektup, özel gün, hediye paketi"><Icon name="pen" /></button>
-      </div>
+    <div className="page ours">
+      <TopBar title="Bize Özel" backTo="" actions={<button className="icon-btn" onClick={() => go('hazirla')} aria-label="Hazırla: koleksiyon, mektup, özel gün, hediye paketi"><Icon name="pen" /></button>} />
+      <section className="ours-hero">
+        <img src={art.envelope()} alt="" />
+        <h1>Anı defterimiz</h1>
+        <p>{personal.recipientName?.trim() ? `${personal.recipientName.trim()} için` : 'Sana özel'} koleksiyonlar, mektuplar ve küçük sürprizler.</p>
+      </section>
 
-      {due.map((d) => (
-        <button key={d.key} className="card gift-card" onClick={async () => { await markOpened('days', d.key); await refreshPersonal(); setDayOpen(d); }}>
-          <Icon name="gift" className="" />
-          <span><b>{d.isToday ? `Bugün: ${d.day.title}` : `Kaçırdığın bir sürpriz: ${d.day.title}`}</b><small>{d.isToday ? 'Açmak için dokun ♡' : `${formatDay(d.occ)} · açmak için dokun`}</small></span>
-        </button>
-      ))}
+      {due.length > 0 && (
+        <section className="section">
+          {due.map((d) => (
+            <button key={d.key} className="card gift-card" onClick={async () => { await markOpened('days', d.key); await refreshPersonal(); setDayOpen(d); }}>
+              <span className="ico"><Icon name="gift" /></span>
+              <span><b>{d.isToday ? `Bugün: ${d.day.title}` : `Kaçırdığın bir sürpriz: ${d.day.title}`}</b><small>{d.isToday ? 'Açmak için dokun' : `${formatDay(d.occ)} · açmak için dokun`}</small></span>
+            </button>
+          ))}
+        </section>
+      )}
 
       {(ready.length > 0 || locked.length > 0 || legacy) && (
         <section className="section">
-          <div className="section-head"><h2>Mektuplar</h2></div>
+          <SectionHead title="Mektuplar" />
           <div className="letter-list">
             {ready.map((l) => (
               <button key={l.id} className={'letter-item' + (pdata.log.letters[l.id] ? ' read' : ' new')} onClick={() => openLetter(l)}>
-                <Icon name="letter" className="" />
-                <span><b>{l.title}</b><small>{pdata.log.letters[l.id] ? 'Yeniden oku' : 'Yeni mektup · açmak için dokun'}</small></span>
+                <span className="wax" aria-hidden>♥</span>
+                <b>{l.title}</b><small>{pdata.log.letters[l.id] ? 'Yeniden oku' : 'Yeni mektup · aç'}</small>
               </button>
             ))}
             {locked.map((l) => (
               <div key={l.id} className="letter-item locked" aria-label="Mühürlü mektup">
-                <Icon name="lock" className="" />
-                <span><b>Mühürlü mektup</b><small>{letterHint(l, ctx)}</small></span>
+                <span className="wax" aria-hidden><Icon name="lock" size={14} /></span>
+                <b>Mühürlü mektup</b><small>{letterHint(l, ctx)}</small>
               </div>
             ))}
             {legacy && (legacyOpen ? (
               <button className="letter-item read" onClick={() => setReading({ l: { id: 'eski', title: legacy.title, body: legacy.body, unlock: {}, createdAt: 0 }, first: false })}>
-                <Icon name="letter" className="" /><span><b>{legacy.title}</b><small>Oku</small></span>
+                <span className="wax" aria-hidden>♥</span><b>{legacy.title}</b><small>Oku</small>
               </button>
             ) : (
-              <div className="letter-item locked"><Icon name="lock" className="" /><span><b>Mühürlü mektup</b><small>{legacy.unlockAfterCompleted} boyama tamamlanınca açılacak</small></span></div>
+              <div className="letter-item locked" aria-label="Mühürlü mektup"><span className="wax" aria-hidden><Icon name="lock" size={14} /></span><b>Mühürlü mektup</b><small>{legacy.unlockAfterCompleted} boyama tamamlanınca</small></div>
             ))}
           </div>
         </section>
@@ -95,16 +102,16 @@ export function Surprises({ openLetterId }: { openLetterId?: string }) {
 
       {pdata.collections.length > 0 && (
         <section className="section">
-          <div className="section-head"><h2>Koleksiyonlarımız</h2></div>
+          <SectionHead title="Koleksiyonlarımız" />
           <div className="pcol-list">
             {pdata.collections.map((c) => {
               const pr = collectionProgress(c, isDone);
               return (
-                <button key={c.id} className="card pcol" onClick={() => go('koleksiyon/' + encodeURIComponent(c.id))}>
+                <button key={c.id} className="card pcol tap" onClick={() => go('koleksiyon/' + encodeURIComponent(c.id))}>
                   <b>{c.name}</b>
                   {c.date ? <small>{formatDay(c.date)}</small> : null}
-                  {c.description ? <span className="muted tiny">{c.description}</span> : null}
-                  <div className="bar"><i style={{ width: `${pr.total ? (pr.done / pr.total) * 100 : 0}%` }} /></div>
+                  {c.description ? <span className="muted small">{c.description}</span> : null}
+                  <Bar pct={pr.total ? (pr.done / pr.total) * 100 : 0} />
                   <small>{pr.complete ? 'Tamamlandı ♡' : `${pr.done}/${pr.total} boyama`}{c.sequential ? ' · sırayla açılır' : ''}</small>
                 </button>
               );
@@ -114,28 +121,26 @@ export function Surprises({ openLetterId }: { openLetterId?: string }) {
       )}
 
       {upcoming.length > 0 && (
-        <section className="section">
-          <div className="section-head"><h2>Yaklaşan günler</h2></div>
-          <div className="card list">
-            {upcoming.map((u) => (
-              <div className="item" key={u.day.id}><span className="lbl">{u.day.sealed ? 'Bir sürpriz seni bekliyor ♡' : u.day.title}<small>{formatDay(u.occ)} · {u.inDays === 1 ? 'yarın' : `${u.inDays} gün sonra`}</small></span><Icon name="gift" className="" /></div>
-            ))}
-          </div>
-        </section>
+        <Group title="Yaklaşan günler">
+          {upcoming.map((u) => (
+            <Row key={u.day.id} icon="calendar" label={u.day.sealed ? 'Bir sürpriz seni bekliyor ♡' : u.day.title} hint={`${formatDay(u.occ)} · ${u.inDays === 1 ? 'yarın' : `${u.inDays} gün sonra`}`} />
+          ))}
+        </Group>
       )}
 
       {loose.length > 0 && (
         <section className="section">
-          <div className="section-head"><h2>Kişisel boyamalar</h2></div>
-          <div className="grid-cards">{loose.map((t, i) => <TemplateCard key={t.id} t={t} p={progress.get(t.id)} index={i} />)}</div>
+          <SectionHead title="Kişisel boyamalar" />
+          <div className="grid-cards">{loose.map((t) => <TemplateCard key={t.id} t={t} p={progress.get(t.id)} />)}</div>
         </section>
       )}
 
-      {empty && <div className="notice" style={{ marginTop: 16 }}>Henüz burada bir şey yok. Sana bir <b>hediye paketi</b> gönderildiyse aşağıdan ekleyebilirsin.</div>}
+      {empty && <Empty art={art.envelope()} title="Defter henüz boş" text="Sana bir hediye paketi gönderildiyse aşağıdan ekleyebilirsin. Hazırlamak için sağ üstteki kaleme dokun." />}
 
-      <section className="section">
-        <button className="btn soft" onClick={() => setImporting(true)}><Icon name="gift" /> Hediye paketi içe aktar</button>
-      </section>
+      <Group title="Hediye ve hazırlık" className="prep-link">
+        <Row icon="gift" label="Hediye paketi içe aktar" hint="Sana gönderilen .renkli.json dosyası" onClick={() => setImporting(true)} chevron />
+        <Row icon="pen" label="Hazırla" hint="Koleksiyon, mektup, özel gün ve hediye paketi" onClick={() => go('hazirla')} chevron />
+      </Group>
 
       {reading && <LetterView letter={reading.l} first={reading.first} signature={signature} onClose={() => setReading(null)} />}
       {dayOpen && <DayView d={dayOpen} onClose={() => setDayOpen(null)} />}
@@ -152,7 +157,7 @@ function DayView({ d, onClose }: { d: DueDay; onClose(): void }) {
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal gift-modal" role="dialog" aria-modal="true" aria-labelledby="day-title" onClick={(e) => e.stopPropagation()}>
-        <div className="gift-bow" aria-hidden>♡</div>
+        <img className="gift-bow" src={art.envelope()} alt="" />
         <h2 id="day-title">{d.day.title}</h2>
         <p className="muted tiny">{formatDay(d.occ)}</p>
         {d.day.message ? <p className="gift-msg">{d.day.message}</p> : null}

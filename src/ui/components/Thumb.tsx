@@ -1,131 +1,139 @@
 /**
- * Şablon küçük resmi. Sürprizi korumak için:
- *  - Tamamlanmış: son görsel
- *  - Devam eden: yalnızca boyanmış hücreler görünür (resim yavaş yavaş belirir)
- *  - Başlanmamış: boş kağıt + soru işareti
- *  - hidden (kişisel) şablonlar: tamamlanana kadar hiçbir hücre gösterilmez
+ * v0.8.0 eser önizlemesi. Kurallar `core/preview.ts`'de:
+ *   tamamlanmış → gerçek sonuç · devam eden → soluk taban + boyanan hücreler ·
+ *   başlanmamış → gri tonlu (renkli, mini, takvim) ya da çizgi (siyah-beyaz koleksiyon) ·
+ *   gizemli → mühürlü kart (hiçbir hücre, ad ya da kişisel görsel gösterilmez).
+ * Önizlemeler cihazda üretilir ve bellekte önbelleğe alınır; koleksiyonun başlanmamış eserleri tek bir
+ * atlastan (çevrimdışı önbellekte) kesilir, her eser için dosya indirilmez.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { decodeBits, decodeTemplate, hexToRgb } from '../../core/codec';
 import { BLANK, type Progress, type Template } from '../../core/types';
+import { baseKind, cellLuma, previewKind, previewPixels, softGray, type PreviewKind } from '../../core/preview';
 import { inkToGraySrgb } from '../../modes/mono/symbols';
 import { ensureTemplate } from '../../content/registry';
+import { SURPRISE_IDS } from '../../content/surprise';
+import previews from '../../content/generated/previews.json';
+import { cleanTitle } from '../../core/title';
+export { cleanTitle };
 
 const cache = new Map<string, string>();
-
-/** Başlanmamış eser: resmi ele vermeyen kağıt dokusu (hücre verisi gerekmez). */
-function blankThumb(t: Template, size: number): string {
-  const key = `blank|${t.width}x${t.height}|${size}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const cell = Math.max(1, Math.floor(size / Math.max(t.width, t.height)));
-  const c = document.createElement('canvas');
-  c.width = t.width * cell; c.height = t.height * cell;
-  const g = c.getContext('2d')!;
-  const img = g.createImageData(t.width, t.height);
-  for (let i = 0; i < t.width * t.height; i++) { const x = i % t.width, y = (i / t.width) | 0; img.data.set((x + y) % 2 ? [246, 240, 236, 255] : [250, 246, 242, 255], i * 4); }
-  const tmp = document.createElement('canvas'); tmp.width = t.width; tmp.height = t.height;
-  tmp.getContext('2d')!.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = false;
-  g.drawImage(tmp, 0, 0, c.width, c.height);
-  const url = c.toDataURL();
+const LIMIT = 400;
+function remember(key: string, url: string) {
   cache.set(key, url);
+  while (cache.size > LIMIT) cache.delete(cache.keys().next().value!);
   return url;
 }
 
-/** Gizemsiz eserin soluk gri önizlemesi (Anı Takvimi, Mini Dünya). Gizemli ve kişisel eserlerde asla. */
-export function canGrayPreview(t: Template): boolean {
-  return !t.hidden && !t.custom && !t.mysteryTitle && (!!t.calendarDay || !!t.miniCategory);
-}
-function grayThumb(t: Template, size: number): string {
-  if (!canGrayPreview(t)) return blankThumb(t, size);
-  const key = `gray|${t.id}|${size}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const d = decodeTemplate(t);
-  const cell = Math.max(1, Math.floor(size / Math.max(t.width, t.height)));
-  const img = new ImageData(t.width, t.height);
-  for (let i = 0; i < d.cells.length; i++) {
-    const v = d.cells[i];
-    if (v === BLANK) continue; // saydam: boyanmaz alan
-    let g: number;
-    if (t.kind === 'color') { const [r, gg, b] = hexToRgb(t.palette[v].hex); g = 0.299 * r + 0.587 * gg + 0.114 * b; } else g = inkToGraySrgb(t.palette[v].ink);
-    const l = Math.round(150 + (g / 255) * 95); // soluk: 150–245
-    img.data.set([l, l, l, 255], i * 4);
-  }
-  const tmp = document.createElement('canvas'); tmp.width = t.width; tmp.height = t.height;
-  tmp.getContext('2d')!.putImageData(img, 0, 0);
-  const c = document.createElement('canvas'); c.width = t.width * cell; c.height = t.height * cell;
-  const g2 = c.getContext('2d')!; g2.imageSmoothingEnabled = false; g2.drawImage(tmp, 0, 0, c.width, c.height);
-  const url = c.toDataURL();
-  cache.set(key, url);
-  return url;
+function pixelsToUrl(w: number, h: number, data: Uint8ClampedArray): string {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+  return c.toDataURL();
 }
 
-export function thumbUrl(t: Template, p: Progress | undefined, size = 200, gray = false, hide = false): string {
-  const done = !!p?.completedAt;
-  const reveal = done || (!t.hidden && !hide && !!p);
-  if (!reveal && gray) return grayThumb(t, size);
-  if (!reveal && t.lazy) return blankThumb(t, size);
-  // updatedAt anahtarda: eser sıfırlanıp yeniden boyanınca eski önizleme önbellekten dönmez
-  const key = `${t.id}|${reveal ? `${p?.paintedCount ?? 0}@${p?.updatedAt ?? 0}` : 'x'}|${done}|${size}`;
+// Koleksiyon atlası: ilk ihtiyaçta bir kez yüklenir
+const ATLAS = previews as unknown as { atlas: string; items: Record<string, [number, number, number, number]> };
+let atlasImg: Promise<HTMLImageElement> | null = null;
+function loadAtlas() {
+  if (!atlasImg) atlasImg = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = ATLAS.atlas; });
+  return atlasImg;
+}
+async function atlasUrl(id: string): Promise<string | null> {
+  const r = ATLAS.items[id];
+  if (!r) return null;
+  const key = 'atlas|' + id;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const im = await loadAtlas();
+  const c = document.createElement('canvas');
+  c.width = r[2]; c.height = r[3];
+  c.getContext('2d')!.drawImage(im, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
+  return remember(key, c.toDataURL());
+}
+
+/** Başlanmamış eserin önizlemesi (gri ya da çizgi), hücreleri bellekte olan eserler için. */
+function baseUrl(t: Template): string {
+  const kind = baseKind(t);
+  const key = `${kind}|${t.id}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const px = previewPixels(t, kind, 120);
+  return remember(key, pixelsToUrl(px.w, px.h, px.data));
+}
+
+/** Tamamlanmış ya da devam eden eser (doğal çözünürlükte; CSS pikselli büyütür). */
+function liveUrl(t: Template, p: Progress, done: boolean): string {
+  const key = `${t.id}|${done ? 'final' : `${p.paintedCount}@${p.updatedAt}`}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const d = decodeTemplate(t);
-  const cell = Math.max(1, Math.floor(size / Math.max(t.width, t.height)));
-  const c = document.createElement('canvas');
-  c.width = t.width * cell;
-  c.height = t.height * cell;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#fbf8f1';
-  g.fillRect(0, 0, c.width, c.height);
-  const painted = reveal && p && !done ? decodeBits(p.painted, d.cells.length) : null;
-  const img = g.createImageData(t.width, t.height);
+  const painted = done ? null : decodeBits(p.painted, d.cells.length);
+  const line = !done && baseKind(t) === 'line' ? previewPixels(t, 'line', 100000).data : null;
+  const out = new Uint8ClampedArray(t.width * t.height * 4);
   for (let i = 0; i < d.cells.length; i++) {
     const v = d.cells[i];
-    let rgb: [number, number, number] = [251, 248, 241];
-    if (v !== BLANK && (done || (painted && painted[i]))) {
+    if (v === BLANK) continue;
+    let rgb: [number, number, number];
+    if (done || painted![i]) {
       if (t.kind === 'color') rgb = hexToRgb(t.palette[v].hex);
-      else { const gg = inkToGraySrgb(t.palette[v].ink); rgb = [gg, gg, gg]; }
-    } else if (v !== BLANK && !reveal) {
-      // Başlanmamış: hafif ızgara dokusu
-      const x = i % t.width, y = (i / t.width) | 0;
-      rgb = (x + y) % 2 ? [246, 240, 236] : [250, 246, 242];
-    }
-    img.data.set([...rgb, 255], i * 4);
+      else { const g = inkToGraySrgb(t.palette[v].ink); rgb = [g, g, g]; }
+    } else if (line) rgb = [line[i * 4], line[i * 4 + 1], line[i * 4 + 2]];
+    else { const g = Math.min(250, softGray(cellLuma(t, v)) + 14); rgb = [g, g, g]; }
+    out.set([rgb[0], rgb[1], rgb[2], 255], i * 4);
   }
-  const tmp = document.createElement('canvas');
-  tmp.width = t.width;
-  tmp.height = t.height;
-  tmp.getContext('2d')!.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = t.kind === 'monochrome' && cell < 3;
-  g.drawImage(tmp, 0, 0, c.width, c.height);
-  const url = c.toDataURL();
-  cache.set(key, url);
-  return url;
+  return remember(key, pixelsToUrl(t.width, t.height, out));
 }
 
-/** hide: gizemli kişisel koleksiyondaki eser — tamamlanana kadar boyanan hücreler bile gösterilmez. */
-export function Thumb({ t, p, size = 200, gray = false, hide = false }: { t: Template; p?: Progress; size?: number; gray?: boolean; hide?: boolean }) {
+/** Gizemli mi: kişisel sürpriz, gizemli kişisel koleksiyon ya da seçilmiş sürpriz eser. */
+export function isSealed(t: Template, mysteryIds?: ReadonlySet<string>): boolean {
+  return !!t.hidden || !!mysteryIds?.has(t.id) || SURPRISE_IDS.has(t.id);
+}
+
+/** Kartta ve ekranlarda görünen ad: gizemli eserde gerçek ad bitene kadar görünmez. */
+export function cardTitle(t: Template, p?: Progress, sealed = isSealed(t)): string {
+  const fallback = t.custom ? 'Bize Özel Bir Anı' : 'Adsız eser';
+  if (p?.completedAt) return cleanTitle(t.title, fallback);
+  if (sealed) return t.custom ? cleanTitle(t.mysteryTitle, 'Bize Özel Bir Anı') : (t.mysteryTitle || 'Gizemli Eser');
+  return cleanTitle(t.title, fallback);
+}
+
+/** Eski arayüz uyumu: tamamlanmamış gizemli eser için gizemli ad. */
+export const displayTitle = (t: Template, p?: Progress) => cardTitle(t, p);
+
+export function SealedArt() {
+  return <span className="q" aria-hidden><span className="sealed-art"><i /></span></span>;
+}
+
+export function Thumb({ t, p, sealed, kind: forced }: { t: Template; p?: Progress; sealed?: boolean; kind?: PreviewKind }) {
+  const kind = forced ?? previewKind(t, p, sealed ?? isSealed(t));
   const ref = useRef<HTMLImageElement>(null);
+  const [ok, setOk] = useState(true);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const reveal = !!p?.completedAt || (!t.hidden && !hide && !!p);
-    if (!t.lazy || !reveal) { el.src = thumbUrl(t, p, size, gray && !hide, hide); return; }
-    // Koleksiyon eseri, başlanmış: hücreler gerektiğinde yüklenir
+    if (!el || kind === 'sealed') return;
     let alive = true;
-    el.src = blankThumb(t, size);
-    ensureTemplate(t).then((full) => { if (alive && ref.current) ref.current.src = thumbUrl(full, p, size); }).catch(() => {});
+    const set = (u: string | null) => { if (alive && ref.current && u) { ref.current.src = u; setOk(true); } };
+    const run = async () => {
+      if (kind === 'gray' || kind === 'line') {
+        if (t.lazy) { const u = await atlasUrl(t.id).catch(() => null); if (u) return set(u); }
+        const full = t.lazy ? await ensureTemplate(t) : t;
+        return set(baseUrl(full));
+      }
+      const full = t.lazy ? await ensureTemplate(t) : t;
+      set(liveUrl(full, p!, kind === 'final'));
+    };
+    run().catch(() => alive && setOk(false));
     return () => { alive = false; };
-  }, [t, p, size, gray, hide]);
-  return <img ref={ref} alt="" draggable={false} />;
+  }, [t, p?.paintedCount, p?.updatedAt, p?.completedAt, kind]); // eslint-disable-line
+  if (kind === 'sealed') return <SealedArt />;
+  return <img ref={ref} alt="" draggable={false} style={ok ? undefined : { visibility: 'hidden' }} />;
 }
 
-/** Sürprizi bozmayan başlık. */
-export function displayTitle(t: Template, p?: Progress, index?: number): string {
-  if (p?.completedAt) return t.title;
-  if (t.mysteryTitle) return t.mysteryTitle;
-  if (t.hidden || !p || p.mystery) return index !== undefined ? `Gizemli Resim ${index + 1}` : 'Gizemli Resim';
-  return t.title;
+/** Önceki sürümle uyum: canvas'a gerek olmadan önizleme adresi (galeri paylaşımı vb.). */
+export function previewUrl(t: Template, p: Progress | undefined): string | null {
+  if (t.lazy) return null;
+  if (p?.completedAt) return liveUrl(t, p, true);
+  if (p && p.paintedCount > 0) return liveUrl(t, p, false);
+  return baseUrl(t);
 }

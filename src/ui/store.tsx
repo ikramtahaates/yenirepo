@@ -48,7 +48,7 @@ export const useApp = () => useContext(Ctx);
 export function applyTheme(theme: Settings['theme']) {
   const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1b1720' : '#f8f3ee');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#19141e' : '#fdf6f9');
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {

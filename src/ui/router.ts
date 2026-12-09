@@ -1,23 +1,44 @@
-/** Küçük hash yönlendirici: her statik barındırmada (GitHub Pages dahil) çalışır. */
+/**
+ * Küçük hash yönlendirici: her statik barındırmada çalışır. v0.8.0: ekran başına kaydırma konumu
+ * saklanır; geri gelince ve alt sekmeye dönünce aynı yerden sürer, yeni ekran en üstten açılır.
+ */
 import { useEffect, useState } from 'react';
 
 let depth = 0;
+const scrolls = new Map<string, number>();
+let current = location.hash;
+let restoreNext = true; // tarayıcı geri/ileri ve sekme dönüşü: konumu geri yükle
+
 window.addEventListener('hashchange', () => { depth++; });
+// Konum sürekli kaydedilir (hash değişince eski sayfanın konumu bilinir)
+window.addEventListener('scroll', () => { scrolls.set(current, window.scrollY); }, { passive: true });
 
 const parse = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean).map(decodeURIComponent);
 
 export function useRoute(): string[] {
   const [r, setR] = useState(parse);
   useEffect(() => {
-    const on = () => { setR(parse()); window.scrollTo(0, 0); };
+    const on = () => {
+      const restore = restoreNext;
+      restoreNext = true;
+      current = location.hash;
+      setR(parse());
+      const y = restore ? scrolls.get(current) ?? 0 : 0;
+      // İçerik çizildikten sonra (iki kare) konuma git
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return r;
 }
 
-export function go(path: string) {
-  location.hash = '#/' + path.replace(/^\//, '');
+/** Yeni ekrana git (en üstten açılır). `restore`: alt sekme gibi dönüşlerde eski konum korunur. */
+export function go(path: string, opts: { restore?: boolean } = {}) {
+  const h = '#/' + path.replace(/^\//, '');
+  if (h === location.hash) return;
+  restoreNext = !!opts.restore;
+  location.hash = h;
 }
 
 /** Uygulama içinde geldiysek geri git; doğrudan bağlantıyla açıldıysa üst sayfaya. */

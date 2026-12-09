@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import { templateById } from '../../content/registry';
 import { collectionProgress, formatDay, itemUnlocked } from '../../core/personal';
 import { markOpened } from '../../storage/db';
-import { Icon } from '../components/Icon';
 import { TemplateCard } from '../components/TemplateCard';
-import { back } from '../router';
+import { Bar, Empty, TopBar } from '../kit';
 import { useApp } from '../store';
 
 export function PersonalCollectionView({ id }: { id: string }) {
@@ -18,15 +17,12 @@ export function PersonalCollectionView({ id }: { id: string }) {
     // Tamamlanma mesajı: kutlama yalnız ilk kez (çoklu sekmede de)
     if (c && pr?.complete) void markOpened('collections', c.id).then((first) => { if (first) { setCelebrate(true); void refreshPersonal(); } });
   }, [c?.id, pr?.complete]); // eslint-disable-line
-  if (!c || !pr) return <div className="page"><div className="empty"><p>Bu koleksiyon bulunamadı.</p></div></div>;
+  if (!c || !pr) return <div className="page"><TopBar title="Koleksiyon" backTo="surprizler" /><Empty icon="album" title="Bu koleksiyon bulunamadı" /></div>;
   return (
     <div className="page">
-      <div className="topbar">
-        <button className="icon-btn" onClick={() => back('surprizler')} aria-label="Geri"><Icon name="back" /></button>
-        <div className="title"><h1>{c.name}</h1><div className="sub">{c.date ? formatDay(c.date) + ' · ' : ''}{pr.done}/{pr.total} boyama</div></div>
-      </div>
+      <TopBar title={c.name} sub={`${c.date ? formatDay(c.date) + ' · ' : ''}${pr.done}/${pr.total} boyama`} backTo="surprizler" />
       {c.description ? <p className="muted pcol-desc">{c.description}</p> : null}
-      <div className="bar"><i style={{ width: `${pr.total ? (pr.done / pr.total) * 100 : 0}%` }} /></div>
+      <Bar thick pct={pr.total ? (pr.done / pr.total) * 100 : 0} />
       {pr.complete && c.completionMessage ? (
         <div className={'card pcol-done' + (celebrate ? ' celebrate' : '')} role="status">
           <span aria-hidden>♡</span>
