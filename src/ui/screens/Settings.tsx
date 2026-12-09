@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AUTO_FILL_LEVELS, type Settings as S } from '../../core/types';
 import { dataSummary, exportBackup, importBackup, requestPersistence, resetAllData, type DataSummary } from '../../storage/db';
 import { collectionTemplates } from '../../content/registry';
+import { applyUpdate, checkForUpdates, type CheckResult } from '../../pwa/update';
 import { Icon } from '../components/Icon';
 import { back, go } from '../router';
 import { useApp } from '../store';
@@ -37,6 +38,12 @@ export function Settings() {
   const [summary, setSummary] = useState<DataSummary | null>(null);
   const [word, setWord] = useState('');
   const [resetting, setResetting] = useState(false);
+  /** Güncellemeleri denetle (elle). */
+  const [upd, setUpd] = useState<CheckResult | 'checking' | null>(null);
+  const UPD_TEXT: Record<CheckResult | 'checking', string> = {
+    checking: 'Denetleniyor…', current: 'Uygulama güncel ✓', ready: 'Yeni bir sürüm hazır ♡',
+    offline: 'İnternet bağlantısı yok; bağlanınca yeniden dene.', unsupported: 'Bu açılışta güncelleme denetlenemiyor.', error: 'Denetlenemedi; biraz sonra yeniden dene.',
+  };
   const builtIn = collectionTemplates().length; // 100 eserlik koleksiyon (Anı Takvimi eserleri ayrıca korunur)
   const WORD = 'SIFIRLA';
   const wordOk = word.trim().toLocaleUpperCase('tr-TR') === WORD;
@@ -183,6 +190,12 @@ export function Settings() {
           <span className="lbl">Atölye<small>Fotoğraftan renkli ve siyah-beyaz boyama üret</small></span><Icon name="wand" className="" />
         </button>
         <div className="item"><span className="lbl">Sürüm<small>{__APP_VERSION__} · reklamsız · hesapsız · çevrimdışı</small></span></div>
+        <div className="item">
+          <span className="lbl">Güncellemeler<small role="status" aria-live="polite">{upd ? UPD_TEXT[upd] : 'Yeni sürüm varsa hemen bul'}</small></span>
+          {upd === 'ready'
+            ? <button className="btn small primary" onClick={applyUpdate}>Şimdi güncelle</button>
+            : <button className="btn small" disabled={upd === 'checking'} onClick={async () => { setUpd('checking'); setUpd(await checkForUpdates()); }}><Icon name="refresh" /> Denetle</button>}
+        </div>
       </Group>
 
       <Group title="Sıfırlama">

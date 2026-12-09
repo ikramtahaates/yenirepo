@@ -239,4 +239,6 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
 - [ ] T1 Uygulamayı tamamen kapatmadan (yalnız ana ekrana dönüp) bir süre sonra yeniden aç: yeni
       sürüm yayımlandıysa "Yeni bir sürüm hazır" bildirimi çıkıyor.
 - [ ] T2 "Sonra" de, ana ekrana dön ve uygulamaya geri gel: bildirim yeniden çıkıyor.
+- [ ] T3 Ayarlar → Güncellemeler → Denetle: güncelse "Uygulama güncel ✓"; yeni sürüm varsa
+      "Şimdi güncelle" ile geçiliyor; uçak modunda "İnternet bağlantısı yok".
 

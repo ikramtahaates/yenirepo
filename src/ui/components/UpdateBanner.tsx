@@ -4,36 +4,16 @@
  * Kayıtlı ilerleme IndexedDB'de olduğundan güncelleme verileri etkilemez.
  */
 import { useEffect, useState } from 'react';
-import { registerSW } from 'virtual:pwa-register';
-
-let updateFn: ((reload?: boolean) => Promise<void>) | null = null;
+import { applyUpdate, onOfflineReady, onUpdateReady, startUpdates } from '../../pwa/update';
 
 export function UpdateBanner() {
   const [need, setNeed] = useState(false);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
-    if (import.meta.env.DEV) return;
-    updateFn = registerSW({
-      onNeedRefresh: () => setNeed(true),
-      onOfflineReady: () => { setOffline(true); setTimeout(() => setOffline(false), 4000); },
-      onRegisteredSW: (_url, reg) => {
-        if (!reg) return;
-        // v0.6.2: iPhone'da ana ekran uygulaması arka plandan dönünce sayfa yeniden yüklenmez ve
-        // zamanlayıcılar arka planda durur; yalnız açılışta + saatte bir denetlemek güncellemeyi
-        // kaçırıyordu. Artık öne gelince, odaklanınca ve internet dönünce de denetlenir (en sık 30 sn).
-        let last = Date.now();
-        const check = () => {
-          if (reg.waiting) { setNeed(true); return; } // "Sonra" denmiş bekleyen sürüm: yeniden göster
-          if (Date.now() - last < 30_000 || !navigator.onLine) return;
-          last = Date.now();
-          void reg.update().catch(() => {});
-        };
-        setInterval(check, 60 * 60 * 1000);
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
-        window.addEventListener('focus', check);
-        window.addEventListener('online', check);
-      },
-    });
+    const offA = onUpdateReady(() => setNeed(true));
+    const offB = onOfflineReady(() => { setOffline(true); setTimeout(() => setOffline(false), 4000); });
+    startUpdates();
+    return () => { offA(); offB(); };
   }, []);
   if (!need && !offline) return null;
   return (
@@ -44,7 +24,7 @@ export function UpdateBanner() {
         {need ? (
           <>
             <span>Yeni bir sürüm hazır ♡</span>
-            <button className="btn small primary" onClick={() => updateFn?.(true)}>Güncelle</button>
+            <button className="btn small primary" onClick={applyUpdate}>Güncelle</button>
             <button className="btn small" onClick={() => setNeed(false)}>Sonra</button>
           </>
         ) : (

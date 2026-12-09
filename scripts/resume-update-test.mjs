@@ -74,6 +74,37 @@ try {
   const waiting = await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
   check('"Güncelle" ile yeni sürüme geçiliyor (bekleyen sürüm kalmıyor)', !waiting);
   await ctx.close();
+
+  // Ayarlar → Güncellemeler → Denetle (elle; bekleme sınırı yok)
+  const ctx2 = await browser.newContext(devices['iPhone 13']);
+  const p2 = await ctx2.newPage();
+  await p2.goto(BASE);
+  await p2.waitForSelector('.worlds');
+  await p2.evaluate(() => navigator.serviceWorker.ready);
+  await p2.reload();
+  await p2.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p2.goto(`${BASE}/#/ayarlar`);
+  const status = () => p2.locator('.item:has-text("Güncellemeler") small').textContent();
+  const btn = p2.locator('.item:has-text("Güncellemeler") button');
+  await btn.click();
+  await p2.waitForFunction(() => !/Denetleniyor/.test(document.querySelector('.item small[role=status]')?.textContent ?? ''), null, { timeout: 30000 });
+  check('Ayarlar: güncelken "Uygulama güncel"', /güncel/.test(await status()), await status());
+  await ctx2.setOffline(true);
+  await btn.click();
+  await p2.waitForTimeout(500);
+  check('Ayarlar: internet yokken açıklayıcı mesaj', /İnternet bağlantısı yok/.test(await status()), await status());
+  await ctx2.setOffline(false);
+  appendFileSync(path.join(serve, 'sw.js'), '\n// bir yeni sürüm daha\n');
+  const r0 = swRequests;
+  await btn.click(); // 30 sn beklemeden
+  await p2.waitForFunction(() => !/Denetleniyor/.test(document.querySelector('.item small[role=status]')?.textContent ?? ''), null, { timeout: 30000 });
+  const ready = /Yeni bir sürüm hazır/.test(await status()) && (await p2.locator('button:has-text("Şimdi güncelle")').count()) === 1;
+  await p2.screenshot({ path: 'docs/screenshots/v062-ayarlar-guncelleme.png' });
+  check('Ayarlar: yeni sürüm hemen bulunuyor, "Şimdi güncelle" çıkıyor', ready && swRequests > r0, await status());
+  await Promise.all([p2.waitForEvent('load', { timeout: 15000 }).catch(() => null), p2.click('button:has-text("Şimdi güncelle")')]);
+  await p2.waitForTimeout(1200);
+  check('Ayarlar: "Şimdi güncelle" ile yeni sürüme geçiliyor', !(await p2.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)));
+  await ctx2.close();
 } finally {
   await browser.close();
   server.close();

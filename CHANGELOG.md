@@ -11,6 +11,11 @@ v0.6.1 korunuyor: `claude/surum-v0.6.1` dalı. Yalnız güncelleme bildirimi de�
   bir; gereksiz istek yok). "Sonra" denen bekleyen sürümün bildirimi bir sonraki öne gelişte yeniden
   çıkar. Yeni test: `scripts/resume-update-test.mjs` (gerçek service worker, sayfa yenilenmeden).
 
+### Eklendi
+- **Ayarlar → Diğer → Güncellemeler → Denetle:** beklemeden denetler; sonucu yazar (Uygulama güncel ✓ /
+  Yeni bir sürüm hazır ♡ + "Şimdi güncelle" / internet yok). Güncelleme mantığı tek modülde
+  (`src/pwa/update.ts`); bildirim ve düğme aynı yerden çalışır.
+
 ## 0.6.1 — Anı Takvimi ve Aylık Koleksiyonlar
 
 v0.6.0 korunuyor: `claude/surum-v0.6.0` dalı. Doğal Piksel motoru, 100 eser, kayıtlar, rozetler,
