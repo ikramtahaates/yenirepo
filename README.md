@@ -17,7 +17,7 @@ azaltma, ImageMagick ile hücre hücre aynı sonuç), **Klasik** (altı profil, 
 96 renge kadar) ve **Sanatsal — deneysel** (iki aşamalı illüstrasyon). Hiçbiri yapay zekâ
 kullanmaz. Zor ve üstü seviyelerde resim **dört bölüm halinde** sırayla boyanabilir.
 
-**Sürüm:** 0.7.0 · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
+**Sürüm:** 0.8.0 (tasarım onayı bekliyor) · Test yayını: Cloudflare Pages (`claude/akilli-boyama-motoru` dalı).
 
 ## Hızlı başlangıç
 
@@ -67,6 +67,8 @@ npm run icons        # uygulama simgeleri
 - [docs/TEST-RAPORU.md](docs/TEST-RAPORU.md) — yapılan ve **yapılamayan** testler
 - [docs/YAYINLAMA.md](docs/YAYINLAMA.md) — ücretsiz yayınlama ve telefona kurulum
 - [docs/GIZLILIK.md](docs/GIZLILIK.md) — kişisel veriler ve fotoğraflar
+- [docs/TASARIM-SISTEMI.md](docs/TASARIM-SISTEMI.md) — v0.8.0 tasarım sistemi; paftalar `docs/tasarim/`
+- [docs/KALITE-RAPORU-v080.md](docs/KALITE-RAPORU-v080.md) — mini ve takvim eserlerinin görsel değerlendirmesi
 - [docs/KULLANICI-REHBERI.md](docs/KULLANICI-REHBERI.md) — v0.7.0 yenilikleri, kullanım
 - [docs/HEDIYE-PAKETI.md](docs/HEDIYE-PAKETI.md) — hediye paketi, mektup ve özel gün hazırlama
 - [docs/ICERIK-URETIMI.md](docs/ICERIK-URETIMI.md) — mini eserlerin üretim yöntemi

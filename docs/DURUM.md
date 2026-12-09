@@ -1,9 +1,24 @@
 # Proje durumu
 
-**Sürüm:** 0.7.0 (dal `claude/v070-mini-ozel` → `claude/akilli-boyama-motoru`, Cloudflare test yayını — **yayında**, `ef0fe63`, üretim denetimi başarılı ve canlı paket doğrulandı) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %75
+**Sürüm:** 0.8.0 — **tasarım onayı bekliyor** (dal `claude/v080-arayuz`, Cloudflare dal önizlemesi; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %80
 
-Korunan sürümler: `claude/surum-v0.1.0`, `claude/surum-v0.2.0`, `claude/surum-v0.2.1`, `claude/surum-v0.3.0`, `claude/surum-v0.3.1`, `claude/surum-v0.3.2`, `claude/surum-v0.4.0`, `claude/surum-v0.5.0`, `claude/surum-v0.6.0`, `claude/surum-v0.6.1`, `claude/surum-v0.6.2` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`
-(etiketler bu oturumdan GitHub'a gönderilemedi; yerel etiketler mevcut).
+Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.6.2`, `claude/surum-v0.7.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`.
+
+## v0.8.0 özeti
+Büyük arayüz dönüşümü: merkezi tasarım sistemi, dört sekmeli alt gezinme, yeni ana sayfa, Keşfet
+kütüphanesi, yeniden düzenlenen boyama ekranı, beş adımlı Atölye, yenilenen Anı Takvimi, Bize Özel
+(anı defteri), Albümüm, Yolculuğum ve Ayarlar; yeni önizleme kuralları ve özgün piksel kapaklar.
+Motorlar, eser kimlikleri, hücre haritaları ve kayıt biçimi değişmedi. Tasarım sistemi:
+TASARIM-SISTEMI.md · paftalar: `docs/tasarim/`.
+
+## v0.8.0 bilinen eksikler
+- Gerçek iPhone/iPad'de test **edilmedi** (Chromium emülasyonu). Liste: CIHAZ-TEST-LISTESI §V.
+- Motorda "yeniden yap" yok; arayüzde yalnız "geri al" var (motor bu sürümde değiştirilmedi).
+- Telefonda (≤ 400 px) boyama yöntemi düğmeleri yalnız ikonla görünür; etiketler ekran okuyucuda var.
+- Ana JS paketi 473 KB (gzip 134 KB): içerik manifestleri (koleksiyon kataloğu, mini, takvim ≈ 190 KB)
+  hâlâ ilk pakette; ana sayfa bunlara ihtiyaç duyuyor. v0.9'da manifestler ayrı dosyaya alınabilir.
+- 22 mini/takvim eseri zayıf bulundu, hücreleri değiştirilmedi (KALITE-RAPORU-v080.md).
+- Tarih kilitleri sürpriz korumasıdır, güvenlik değil (v0.7.0'dan beri aynı).
 
 ## v0.7.0 özeti
 Mini Boyama Dünyası (100 özgün mini eser, 5 kategori), Bize Özel: kişisel koleksiyonlar, gizli

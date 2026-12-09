@@ -1,4 +1,24 @@
-# Kullanıcı rehberi — v0.7.0 yenilikleri
+# Kullanıcı rehberi
+
+## v0.8.0: yeni düzen
+- **Alttaki dört sekme:** Ana Sayfa · Keşfet · Atölye · Albümüm. Boyarken sekmeler gizlenir.
+- **Ana Sayfa:** karşılama, kaldığın yerden devam, günün küçük mutluluğu (Anı Takvimi'ne bağlantı),
+  dört dünya kartı (Renkli, Siyah Beyaz, Mini, Bize Özel) ve küçük ilerleme alanı (Yolculuğum'a gider).
+  Ayarlar sağ üstteki dişlide.
+- **Keşfet:** bütün boyamalar; üstte arama, Tür (Tümü/Renkli/Siyah-Beyaz/Mini) ve Durum çipleri; kategori
+  ve zorluk sağdaki filtre düğmesinin açtığı panelde. Sağ üstteki karıştırma düğmesi rastgele eser açar.
+- **Önizlemeler:** başlanmamış eserler soluk gri (siyah-beyazlar çizgi) görünür; bitenler gerçek
+  renkleriyle; mühürlü kartlar gerçek sürprizlerdir — bitene kadar ne olduğu görünmez.
+- **Boyama:** üstte geri, ad ve ilerleme, favori, ⋯. Altta yöntem (Dokun/Boya), geri al, kaydırma eli ve
+  palet; tuval köşesinde yakınlaştır, uzaklaştır, sığdır. ⋯ menüsü: ipucu, önizlemeyi göster/gizle, odak
+  modu, biten renkleri gizle, büyük palet, eseri sıfırla.
+- **Atölye:** 1 fotoğraf seç · 2 kadrajla (sürükle, yakınlaştır, döndür) · 3 tür · 4 zorluk (tahmini
+  süreler) · 5 önizleme (fotoğraf ↔ boyama), ad ve gizem seçimi, "Boyamaya başla". Ayrıntılı ayarlar
+  "Gelişmiş ayarlar"da.
+- **Albümüm:** Tamamlananlar ve Yarım kalanlar; filtre ve sıralama; esere dokununca tam ekran,
+  kaydet/paylaş, yeniden boya. Sağ üstteki kupa Yolculuğum'u açar.
+
+# v0.7.0 yenilikleri
 
 ## Mini Boyama Dünyası
 - Ana ekranda dünyaların altındaki **Mini Boyama Dünyası** kartı. Kartta kaç mini eserin bittiği yazar.

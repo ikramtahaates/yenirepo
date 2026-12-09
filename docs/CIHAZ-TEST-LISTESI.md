@@ -258,3 +258,23 @@ Ayarlar'ın en altında **0.4.0** görünmeli.
       boşaltınca hiçbir boş metin kalmıyor.
 - [ ] U9 Uçak modunda Mini Dünya ve Bize Özel açılıyor.
 
+## V. v0.8.0 — Yeni arayüz (önce dal önizlemesinde)
+Önizleme adresi ayrı bir kökendir: yayındaki kayıtların orada görünmez. Ayarlar → Diğer → "Örnek
+verilerle dene" kişisel olmayan örnek ilerleme ekler.
+- [ ] V1 Ana sayfa: logo, karşılama, kaldığın yer kartı, günün boyaması, dört dünya kartı, ilerleme
+      alanı; ekran fazla uzun değil; alt sekmeler ana ekran çubuğunun üstünde.
+- [ ] V2 Keşfet: arama, Tür ve Durum çipleri, sağdaki filtre düğmesi alt paneli açıyor; gri ve çizgi
+      önizlemeler net (bulanık değil); mühürlü sürpriz kartları.
+- [ ] V3 Sekme değiştirip dönünce filtre ve kaydırma yeri korunuyor; iPhone'da kenardan geri
+      kaydırma hareketi önceki ekrana dönüyor.
+- [ ] V4 Boyama: tuval büyük; palet parmakla rahat kayıyor; numaralar okunuyor; seçili renk belirgin;
+      biten renkte nane onay; ⋯ menüsünde ipucu, odak modu, biten renkleri gizle, büyük palet.
+- [ ] V5 iPad yatay + Apple Pencil: palet kenara alınabiliyor (yan panel), kalemle boyama ve parmakla
+      kaydırma eskisi gibi.
+- [ ] V6 Atölye: fotoğraf seç → kırp/döndür → tür → zorluk (tahmini süreler) → önizleme; geri dönünce
+      seçimler duruyor; klavye açılınca ad alanı görünür kalıyor; "Boyamaya başla" eseri açıyor.
+- [ ] V7 Anı Takvimi, Bize Özel (zarf kartlar, mühürlü mektup), Albümüm (Tamamlananlar/Yarım kalanlar),
+      Yolculuğum (Genel/Rozetler/İlerleme), Ayarlar (gruplar, en altta Verileri sıfırla).
+- [ ] V8 Koyu tema ve Hareketi Azalt; uygulama ikonu ve açılış ekranı yeni kalp.
+- [ ] V9 Onaydan sonra yayın: güncelleme bildirimi geliyor, tüm kayıtlar yerinde.
+

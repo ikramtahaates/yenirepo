@@ -109,9 +109,18 @@ export function Thumb({ t, p, sealed, kind: forced }: { t: Template; p?: Progres
   const kind = forced ?? previewKind(t, p, sealed ?? isSealed(t));
   const ref = useRef<HTMLImageElement>(null);
   const [ok, setOk] = useState(true);
+  // Yalnız ekrana yaklaşınca üretilir (uzun listelerde açılış hızı ve bellek)
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     const el = ref.current;
-    if (!el || kind === 'sealed') return;
+    if (near || !el) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: '600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near, kind]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || kind === 'sealed' || !near) return;
     let alive = true;
     const set = (u: string | null) => { if (alive && ref.current && u) { ref.current.src = u; setOk(true); } };
     const run = async () => {
@@ -125,7 +134,7 @@ export function Thumb({ t, p, sealed, kind: forced }: { t: Template; p?: Progres
     };
     run().catch(() => alive && setOk(false));
     return () => { alive = false; };
-  }, [t, p?.paintedCount, p?.updatedAt, p?.completedAt, kind]); // eslint-disable-line
+  }, [t, p?.paintedCount, p?.updatedAt, p?.completedAt, kind, near]); // eslint-disable-line
   if (kind === 'sealed') return <SealedArt />;
   return <img ref={ref} alt="" draggable={false} style={ok ? undefined : { visibility: 'hidden' }} />;
 }

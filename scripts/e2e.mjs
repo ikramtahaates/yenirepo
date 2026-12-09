@@ -956,9 +956,10 @@ async function tap(cdp, p) {
   const { ctx, page } = await newCtx(devices['iPhone 13']);
   const cdp = await ctx.newCDPSession(page);
   const statsTxt = async () => (await page.locator('.stats').allInnerTexts()).join(' | ');
-  await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
   const t0 = Date.now();
   await workshop(page, 'content-src/test-images/astronaut.png', { aspect: '3:4' });
+  // Önizleme dönüşümü sürerken ana iş parçacığı izlenir (sihirbaz sayfası açıldıktan sonra)
+  await page.evaluate(() => { window.__gap = 0; let last = performance.now(); const tick = (t) => { window.__gap = Math.max(window.__gap, t - last); last = t; if (!window.__stopGap) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
   check('v0.3.2 Atölye: üç motor (Gelişmiş ayarlarda); varsayılan Doğal Piksel', await page.locator('.segmented button.on:has-text("Doğal Piksel — önerilen")').count() === 1
     && await page.locator('.segmented button:has-text("Klasik")').count() === 1 && await page.locator('.segmented button:has-text("Sanatsal — deneysel")').count() === 1);
   await wsDone(page, 'both');

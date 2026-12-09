@@ -184,6 +184,20 @@ kategorilere eşlenir. Filtre yardımcıları `content/pick.ts` (durum, rastgele
   (`#/hazirla`), `components/LetterView.tsx`. Mağaza (`store.tsx`): `pdata`, `refreshPersonal`,
   `mysteryIds`. `Thumb`/`TemplateCard`: gri önizleme, gizem ve sıra kilidi.
 
+## Arayüz mimarisi (v0.8.0)
+
+- **İskelet** `src/ui/App.tsx`: `Shell` (rota → ekran, alt sekme çubuğu, odak modu), ekran parçaları
+  (`part`/`screen`: ilk ihtiyaçta yükle, yüklüyse askıya almadan çiz).
+- **Tasarım sistemi** `src/ui/styles.css` (token'lar → bileşenler → ekranlar), `src/ui/kit.tsx`
+  (TopBar, SectionHead, Bar, Sheet, Dialog, Empty, Loading, Group/Row, Segmented, Chips, useSticky),
+  `src/ui/components/Icon.tsx`, `src/ui/art.ts` (piksel sanatı), `src/ui/focus.ts` (sekme gizleme).
+- **Önizleme** `src/core/preview.ts` (kurallar, saf), `src/content/surprise.ts`,
+  `src/ui/components/Thumb.tsx` (atlas, bellek önbelleği, yakınlaşınca üretim),
+  `src/content/generated/previews.json` + `public/onizleme/koleksiyon.png`.
+- **Ekranlar:** Home, Library (Keşfet + Renkli/Siyah Beyaz/Mini dünyaları), Paint, Workshop (5 adım),
+  Calendar, Surprises (Bize Özel), Prepare, PersonalCollection, Gallery (Albümüm), Journey, Settings.
+- **Önizleme ortamı:** `src/ui/sample.ts` — yayın adresi dışında Ayarlar'da "Örnek verilerle dene".
+
 ## Yeni bir oyun türü eklemek
 
 1. `core/types.ts` → `GameKind`/`Geometry`'ye ekle.

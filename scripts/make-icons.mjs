@@ -1,4 +1,5 @@
 // Uygulama simgelerini favicon.svg'den üretir (Playwright Chromium).
+// v0.8.0: üretilen PNG'ler ardından 96 renkli palet PNG'ye sıkıştırıldı (Pillow, titreşimsiz): 160 KB → 4 KB.
 import { chromium } from './lib/pw.mjs';
 import { readFileSync } from 'node:fs';
 const svg = readFileSync('public/icons/favicon.svg', 'utf8');

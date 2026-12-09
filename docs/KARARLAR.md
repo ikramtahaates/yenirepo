@@ -314,3 +314,37 @@ arayüz ve belgeler bunu "sürpriz koruması" olarak anlatır, güvenlik garanti
 **K-34 · v0.6.1 Yolculuğum sayaç hatası.** Koleksiyon kataloğu takvim eserlerini de sayıyordu
 ("x/131"). `builtIn` artık takvim ve mini eserleri dışarıda tutar; regresyon uçtan uca testte.
 
+**K-35 · Önizleme kuralları ve gerçek sürprizler.** v0.7.0'a kadar 100 eserlik koleksiyonun bütün
+başlanmamış eserleri "?" ve gizemli adla görünüyordu; keşif zayıftı. v0.8.0: tamamlanan → gerçek
+sonuç; devam eden → soluk taban + boyanan hücreler; başlanmamış renkli, mini ve takvim → soluk gri;
+başlanmamış siyah-beyaz koleksiyon → çizgi (4 ton basamağında sınırlar; tonları ele vermez); gizemli →
+mühürlü kart. Gizem topluca kaldırılmadı: kişisel gizli eserler, gizemli kişisel koleksiyon eserleri ve
+koleksiyonda **her kategori ve türün en büyük eseri** (10 eser, `content/surprise.ts`, belirlenimci)
+gerçek sürpriz olarak kalır. Boyama ekranındaki "Gizemli mod" (tuvalde soluk önizleme) ayarı ayrıdır,
+değişmedi.
+
+**K-36 · Önizleme atlası.** 79 koleksiyon eserinin başlanmamış önizlemesi derlemede tek PNG atlasa
+çizilir (`scripts/build-previews.ts`, gri+alfa, 128 KB, çevrimdışı önbellekte). Böylece Keşfet her eser
+için ayrı dosya indirmez; sürpriz eserler atlasa hiç girmez. Diğer önizlemeler cihazda üretilir,
+bellekte (en çok 400) tutulur ve yalnız ekrana yaklaşınca hesaplanır.
+
+**K-37 · Gezinme.** Dört sekme: Ana Sayfa, Keşfet, Atölye, Albümüm. Ayarlar ana sayfanın sağ üstünde;
+Anı Takvimi ve Bize Özel ana sayfadaki kartlardan; Yolculuğum ana sayfadaki ilerleme alanından ve
+Albümüm'den. Boyama ekranında sekme çubuğu yok; Atölye'nin 2–5. adımlarında gizlenir. Eski adresler
+(`#/dunya/color`, `#/mini`, `#/galeri` …) çalışmaya devam eder. Hash yönlendirici korunur; ekran başına
+kaydırma konumu ve filtreler oturum içinde saklanır.
+
+**K-38 · Kod bölme ve Suspense kısıtlaması.** Ana sayfa dışındaki ekranlar ayrı parçalar; boyama ve
+kütüphane açılıştan hemen sonra, diğerleri boşta hazırlanır (hepsi çevrimdışı önbellekte). React 19'un
+Suspense içerik gösterimini ~300 ms kısma davranışı ilk ölçümde boyama açılışını 121 → 444 ms'ye
+çıkardı; yüklenmiş parçalar artık askıya alınmadan doğrudan çiziliyor (127 ms).
+
+**K-39 · Teknik adlar.** iPhone fotoğraf adları (ör. `FEE0D2FE-…`, `IMG_1234`) ve iç kimlikler hiçbir
+yerde başlık olarak gösterilmez (`core/title.ts`); Atölye'de dosya adı yalnız anlamlıysa önerilir, yoksa
+"Bize Özel Bir Anı". Kayıtlı veri değişmez, yalnız görünüm.
+
+**K-40 · Motorlara dokunulmadı.** Boyama, Doğal Piksel, Klasik ve Sanatsal motorlar aynen kaldı. Boyama
+ekranında yalnız görsel katman değişti (araçların yeri, ⋯ menüsü, odak modu, büyük palet, biten renkleri
+gizleme — son ikisi yalnız görünüm ayarı). "Yeniden yap" motor desteği gerektirdiğinden eklenmedi.
+Ekran geçişinde tuvalin geçici 0 boyuta düşmesi (yeni parçalı yüklemede) arayüz katmanında yok sayılır.
+

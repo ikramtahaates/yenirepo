@@ -2,7 +2,7 @@
  * v0.8.0 uygulama iskeleti: dört sekmeli alt gezinme (Ana Sayfa, Keşfet, Atölye, Albümüm), ekran
  * başına kod bölme (yalnız ana sayfa ilk pakette), boyama ve odak ekranlarında gizlenen sekme çubuğu.
  */
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { useFocusMode } from './focus';
 import { useRoute, go } from './router';
 import { AppProvider, useApp } from './store';
@@ -12,28 +12,47 @@ import { Cheers } from './components/Cheers';
 import { Icon } from './components/Icon';
 import { Loading } from './kit';
 
+/**
+ * Ekran parçaları: ilk ihtiyaçta yüklenir. Yüklenmiş parça askıya alınmadan (Suspense'in ~300 ms
+ * gösterim kısıtlamasına takılmadan) hemen çizilir; yalnız ilk açılışta yükleniyor göstergesi çıkar.
+ */
+type Mod = Record<string, unknown>;
+function part<M extends Mod>(f: () => Promise<M>) {
+  let mod: M | undefined;
+  let p: Promise<M> | undefined;
+  const load = () => (p ??= f().then((m) => (mod = m)));
+  return { load, get: () => mod };
+}
+function screen<M extends Mod, P extends object>(pt: { load(): Promise<M>; get(): M | undefined }, pick: (m: M) => ComponentType<P>) {
+  const Lazy = lazy(() => pt.load().then((m) => ({ default: pick(m) })));
+  return function Screen(props: P) {
+    const m = pt.get();
+    if (m) { const C = pick(m); return <C {...props} />; }
+    return <Lazy {...props} />;
+  };
+}
 const load = {
-  library: () => import('./screens/Library'),
-  paint: () => import('./screens/Paint'),
-  album: () => import('./screens/Gallery'),
-  settings: () => import('./screens/Settings'),
-  ours: () => import('./screens/Surprises'),
-  journey: () => import('./screens/Journey'),
-  calendar: () => import('./screens/Calendar'),
-  pcol: () => import('./screens/PersonalCollection'),
-  prepare: () => import('./screens/Prepare'),
-  workshop: () => import('./screens/Workshop'),
+  library: part(() => import('./screens/Library')),
+  paint: part(() => import('./screens/Paint')),
+  album: part(() => import('./screens/Gallery')),
+  settings: part(() => import('./screens/Settings')),
+  ours: part(() => import('./screens/Surprises')),
+  journey: part(() => import('./screens/Journey')),
+  calendar: part(() => import('./screens/Calendar')),
+  pcol: part(() => import('./screens/PersonalCollection')),
+  prepare: part(() => import('./screens/Prepare')),
+  workshop: part(() => import('./screens/Workshop')),
 };
-const Library = lazy(() => load.library().then((m) => ({ default: m.Library })));
-const Paint = lazy(() => load.paint().then((m) => ({ default: m.Paint })));
-const Gallery = lazy(() => load.album().then((m) => ({ default: m.Gallery })));
-const Settings = lazy(() => load.settings().then((m) => ({ default: m.Settings })));
-const Surprises = lazy(() => load.ours().then((m) => ({ default: m.Surprises })));
-const Journey = lazy(() => load.journey().then((m) => ({ default: m.Journey })));
-const Calendar = lazy(() => load.calendar().then((m) => ({ default: m.Calendar })));
-const PersonalCollectionView = lazy(() => load.pcol().then((m) => ({ default: m.PersonalCollectionView })));
-const Prepare = lazy(() => load.prepare().then((m) => ({ default: m.Prepare })));
-const Workshop = lazy(() => load.workshop().then((m) => ({ default: m.Workshop })));
+const Library = screen(load.library, (m) => m.Library);
+const Paint = screen(load.paint, (m) => m.Paint);
+const Gallery = screen(load.album, (m) => m.Gallery);
+const Settings = screen(load.settings, (m) => m.Settings);
+const Surprises = screen(load.ours, (m) => m.Surprises);
+const Journey = screen(load.journey, (m) => m.Journey);
+const Calendar = screen(load.calendar, (m) => m.Calendar);
+const PersonalCollectionView = screen(load.pcol, (m) => m.PersonalCollectionView);
+const Prepare = screen(load.prepare, (m) => m.Prepare);
+const Workshop = screen(load.workshop, (m) => m.Workshop);
 
 type Tab = 'home' | 'explore' | 'workshop' | 'album';
 function tabOf(a: string): Tab {
@@ -98,8 +117,11 @@ function Shell() {
   // İlk açılıştan sonra sık kullanılan ekranlar arka planda hazırlanır (çevrimdışı önbellekte de var)
   useEffect(() => {
     if (!ready) return;
-    const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1200));
-    idle(() => { void load.library(); void load.paint(); void load.album(); });
+    // Boyama ve kütüphane en sık açılan ekranlar: hemen hazırlanır; diğerleri boşta
+    const t = setTimeout(() => { void load.paint.load(); void load.library.load(); }, 150);
+    const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
+    idle(() => { void load.album.load(); void load.calendar.load(); void load.ours.load(); void load.settings.load(); void load.journey.load(); });
+    return () => clearTimeout(t);
   }, [ready]);
   if (!ready) return <div className="page" />;
   return (

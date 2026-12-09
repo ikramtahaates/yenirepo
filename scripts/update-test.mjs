@@ -69,6 +69,31 @@ try {
   await page.waitForTimeout(1200);
   const oldDaily = await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get('daily'); q.onsuccess = () => { d.close(); ok(q.result); }; }); });
 
+  // v0.7.0+ kişisel veriler (koleksiyon, mektup, özel gün, favori, kişiselleştirme) ve yolculuk defteri:
+  // güncellemeden sonra birebir aynı kalmalı
+  const KV_KEYS = ['pcollections', 'letters', 'specialDays', 'favorites', 'personal', 'surpriseLog', 'journey'];
+  const kvSnap = () => page.evaluate(async (keys) => {
+    const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+    const out = {};
+    for (const k of keys) out[k] = await new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result ?? null); });
+    d.close();
+    if (out.journey) out.journey = { tp: out.journey.tp, badges: out.journey.badges, medals: out.journey.medals ?? null };
+    return JSON.stringify(out);
+  }, KV_KEYS);
+  if (Number(oldVer.split('.')[1]) >= 7) {
+    await page.evaluate(async () => {
+      const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+      await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); const s = tx.objectStore('kv');
+        s.put([{ id: 'k1', name: 'Test koleksiyonu', items: ['n-dostlar-tavsan'], mystery: true, sequential: false, createdAt: 1, updatedAt: 1 }], 'pcollections');
+        s.put([{ id: 'l1', title: 'Test mektubu', body: 'metin', unlock: { templateId: 'n-dostlar-tavsan' }, createdAt: 1 }], 'letters');
+        s.put([{ id: 'g1', title: 'Test günü', date: '12-24', yearly: true, createdAt: 1 }], 'specialDays');
+        s.put(['c-deniz-feneri'], 'favorites');
+        tx.oncomplete = ok; });
+      d.close();
+    });
+  }
+  const kvBefore = await kvSnap();
+
   // 4) Sunucuya yeni sürümü koy (Cloudflare'in dala gönderimden sonra yaptığı gibi)
   rmSync(serve, { recursive: true, force: true });
   cpSync('dist', serve, { recursive: true });
@@ -101,6 +126,7 @@ try {
   const after = await page.evaluate((j) => { const b = window.__paintSession.board; return { painted: b.paintedCount, partial: b.coverageOf(j) }; }, saved.j);
   check('Boyanmış hücreler korundu', after.painted === saved.painted, `${saved.painted} → ${after.painted}`);
   check('Yarım boyanmış hücre (maske) korundu', Math.abs(after.partial - saved.partial) < 1e-9, `%${Math.round(saved.partial * 100)}`);
+  check('Kişisel veriler ve yolculuk defteri birebir korundu (koleksiyon, mektup, özel gün, favori, rozet)', (await kvSnap()) === kvBefore, kvBefore.slice(0, 120));
   const keysNew = await page.evaluate(() => caches.keys());
   check('Eski önbellek temizlendi, tek precache kaldı', keysNew.filter((k) => k.includes('precache')).length === 1, keysNew.join(', '));
   // Çevrimdışı yeni sürüm

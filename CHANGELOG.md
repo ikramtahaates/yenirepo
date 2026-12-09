@@ -1,5 +1,53 @@
 # Değişiklik günlüğü
 
+## 0.8.0 — Büyük arayüz ve kullanıcı deneyimi dönüşümü (tasarım onayı bekliyor)
+
+v0.7.0 korunuyor: `claude/surum-v0.7.0`. Motorlar (boyama, Doğal Piksel, Klasik, Sanatsal), 231 yerleşik
+eser, kimlikler, hücre haritaları, kayıtlar, sıfırlama kuşağı ve v0.6.2 güncelleme mekanizması değişmedi.
+
+### Yeni
+- **Tasarım sistemi:** referans palete dayalı token'lar (kontrast için vurgu bir ton koyulaştırıldı),
+  ayrı tasarlanmış koyu tema, gömülü Nunito + Fraunces, ortak bileşenler, 24 px ikon ailesi, özgün piksel
+  kapaklar ve ay motifleri, yeni uygulama ikonu ve açılış ekranı. Belge: `docs/TASARIM-SISTEMI.md`.
+- **Gezinme:** alt sekmeler Ana Sayfa · Keşfet · Atölye · Albümüm; Ayarlar sağ üstte; boyamada sekme
+  çubuğu yok; sekmeler arasında filtre ve kaydırma konumu korunur; tarayıcı geri hareketi çalışır.
+- **Ana Sayfa:** karşılama, (varsa) kutlama kartları, kaldığın yerden, günün küçük mutluluğu, dört dünya
+  kartı, küçük ilerleme alanı. Eski hızlı düğmeler kalktı.
+- **Keşfet:** arama, Tür ve Durum çipleri, kategori/tür/zorluk alt panelde, rastgele eser; telefonda 2–3,
+  tablette 4–5 sütun; kartlarda teknik bilgi yok.
+- **Önizlemeler:** gri tonlu (renkli, mini, takvim), çizgi (siyah-beyaz koleksiyon), boyanan hücreler
+  (devam eden), gerçek sonuç (biten), mühürlü kart (gerçek sürprizler: kişisel gizli eserler, gizemli
+  kişisel koleksiyonlar ve koleksiyonun 10 büyük eseri).
+- **Boyama ekranı:** ince üst çubuk (geri, ad, ilerleme, favori, ⋯), büyük palet daireleri, onaylı biten
+  renkler, alt panelde seyrek seçenekler, odak modu, biten renkleri gizleme, büyük palet.
+- **Atölye:** beş adım (fotoğraf, kadraj + döndürme, tür, zorluk + tahmini süre, önizleme); bütün eski
+  ayarlar "Gelişmiş ayarlar"da; "Boyamaya başla".
+- **Anı Takvimi** ay motifli başlık; **Bize Özel** anı defteri görünümü (zarf kartlar, hazırlık ayrı);
+  **Albümüm** (Tamamlananlar/Yarım kalanlar, filtre, sıralama); **Yolculuğum** (Genel/Rozetler/İlerleme);
+  **Ayarlar** gruplandırıldı, en altta ayrı "Verileri sıfırla".
+- **Önizleme ortamı:** yayın adresi dışında Ayarlar'da "Örnek verilerle dene".
+
+### Düzeltildi
+- iPhone fotoğraf adı (ör. `FEE0D2FE-…`) tamamlanma ekranında ve albümde başlık olarak görünüyordu.
+- Rozet bildirimi tamamlanma penceresinin düğmelerinin üstüne biniyordu; artık pencere açıkken altta,
+  boyamada üst çubuğun düğmeleri arasında.
+- Hareketi Azalt açıkken genel kural gecikmeleri sıfırlamıyordu; artık süreler ve gecikmeler sıfır.
+
+### Performans (aynı makine, iPhone 13 emülasyonu, 4× CPU yavaşlatma; 3 ölçümün ortancası)
+| | v0.7.0 | v0.8.0 |
+|---|---|---|
+| Ana JS paketi | 599 KB (gzip 168 KB) | 473 KB (gzip 134 KB) |
+| Ana sayfa için indirilen JS | 605 KB | 497 KB |
+| Ana sayfanın hazır olması | 518 ms | 371 ms |
+| Renkli Dünya'nın açılması | 621 ms | 485 ms |
+| Ana sayfadan boyamaya | 133 ms | 127 ms |
+| JS belleği (Renkli Dünya'da kaydırınca) | 9.5 MB | 9.5 MB |
+| Büyük eserde kare süresi (120.000 hücre) | — | 7–19 ms (< 33 ms) |
+
+### Testler
+Birim 250/250 (11 yeni) · uçtan uca 241/241 (16 yeni) · v0.7.0 → v0.8.0 güncelleme 9/9 · öne geliş
+güncellemesi 8/8. Gerçek iPhone/iPad'de test **edilmedi**.
+
 ## 0.7.0 — Mini Boyama Dünyası, Bize Özel ve romantik kişiselleştirme
 
 v0.6.2 korunuyor: `claude/surum-v0.6.2` dalı. Doğal Piksel motoru, 100 eserlik koleksiyon, Anı Takvimi,

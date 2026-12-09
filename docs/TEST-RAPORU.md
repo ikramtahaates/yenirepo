@@ -1,5 +1,42 @@
 # Test raporu
 
+## v0.8.0 — Arayüz dönüşümü
+
+**Tür denetimi ✓** · **Birim: 250/250 ✓** (11 yeni, `tests/v080.test.ts`) · **Uçtan uca: 241/241 ✓**
+(16 yeni, bölüm 14) · **v0.7.0 → v0.8.0 güncelleme: 9/9 ✓** (kişisel veriler ve yolculuk defteri birebir
+korunuyor; yeni kontrol) · **Öne geliş güncellemesi: 8/8 ✓**
+
+> Chromium'da iPhone 13, Pixel 7, iPad Pro 11 emülasyonu ve 320–1366 px pencereler. Gerçek iPhone veya
+> iPad'de test **yapılmadı**.
+
+**Yeni birim testleri:** önizleme kuralları (biten/mühürlü/devam eden/gri/çizgi), mini ve takvim gri,
+gri önizlemede renk ve saydam hücre, çizgi önizlemede yalnız iki ton, büyük eserin küçültülmesi,
+10 sürpriz eserin seçimi ve belirlenimciliği, atlasın sürprizleri içermemesi, teknik adların temizlenmesi,
+yeni ayarların varsayılanları.
+
+**Yeni uçtan uca kontroller:** 7 genişlik × 14 ekran (98 ekran görünümü): yatay taşma yok, bütün
+düğmeler ≥ 44×44 px, sayfa sonunda alt sekme çubuğu içeriği kapatmıyor · dört sekme · sekme dönüşünde
+filtre ve kaydırma korunuyor · boyamada sekme çubuğu gizli · tarayıcı geri hareketi · tuval ekranın
+≥ %60'ı · ⋯ menüsü · büyük palet · odak modu (palet ve geri al kalıyor) · biten renkleri gizleme ·
+teknik kimlik başlık olmuyor · Albümüm sekmeleri · Atölye adımları, sekme gizleme, geri dönüşte
+seçimlerin korunması, tahmini süreler, "Boyamaya başla".
+
+**Tasarım kararı nedeniyle güncellenen beklentiler (zayıflatılmadı, yeni kurala göre yazıldı):**
+- Koleksiyonda başlanmamış normal eserler artık gerçek adıyla ve gri/çizgi önizlemeyle görünüyor; eski
+  testler gizemli ad bekliyordu. Yeni testler: tam 5 renkli ve 5 siyah-beyaz eser mühürlü, adları gizli;
+  diğerlerinde gerçek ad; sıfırlanan eser başlanmamış hâline dönüyor.
+- Filtreler seçim kutusundan alt panele, durum segmenti çip satırına; Atölye tek sayfadan sihirbaza;
+  Yolculuğum üç sekmeye taşındı — seçiciler güncellendi, işlevsel beklentiler aynı.
+- Atölye'nin "Üçü / İllüstrasyon / Şablon" görünüm düğmeleri yerine "Fotoğraf ↔ Boyama" karşılaştırması
+  ve Gelişmiş ayarlar içinde illüstrasyon önizlemesi var: iki görünüm kontrolü (yalnız illüstrasyon /
+  yalnız şablon) bu yüzden kaldırıldı; üç görüntünün ayrı önizlendiği kontrol kaldı.
+
+**Testlerin yakaladığı ve düzeltilen hatalar:**
+- Parçalı yüklemede ekran geçişi sırasında tuval geçici 0 boyuta düşüp çizim hatası veriyordu.
+- 320–390 px'te boyama yöntemi düğmeleri 42 px'ti (44'e çıkarıldı).
+- İlk ölçümde boyama açılışı 444 ms'ye çıkmıştı (Suspense kısıtlaması), 127 ms'ye indirildi;
+  Renkli Dünya'da önizlemeler artık yalnız ekrana yaklaşınca üretiliyor.
+
 ## v0.7.0 — Mini Boyama Dünyası ve Bize Özel
 
 **Tür denetimi ✓** · **Birim: 239/239 ✓** (20 yeni, `tests/v070.test.ts`) · **Uçtan uca: 227/227 ✓**

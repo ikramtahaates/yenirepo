@@ -52,7 +52,7 @@ async function session(device: Record<string, unknown>, theme: 'light' | 'dark' 
   await page.waitForTimeout(1200);
   await page.evaluate(async ({ P, KV }: { P: unknown[]; KV: [string, unknown][] }) => {
     const d: IDBDatabase = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
-    await new Promise((ok) => { const tx = d.transaction(['progress', 'kv'], 'readwrite'); for (const p of P) tx.objectStore('progress').put(p); for (const [k, v] of KV) tx.objectStore('kv').put(v, k); tx.oncomplete = ok; });
+    await new Promise((ok) => { const tx = d.transaction(['progress', 'kv'], 'readwrite'); for (const p of P) tx.objectStore('progress').put(p); for (const [k, v] of KV) tx.objectStore('kv').put(v, k); tx.objectStore('kv').delete('journey'); tx.oncomplete = ok; });
     d.close();
   }, { P: PROGRESS, KV });
   await page.reload();
