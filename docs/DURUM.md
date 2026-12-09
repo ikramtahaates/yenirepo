@@ -1,6 +1,6 @@
 # Proje durumu
 
-**Sürüm:** 0.8.0 — **tasarım onayı bekliyor** (dal `claude/v080-arayuz`, Cloudflare dal önizlemesi; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %80
+**Sürüm:** 0.8.0 — **tasarım onayı bekliyor** (dal `claude/v080-arayuz`, önizleme: https://claude-v080-arayuz.renkli-anlar.pages.dev; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %80
 
 Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.6.2`, `claude/surum-v0.7.0` dalları; deneysel motor yedeği `claude/deneysel-illustrasyon-motoru`.
 
