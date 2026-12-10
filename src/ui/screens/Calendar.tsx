@@ -66,7 +66,7 @@ function MonthHeader({ month, assign, j, compact }: { month: string; assign: Rec
         <span>{th.ad}</span>
       </div>
       <div className="mh-prog">
-        <div className="bar"><i style={{ width: `${(done / total) * 100}%`, background: th.vurgu }} /></div>
+        <div className="bar"><i style={{ ['--p' as string]: `${(done / total) * 100}%`, background: th.vurgu }} /></div>
         <small>{done}/{total} gün</small>
       </div>
       <div className="medals" aria-label="Aylık madalyalar">
@@ -139,7 +139,7 @@ function DayGrid({ month, today, assign, progress }: { month: string; today: str
             </div>
             <span className="dnum">{i + 1}</span>
             {p?.completedAt ? <span className="tick" aria-hidden><Icon name="check" /></span> : null}
-            {p && !p.completedAt ? <div className="bar"><i style={{ width: pct + '%' }} /></div> : null}
+            {p && !p.completedAt ? <div className="bar"><i style={{ ['--p' as string]: pct + '%' }} /></div> : null}
           </button>
         );
       })}

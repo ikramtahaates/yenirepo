@@ -513,7 +513,7 @@ export function Workshop() {
           <div className="wizard-body" data-results={[res.color && 'color', res.mono && 'mono'].filter(Boolean).join(',')} data-busy={busy ? '1' : undefined}>
             {busy && (
               <div className="card progress-card" role="status">
-                <div className="bar"><i style={{ width: `${Math.round(busy.f * 100)}%` }} /></div>
+                <div className="bar"><i style={{ ['--p' as string]: `${Math.round(busy.f * 100)}%` }} /></div>
                 <div className="row"><span className="tiny muted">{busy.stage} · %{Math.round(busy.f * 100)}</span><button className="btn small soft" onClick={cancel}>İptal</button></div>
               </div>
             )}

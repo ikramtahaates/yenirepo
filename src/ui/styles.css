@@ -1084,3 +1084,39 @@ html.wizard-open { scroll-padding-bottom: calc(var(--safe-bottom) + 112px); }
 .heat-legend .hc { width: 14px; height: 14px; border-radius: 4px; cursor: default; }
 .b8 { grid-template-rows: 1fr auto; }
 @media (max-width: 420px) { .b8:nth-child(even):not(:last-child) .l { visibility: hidden; } }
+
+/* =============================================================================
+ * v0.8.2 G4 — hareket: belirteçlere bağlı, yalnız transform/opacity (düzen değiştiren animasyon yok).
+ * Sistem "Hareketi Azalt" açıkken bölüm 2'deki genel kural bütün süre ve gecikmeleri sıfırlar.
+ * ========================================================================== */
+/* Ekran geçişi: ileri → sağdan, geri → soldan kısa kayma + saydamlık; sekme değişimi yalnız saydamlık */
+.page { animation: page-in var(--dur-2) var(--ease-out); }
+:root[data-nav='fwd'] .page { animation-name: page-fwd; }
+:root[data-nav='back'] .page { animation-name: page-back; }
+:root[data-nav='tab'] .page { animation-name: fade; animation-duration: 160ms; }
+@keyframes page-fwd { from { opacity: 0; transform: translateX(14px); } }
+@keyframes page-back { from { opacity: 0; transform: translateX(-14px); } }
+/* Basma geri bildirimi tek tip: kart ve düğmeler %97, simge düğmeleri (küçük, yuvarlak) %92; 120 ms */
+.btn, .icon-btn, .tap, .tcard, .world, .day, .chip, .segmented button { transition-property: transform, background-color, color, opacity, box-shadow; transition-duration: var(--dur-1); transition-timing-function: var(--ease-out); }
+.btn:active, .tap:active, .tcard:active, .world:active, .day:active, .chip:active { transform: scale(0.97); }
+.icon-btn:active { transform: scale(0.92); }
+.btn:disabled:active, .icon-btn:disabled:active { transform: none; }
+/* Pencere ve alt panel: aynı eğri ailesi */
+.overlay, .sheet-scrim { animation: fade var(--dur-2) var(--ease-out); }
+.modal { animation: pop var(--dur-3) var(--ease-out); }
+.sheet { animation: sheet-up var(--dur-3) var(--ease-out); }
+@keyframes sheet-up { from { transform: translateY(48px); opacity: 0; } }
+@media (min-width: 768px) { .sheet { animation: fade var(--dur-2) var(--ease-out); } }
+.sheet.dragging { transition: none !important; animation: none; }
+.sheet.settle { transition: transform var(--dur-2) var(--ease-out); }
+.sheet-scrim.dragging { transition: none; }
+/* Tamamlanma: eser pencereye büyüyerek yerleşir; bildirimler yumuşak girer */
+.modal .final { animation: final-in var(--dur-3) var(--ease-spring) both; animation-delay: 60ms; }
+@keyframes final-in { from { opacity: 0; transform: scale(0.86); } }
+.cheer { animation: cheer-in var(--dur-3) var(--ease-out); }
+.toast-top { animation: toast-in var(--dur-2) var(--ease-out); }
+/* Mektup zarfı (süre sınırının tek bilinçli istisnası): kapak biraz daha kısa, kağıt kapakla birlikte */
+.env-flap { animation: flap 0.8s var(--ease-in-out) forwards; }
+.envelope.opening .letter-paper { animation: paper-up 0.6s 0.42s var(--ease-out) backwards; }
+/* İlerleme çubukları: genişlik yerine kırpma (düzen değişmez); değer --p ile */
+.bar i, .paint-top .tbar i { width: 100% !important; clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0 round 99px); transition: clip-path var(--dur-3) var(--ease-out); }

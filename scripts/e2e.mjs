@@ -2364,6 +2364,79 @@ let giftFile = '';
   await n.ctx.close();
 }
 
+// ---------------------------------------------------------------------------
+// 18) v0.8.2 G4 — hareket: aşağı sürükleyerek kapanan alt panel, geçiş yönü, Hareketi Azalt, akıcılık
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const cdp = await ctx.newCDPSession(page);
+  const touch = async (pts) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] });
+    for (const p of pts.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const path = (x, y0, y1, n = 12) => Array.from({ length: n + 1 }, (_, i) => ({ x, y: y0 + ((y1 - y0) * i) / n }));
+  const openSheet = async () => { await page.click('.filter-btn'); await page.waitForSelector('.sheet'); await page.waitForTimeout(400); };
+  await page.goto(`${BASE}/#/kesfet`); await page.waitForSelector('.library .tcard');
+  // Yön: ileri / geri / sekme
+  await page.click('.tabbar button:has-text("Atölye")'); await page.waitForTimeout(100);
+  const navTab = await page.evaluate(() => document.documentElement.dataset.nav);
+  await page.goto(`${BASE}/#/kesfet`); await page.waitForSelector('.library .tcard');
+  await page.click('.library .tcard'); await page.waitForTimeout(100);
+  const navFwd = await page.evaluate(() => document.documentElement.dataset.nav);
+  await page.goBack(); await page.waitForSelector('.library .tcard');
+  const navBack = await page.evaluate(() => document.documentElement.dataset.nav);
+  check('v0.8.2 Geçiş yönü: sekme yalnız saydamlık, ileri sağdan, geri soldan', navTab === 'tab' && navFwd === 'fwd' && navBack === 'back', `${navTab}/${navFwd}/${navBack}`);
+  // Aşağı sürükle → kapanır
+  await openSheet();
+  let box = await page.locator('.sheet').boundingBox();
+  await touch(path(box.x + box.width / 2, box.y + 20, box.y + 320));
+  await page.waitForTimeout(400);
+  const closed = (await page.locator('.sheet').count()) === 0;
+  // Kısa sürükleme → yerine döner
+  await openSheet();
+  box = await page.locator('.sheet').boundingBox();
+  await touch(path(box.x + box.width / 2, box.y + 20, box.y + 50, 4));
+  await page.waitForTimeout(400);
+  const back1 = await page.evaluate(() => { const s = document.querySelector('.sheet'); return s ? getComputedStyle(s).transform : 'yok'; });
+  check('v0.8.2 Alt panel aşağı sürükleyince kapanıyor; kısa sürüklemede yerine dönüyor', closed && (back1 === 'none' || back1 === 'matrix(1, 0, 0, 1, 0, 0)'), `kapandı=${closed} · ${back1}`);
+  // İçerik kaydırılmışken aşağı hareket paneli kapatmaz, içeriği kaydırır; yukarı hareket de kaydırır
+  const scrollable = await page.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = 160; return s.scrollHeight > s.clientHeight && s.scrollTop > 0; });
+  box = await page.locator('.sheet').boundingBox();
+  await touch(path(box.x + box.width / 2, box.y + box.height / 2 - 60, box.y + box.height / 2 + 60, 8));
+  await page.waitForTimeout(400);
+  const afterScroll = await page.evaluate(() => { const s = document.querySelector('.sheet'); return s ? { open: true, top: s.scrollTop, tf: getComputedStyle(s).transform } : { open: false }; });
+  check('v0.8.2 Kaydırılmış alt panelde aşağı hareket kaydırır, paneli kapatmaz (kaydırmayla çakışma yok)', !scrollable || (afterScroll.open && afterScroll.top < 160 && (afterScroll.tf === 'none' || afterScroll.tf.endsWith(', 0)'))), JSON.stringify({ scrollable, ...afterScroll }));
+  // Akıcılık: 4× CPU yavaşlatmada ekran geçişi sırasında kare aralığı
+  await page.keyboard.press('Escape');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const gaps = [];
+  for (const [from, to] of [['ayarlar', 'yolculuk'], ['yolculuk', 'ayarlar'], ['galeri', 'ayarlar']]) {
+    await page.goto(`${BASE}/#/${from}`); await page.waitForSelector('.page'); await page.waitForTimeout(800);
+    gaps.push(await page.evaluate(async (to) => {
+      location.hash = '#/' + to;
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));   // yeni ekran çizildi
+      let last = performance.now(), max = 0; const t0 = last;
+      await new Promise((ok) => { const f = (t) => { max = Math.max(max, t - last); last = t; if (t - t0 < 320) requestAnimationFrame(f); else ok(); }; requestAnimationFrame(f); });
+      return Math.round(max);
+    }, to));
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  check('v0.8.2 4× CPU yavaşlatmada geçiş animasyonu sırasında kare aralığı < 50 ms', Math.max(...gaps) < 50, gaps.join(' / ') + ' ms');
+  await ctx.close();
+  // Hareketi Azalt: bütün geçiş ve animasyon süreleri 0
+  const r = await newCtx(devices['iPhone 13'], { reducedMotion: 'reduce' });
+  await r.page.goto(`${BASE}/#/kesfet`); await r.page.waitForSelector('.library .tcard');
+  await r.page.click('.filter-btn'); await r.page.waitForSelector('.sheet');
+  const dur = await r.page.evaluate(() => {
+    const ms = (v) => Math.max(...v.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 1 : 1000)));
+    const q = (sel) => { const e = document.querySelector(sel); if (!e) return 0; const cs = getComputedStyle(e); return Math.max(ms(cs.animationDuration), ms(cs.transitionDuration), ms(cs.animationDelay)); };
+    return { page: q('.page'), sheet: q('.sheet'), scrim: q('.sheet-scrim'), chip: q('.chip'), bar: q('.bar i'), card: q('.tcard') };
+  });
+  check('v0.8.2 Hareketi Azalt: sayfa, alt panel, çip, kart ve çubuk geçişleri 0 ms', Object.values(dur).every((v) => v <= 0.02), JSON.stringify(dur));
+  await r.ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} kontrol başarılı.`);

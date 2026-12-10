@@ -1,7 +1,7 @@
 /**
  * v0.8.0 ortak bileşenler. Ekranlar yalnız bunları ve styles.css'teki tasarım sistemini kullanır.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './components/Icon';
 import { back } from './router';
@@ -27,11 +27,16 @@ export function SectionHead({ title, more, onMore, aside }: { title: ReactNode; 
 }
 
 export function Bar({ pct, thick }: { pct: number; thick?: boolean }) {
-  return <div className={'bar' + (thick ? ' thick' : '')} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+  return <div className={'bar' + (thick ? ' thick' : '')} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ ['--p' as string]: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
 }
 
-/** Açılır alt panel. Esc ve arka plana dokunuş kapatır; telefonda alttan, tablette ortada. */
+/** Açılır alt panel. Esc ve arka plana dokunuş kapatır; telefonda alttan, tablette ortada.
+ *  v0.8.2 G4: telefonda aşağı sürükleyerek kapanır. Kaydırmayla çakışmaz: sürükleme yalnız içerik en
+ *  üstteyken, parmak aşağı ve ağırlıkla dikey hareket ettiğinde başlar; içerik kaydırılmışken ya da
+ *  yukarı/yatay harekette tarayıcının normal kaydırması sürer. */
 export function Sheet({ open, onClose, title, children, label }: { open: boolean; onClose(): void; title?: ReactNode; children: ReactNode; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -39,11 +44,61 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
     document.documentElement.classList.add('has-modal');
     return () => { removeEventListener('keydown', k); document.documentElement.classList.remove('has-modal'); };
   }, [open, onClose]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    let x0 = 0, y0 = 0, t0 = 0, dy = 0, mode: 'idle' | 'drag' | 'scroll' = 'idle';
+    const phone = () => matchMedia('(max-width: 767px)').matches;
+    const set = (y: number) => {
+      el.style.transform = y ? `translateY(${y}px)` : '';
+      if (scrim.current) scrim.current.style.opacity = y ? String(Math.max(0, 1 - y / (el.offsetHeight || 1))) : '';
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || !phone()) { mode = 'scroll'; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = performance.now(); dy = 0;
+      // Tutamaçtan ya da en üstteyken başlayan dokunuş sürüklemeye aday; kaydırılmış içerik hep kaydırır
+      mode = el.scrollTop <= 0 || (e.target as Element).closest?.('.grab') ? 'idle' : 'scroll';
+    };
+    const move = (e: TouchEvent) => {
+      if (mode === 'scroll') return;
+      const ddx = e.touches[0].clientX - x0, ddy = e.touches[0].clientY - y0;
+      if (mode === 'idle') {
+        if (Math.abs(ddy) < 8 && Math.abs(ddx) < 8) return;
+        if (ddy <= 0 || Math.abs(ddx) > Math.abs(ddy) || el.scrollTop > 0) { mode = 'scroll'; return; }
+        mode = 'drag';
+        el.classList.add('dragging'); el.classList.remove('settle');
+      }
+      e.preventDefault();
+      dy = Math.max(0, ddy);
+      set(dy);
+    };
+    const end = () => {
+      if (mode !== 'drag') { mode = 'idle'; return; }
+      mode = 'idle';
+      el.classList.remove('dragging');
+      const v = dy / Math.max(1, performance.now() - t0);
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (dy > Math.min(140, el.offsetHeight * 0.3) || v > 0.6) {
+        if (reduce) { onClose(); return; }
+        el.classList.add('settle');
+        set(el.offsetHeight);
+        setTimeout(onClose, 180);
+      } else {
+        el.classList.add('settle');
+        set(0);
+      }
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };
+  }, [open, onClose]);
   if (!open) return null;
   return createPortal(
     <>
-      <div className="sheet-scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
+      <div className="sheet-scrim" ref={scrim} onClick={onClose} />
+      <div className="sheet" ref={ref} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
         <div className="grab" aria-hidden />
         {title ? <h3>{title}</h3> : null}
         {children}

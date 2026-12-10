@@ -8,6 +8,9 @@ let depth = 0;
 const scrolls = new Map<string, number>();
 let current = location.hash;
 let restoreNext = true; // tarayıcı geri/ileri ve sekme dönüşü: konumu geri yükle
+/** v0.8.2 G4: geçiş yönü — ileri (yeni ekran), geri, sekme (yalnız saydamlık). Tarayıcı geri/ileri = geri. */
+type NavDir = 'fwd' | 'back' | 'tab';
+let dirNext: NavDir = 'back';
 
 window.addEventListener('hashchange', () => { depth++; });
 // Konum sürekli kaydedilir (hash değişince eski sayfanın konumu bilinir)
@@ -21,6 +24,8 @@ export function useRoute(): string[] {
     const on = () => {
       const restore = restoreNext;
       restoreNext = true;
+      document.documentElement.dataset.nav = dirNext;
+      dirNext = 'back';
       current = location.hash;
       setR(parse());
       const y = restore ? scrolls.get(current) ?? 0 : 0;
@@ -34,10 +39,11 @@ export function useRoute(): string[] {
 }
 
 /** Yeni ekrana git (en üstten açılır). `restore`: alt sekme gibi dönüşlerde eski konum korunur. */
-export function go(path: string, opts: { restore?: boolean } = {}) {
+export function go(path: string, opts: { restore?: boolean; dir?: NavDir } = {}) {
   const h = '#/' + path.replace(/^\//, '');
   if (h === location.hash) return;
   restoreNext = !!opts.restore;
+  dirNext = opts.dir ?? (opts.restore ? 'tab' : 'fwd');
   location.hash = h;
 }
 

@@ -215,7 +215,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
           <div className="title">
             <b>{title}</b>
             <span>{progressText}</span>
-            {!st.complete && <div className="tbar" role="progressbar" aria-label={`Genel ilerleme %${st.sections ? st.totalPct : pct}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={st.sections ? st.totalPct : pct}><i style={{ width: `${st.sections ? st.totalPct : pct}%` }} /></div>}
+            {!st.complete && <div className="tbar" role="progressbar" aria-label={`Genel ilerleme %${st.sections ? st.totalPct : pct}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={st.sections ? st.totalPct : pct}><i style={{ ['--p' as string]: `${st.sections ? st.totalPct : pct}%` }} /></div>}
           </div>
           <div className="actions">
             {st.sections && !st.complete && (

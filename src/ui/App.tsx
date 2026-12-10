@@ -76,7 +76,7 @@ function TabBar({ active }: { active: Tab }) {
           onClick={() => {
             // Etkin sekmeye dokunmak sekmenin ilk ekranına döner
             const here = location.hash.replace(/^#\/?/, '');
-            go(path, { restore: !(active === k && here !== path) });
+            go(path, { restore: !(active === k && here !== path), dir: 'tab' });
           }}>
           <Icon name={icon} />{label}
         </button>
