@@ -409,7 +409,13 @@ async function tap(cdp, p) {
   await S(page, () => { const s = window.__paintSession; s.toggleMystery(); const vp = s.renderer.vp; vp.zoomAt(1.6, vp.viewW / 2, vp.viewH / 2); s.renderer.invalidate(); });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/ipad-yatay-normal-mod.png` });
-  check('iPad yatay: tuval ekranı dolduruyor', (await page.evaluate(() => document.querySelector('canvas').getBoundingClientRect().width)) > 1100);
+  // v0.8.2: "Otomatik" palet yatayda yana geçebilir; tuval o zaman paletin bıraktığı genişliğin tamamını kullanır
+  const fill = await page.evaluate(() => {
+    const c = document.querySelector('canvas').getBoundingClientRect(), d = document.querySelector('.palette-dock')?.getBoundingClientRect();
+    const side = (document.querySelector('.paint').className.match(/side-(\w+)/) || [])[1];
+    return { side, w: Math.round(c.width), used: Math.round(c.width + (side === 'bottom' || !d ? 0 : d.width)) };
+  });
+  check('iPad yatay: tuval ekranı dolduruyor', fill.side === 'bottom' ? fill.w > 1100 : fill.used > 1150 && fill.w > 900, JSON.stringify(fill));
   await page.goto(`${BASE}/#/`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/ipad-yatay-ana-ekran.png` });
@@ -593,6 +599,10 @@ async function tap(cdp, p) {
   // Yatay + sağ kenar palet
   await page.setViewportSize({ width: 1194, height: 834 });
   await S(page, () => window.__paintSession.fit());
+  // v0.8.2: yeni kullanıcıda palet "Otomatik"; elle taşıma döngüsü çözülen konumdan başlar.
+  // Bu bölüm elle taşıma akışını sınar: önce palet alta alınır (alt → sağ → sol → alt).
+  const sideNow = () => page.evaluate(() => (document.querySelector('.paint').className.match(/side-(\w+)/) || [])[1]);
+  for (let i = 0; i < 3 && (await sideNow()) !== 'bottom'; i++) { await page.click('[aria-label="Paleti taşı"]'); await page.waitForTimeout(200); }
   await page.click('[aria-label="Paleti taşı"]');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/ipad-yatay-palet-sag.png` });
@@ -879,7 +889,7 @@ async function tap(cdp, p) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }, [label, v]);
   const statsTxt = async () => (await page.locator('.stats').allInnerTexts()).join(' | ');
-  const tplSig = () => page.evaluate(() => document.querySelector('.wizard-body > .section .preview-box canvas').toDataURL().slice(-200));
+  const tplSig = () => page.evaluate(() => document.querySelector('.wizard-body .ws-preview > .section .preview-box canvas').toDataURL().slice(-200));
 
   await workshop(page, 'content-src/test-images/sentetik-gozluk-sakal.png', { aspect: '3:4', method: 'Sanatsal — deneysel' });
   check('v0.3.1 Sanatsal motor (deneysel) Gelişmiş ayarlarda seçilebiliyor', await page.locator('.segmented button.on:has-text("Sanatsal — deneysel")').count() === 1);
@@ -2233,6 +2243,70 @@ let giftFile = '';
   await page.waitForTimeout(150);
   check('v0.8.1 Atölye: metin alanı odaktayken (klavye) alt çubuk gizli, sonra geri geliyor', footWhileTyping === 0 && (await page.locator('.wizard-foot').count()) === 1);
   await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 16) v0.8.2 — Aşama 2: iPad/tablet düzeni, otomatik palet, yön değişimi
+// ---------------------------------------------------------------------------
+{
+  const tab = async (w, h, settings) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, userAgent: devices['iPad Pro 11'].userAgent });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => check('Sayfa hatası yok', false, e.message));
+    await page.goto(BASE); await page.waitForSelector('.worlds');
+    if (settings) {
+      await page.evaluate(async (st) => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(st, 'settings'); tx.oncomplete = ok; }); d.close(); }, settings);
+      await page.reload(); await page.waitForSelector('.worlds');
+    }
+    return { ctx, page };
+  };
+  const paintInfo = (page) => page.evaluate(() => { const c = document.querySelector('.canvas-wrap').getBoundingClientRect(); const s = window.__paintSession; return { cls: document.querySelector('.paint').className, cw: Math.round(c.width), ch: Math.round(c.height), fit: +s.renderer.vp.fitScale().toFixed(2), painted: s.board.paintedCount }; });
+  // A) Yeni kullanıcı (ayar kaydı yok), yatay iPad, kare eser: palet otomatik olarak yanda, tuval daha büyük
+  {
+    const { ctx, page } = await tab(1194, 834);
+    await openAny(page, 'n-romantik-kalpli-balon');
+    const a = await paintInfo(page);
+    const bottomFit = Math.min(1194 - 32, 834 - 64 - 150 - 32) / 16;
+    check('v0.8.2 Yatay iPad, yeni kullanıcı: palet otomatik yanda; kare eser alttaki palete göre ≥ %15 büyük', a.cls.includes('side-right') && a.fit >= bottomFit * 1.15, `${a.cls} · ${a.fit} px/hücre (alt palette ~${bottomFit.toFixed(1)})`);
+    // Yön değişimi: dikeye dönünce palet alta geçer, eser görünür kalır, ilerleme aynı
+    // Tablette varsayılan yöntem "Boya" (fırça): bir hücreyi doğrudan boya
+    await S(page, () => { const s = window.__paintSession, b = s.board; const i = b.cells.findIndex((v, k) => b.isPaintable(k)); s.select(b.cells[i]); b.beginStroke(); b.tryPaint(i, b.cells[i]); b.endStroke(); });
+    await page.waitForTimeout(300);
+    const before = await paintInfo(page);
+    await page.setViewportSize({ width: 834, height: 1194 }); await page.waitForTimeout(700);
+    const b = await paintInfo(page);
+    const vis = await S(page, () => { const s = window.__paintSession, vp = s.renderer.vp; const x0 = vp.tx, y0 = vp.ty, x1 = vp.tx + s.board.w * vp.scale, y1 = vp.ty + s.board.h * vp.scale; return x1 > 0 && y1 > 0 && x0 < vp.viewW && y0 < vp.viewH; });
+    check('v0.8.2 Yön değişimi (yatay → dikey): palet alta geçiyor, eser görünür, ilerleme korunuyor', b.cls.includes('side-bottom') && vis && b.painted === before.painted && b.painted > 0, `${b.cls} · ${b.cw}×${b.ch} · görünür=${vis} · ${before.painted}→${b.painted}`);
+    await ctx.close();
+  }
+  // B) Kayıtlı "Alt" tercihi (eski kullanıcı) korunur
+  {
+    const { ctx, page } = await tab(1194, 834, { theme: 'light', paletteSide: 'bottom' });
+    await openAny(page, 'n-romantik-kalpli-balon');
+    const a = await paintInfo(page);
+    const st = await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get('settings'); q.onsuccess = () => { d.close(); ok(q.result); }; }); });
+    check('v0.8.2 Kayıtlı "Alt" tercihi korunuyor (tahminle değiştirilmiyor)', a.cls.includes('side-bottom') && st.paletteSide === 'bottom');
+    await ctx.close();
+  }
+  // C) Tablet düzenleri: ana sayfa iki sütun, Keşfet arama + filtre tek satır ve genişliğe göre sütun
+  {
+    const { ctx, page } = await tab(1366, 1024);
+    await page.goto(`${BASE}/#/`); await page.waitForTimeout(500);
+    const home = await page.evaluate(() => { const m = document.querySelector('.home-main').getBoundingClientRect(), s = document.querySelector('.home-side').getBoundingClientRect(); return { sideBySide: s.left > m.right - 1 && Math.abs(s.top - m.top) < 80, used: (s.right - m.left) / innerWidth }; });
+    await page.goto(`${BASE}/#/kesfet`); await page.waitForSelector('.library .tcard');
+    const lib = await page.evaluate(() => { const sb = document.querySelector('.lib-tools .searchbar').getBoundingClientRect(), row = document.querySelector('.lib-tools .lib-row').getBoundingClientRect(); const g = document.querySelector('.library .grid-cards'); return { oneLine: Math.abs(sb.top - row.top) < 10, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length }; });
+    check('v0.8.2 1366 px: ana sayfa iki sütun (ekranın ≥ %85\'i kullanılıyor), Keşfet arama + filtre tek satır, 6 sütun', home.sideBySide && home.used >= 0.85 && lib.oneLine && lib.cols === 6, JSON.stringify({ home, lib }));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await tab(834, 1194);
+    await page.goto(`${BASE}/#/kesfet`); await page.waitForSelector('.library .tcard');
+    const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.library .grid-cards')).gridTemplateColumns.split(' ').length);
+    await page.goto(`${BASE}/#/boya/n-romantik-kalpli-balon`); await page.waitForFunction(() => window.__paintSession);
+    const p = await paintInfo(page);
+    check('v0.8.2 Dikey iPad (834 px): Keşfet 3–4 sütun; kare eserde palet altta (eser orada daha büyük)', cols >= 3 && cols <= 4 && p.cls.includes('side-bottom'), `${cols} sütun · ${p.cls}`);
+    await ctx.close();
+  }
 }
 
 await browser.close();

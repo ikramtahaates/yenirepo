@@ -517,6 +517,7 @@ export function Workshop() {
                 <div className="row"><span className="tiny muted">{busy.stage} · %{Math.round(busy.f * 100)}</span><button className="btn small soft" onClick={cancel}>İptal</button></div>
               </div>
             )}
+            <div className="ws-preview">
             {which === 'both' && <Segmented block label="Önizlenen tür" value={resKind} onChange={(v) => setResKind(v)} options={[['color', 'Renkli'], ['mono', 'Siyah-beyaz']]} className="compare-toggle" />}
             {(resKind === 'color' ? res.color : res.mono) && (
               <div className="section" style={{ marginTop: 12 }}>
@@ -530,6 +531,8 @@ export function Workshop() {
               </div>
             )}
 
+            </div>
+            <div className="ws-settings">
             <div className="card pad section">
               <div className="field"><label htmlFor="ws-title">Eserin adı</label><input id="ws-title" type="text" value={title} placeholder="Bize Özel Bir Anı" onChange={(e) => setTitle(e.target.value)} maxLength={60} /></div>
               <label className="item check" style={{ display: 'flex' }}><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> <span><b>Gizemli eser</b><br /><small className="muted">Bitene kadar resim ve ad görünmez; kartı mühürlüdür.</small></span></label>
@@ -646,6 +649,7 @@ export function Workshop() {
               <button className="chip" disabled={!ready} onClick={exportPack}><Icon name="gift" /> Paket olarak indir</button>
             </div>
             {status && <p className="muted small" role="status" style={{ marginTop: 10 }}>{status}</p>}
+            </div>
           </div>
         </>
       )}

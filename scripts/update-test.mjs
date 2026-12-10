@@ -92,6 +92,16 @@ try {
       d.close();
     });
   }
+  // Geriye dönük uyumluluk: eski sürüm yeni "auto" palet değerini okursa paleti altta gösterir
+  await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); const s = tx.objectStore('kv'); const g = s.get('settings'); g.onsuccess = () => s.put({ ...(g.result ?? {}), paletteSide: 'auto' }, 'settings'); tx.oncomplete = ok; }); d.close(); });
+  await page.goto(`${BASE}/#/boya/c-deniz-feneri`); await page.reload();
+  await page.waitForFunction(() => window.__paintSession, null, { timeout: 15000 });
+  const oldAuto = await page.evaluate(() => { const d = document.querySelector('.palette-dock').getBoundingClientRect(); return { bottom: Math.abs(d.bottom - innerHeight) < 4, swatches: document.querySelectorAll('.palette .swatch').length }; });
+  check(`Eski sürüm (${oldVer}) yeni "Otomatik" palet değerinde paleti altta gösteriyor`, oldAuto.bottom && oldAuto.swatches > 0, JSON.stringify(oldAuto));
+  // Eski sürümün kaydettiği "Alt" değerine geri dön (güncellemeden sonra korunmalı)
+  await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); const s = tx.objectStore('kv'); const g = s.get('settings'); g.onsuccess = () => s.put({ ...(g.result ?? {}), paletteSide: 'bottom' }, 'settings'); tx.oncomplete = ok; }); d.close(); });
+  await page.goto(`${BASE}/#/`);
+  await page.waitForTimeout(600);
   const kvBefore = await kvSnap();
 
   // 4) Sunucuya yeni sürümü koy (Cloudflare'in dala gönderimden sonra yaptığı gibi)
@@ -126,6 +136,8 @@ try {
   const after = await page.evaluate((j) => { const b = window.__paintSession.board; return { painted: b.paintedCount, partial: b.coverageOf(j) }; }, saved.j);
   check('Boyanmış hücreler korundu', after.painted === saved.painted, `${saved.painted} → ${after.painted}`);
   check('Yarım boyanmış hücre (maske) korundu', Math.abs(after.partial - saved.partial) < 1e-9, `%${Math.round(saved.partial * 100)}`);
+  const palAfter = await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get('settings'); q.onsuccess = () => { d.close(); ok(q.result?.paletteSide); }; }); });
+  check('Kayıtlı palet tercihi ("Alt") güncellemede değişmedi', palAfter === 'bottom', String(palAfter));
   check('Kişisel veriler ve yolculuk defteri birebir korundu (koleksiyon, mektup, özel gün, favori, rozet)', (await kvSnap()) === kvBefore, kvBefore.slice(0, 120));
   const keysNew = await page.evaluate(() => caches.keys());
   check('Eski önbellek temizlendi, tek precache kaldı', keysNew.filter((k) => k.includes('precache')).length === 1, keysNew.join(', '));

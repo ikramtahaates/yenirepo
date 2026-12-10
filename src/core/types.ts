@@ -158,8 +158,9 @@ export interface Settings {
   pressure: boolean;
   /** Yalnızca kalem: parmaklar asla boyamaz, yalnızca kaydırır/yakınlaştırır. */
   pencilOnly: 'auto' | 'on' | 'off';
-  /** Geniş ekranlarda palet konumu. */
-  paletteSide: 'bottom' | 'left' | 'right';
+  /** Geniş ekranlarda palet konumu. v0.8.2: 'auto' = eserin tuvale en büyük sığdığı konum (yalnız
+   *  ayar kaydı olmayan yeni kullanıcıda varsayılan; kayıtlı 'bottom' korunur). */
+  paletteSide: 'auto' | 'bottom' | 'left' | 'right';
   keepHandInk: boolean;
   /** Monokrom el çizimi mürekkep kalınlığı çarpanı. */
   penWidth: number;
@@ -183,7 +184,7 @@ export const DEFAULT_SETTINGS: Settings = {
   brushSize: 0.42,
   pressure: true,
   pencilOnly: 'auto',
-  paletteSide: 'bottom',
+  paletteSide: 'auto',
   keepHandInk: true,
   penWidth: 1,
   monoPreview: 'symbols',

@@ -51,7 +51,7 @@ export function Paint({ id }: { id: string }) {
 }
 
 /** Bölüme girişte rahat çalışma ölçeği (hücre başına CSS pikseli): numaralar okunur, parmakla dokunulur. */
-const WORK_MIN = 12, WORK_SCALE = 22;
+const WORK_MIN = 12, WORK_SCALE = 22, WORK_SCALE_TABLET = 18;
 
 const EMPTY: SessionState = { painted: 0, total: 1, remaining: [], selected: 0, complete: false, canUndo: false, mystery: true, inputMode: 'tap', lastRecognition: null, usingPen: false, justCompleted: false, partialCells: 0, panMode: false, remainingInView: [], paletteVisible: [], sections: null, totalPct: 0 };
 
@@ -88,7 +88,19 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
       s.renderer.resize(el.clientWidth, el.clientHeight, true);
       s.restoreView();
       // Ekran geçişinde (ör. sonraki ekran yüklenirken) alan geçici olarak 0 boyuta düşebilir: yok sayılır
-      ro = new ResizeObserver(() => { if (el.clientWidth > 0 && el.clientHeight > 0) s?.renderer.resize(el.clientWidth, el.clientHeight); });
+      // v0.8.2: yön ya da palet konumu değişince görünüm korunur — sığdırma konumundaysa yeniden
+      // sığdırılır, kullanıcı yakınlaştırmışsa baktığı nokta ekranın ortasında kalır
+      ro = new ResizeObserver(() => {
+        const W = el.clientWidth, H = el.clientHeight;
+        if (!s || W <= 0 || H <= 0) return;
+        const r = s.renderer, vp = r.vp;
+        if (r.animating || (vp.viewW === W && vp.viewH === H)) { r.resize(W, H); return; }
+        const fit = vp.fitScale();
+        const wasFit = Math.abs(vp.scale - fit) / fit < 0.02;
+        const cx = (vp.viewW / 2 - vp.tx) / vp.scale, cy = (vp.viewH / 2 - vp.ty) / vp.scale;
+        r.resize(W, H, wasFit);
+        if (!wasFit) { const t = vp.centerOn(cx - 0.5, cy - 0.5, vp.scale); vp.tx = t.tx; vp.ty = t.ty; vp.clamp(); r.viewMoved(); }
+      });
       ro.observe(el);
       setSession(s);
     });
@@ -137,7 +149,9 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
     const x = target >= 0 ? target % b.w : bd ? (bd.x0 + bd.x1) / 2 : b.w / 2;
     const y = target >= 0 ? Math.floor(target / b.w) : bd ? (bd.y0 + bd.y1) / 2 : b.h / 2;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    void r.animateTo(vp.centerOn(x, y, WORK_SCALE), reduce ? 0 : 520).then(() => { vp.clamp(); r.viewMoved(); });
+    // Tablette (≥ 900 px) Apple Pencil için daha geniş bir alan: hücre biraz daha küçük
+    const work = innerWidth >= 900 ? WORK_SCALE_TABLET : WORK_SCALE;
+    void r.animateTo(vp.centerOn(x, y, work), reduce ? 0 : 520).then(() => { vp.clamp(); r.viewMoved(); });
   }, [st.sections?.phase, session]); // eslint-disable-line
 
   useEffect(() => {
@@ -145,6 +159,16 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
     setFocus(false);
     session.exportPng().then((b) => setFinalUrl(URL.createObjectURL(b)));
   }, [st.justCompleted, session]);
+
+  // v0.8.2: "Otomatik" palet konumu — geniş ekranda (≥ 900 px) eser, yan palette daha büyük
+  // görünüyorsa palet tuvalin sağına alınır; aksi hâlde altta kalır. Yön değişiminde yeniden seçilir.
+  const [vw, setVw] = useState(() => ({ w: innerWidth, h: innerHeight }));
+  useEffect(() => {
+    const on = () => setVw({ w: innerWidth, h: innerHeight });
+    addEventListener('resize', on); addEventListener('orientationchange', on);
+    return () => { removeEventListener('resize', on); removeEventListener('orientationchange', on); };
+  }, []);
+  const side = settings.paletteSide === 'auto' ? autoSide(vw.w, vw.h, t.width, t.height) : settings.paletteSide;
 
   const pct = Math.floor((st.painted / Math.max(1, st.total)) * 100);
   const sealed = isSealed(t, mysteryIds);
@@ -162,7 +186,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
     setSettings(isMono ? { penWidth: next } : { brushSize: next });
   };
   const SIDES = ['bottom', 'right', 'left'] as const;
-  const cycleSide = () => setSettings({ paletteSide: SIDES[(SIDES.indexOf(settings.paletteSide) + 1) % SIDES.length] });
+  const cycleSide = () => setSettings({ paletteSide: SIDES[(SIDES.indexOf(side as (typeof SIDES)[number]) + 1) % SIDES.length] });
 
   /** Eseri sıfırla: oturum kaydetmeden kapanır → kayıt silinir → ekran sıfırdan kurulur. */
   const resetWork = async () => {
@@ -184,7 +208,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
     : st.complete ? 'Tamamlandı ♡' : `%${pct} · ${(st.total - st.painted).toLocaleString('tr-TR')} hücre kaldı`;
 
   return (
-    <div className={'paint side-' + settings.paletteSide + (focus ? ' focus' : '')}>
+    <div className={'paint side-' + side + (focus ? ' focus' : '')}>
       {!focus && (
         <div className="paint-top">
           <button className="icon-btn" onClick={leave} aria-label="Geri"><Icon name="back" /></button>
@@ -225,7 +249,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
       </div>
 
       {!st.complete && (
-        <div className={'palette-dock side-' + settings.paletteSide}>
+        <div className={'palette-dock side-' + side}>
           <div className="palette-tools">
             <div className="segmented mode-toggle" role="radiogroup" aria-label="Boyama yöntemi">
               <button className={st.inputMode === 'tap' ? 'on' : ''} role="radio" aria-checked={st.inputMode === 'tap'} aria-label="Dokun"
@@ -391,6 +415,15 @@ function cacheState(s: PaintSession): SessionState {
   if (hit && hit.key === key) return hit.st;
   stateCache.set(s, { key, st });
   return st;
+}
+
+/** Yan (200 px) ve alt (~150 px) palette eserin sığma ölçeğini karşılaştırır. */
+export function autoSide(w: number, h: number, cw: number, ch: number): 'right' | 'bottom' {
+  if (w < 900) return 'bottom';
+  const top = 64, pad = 32;
+  const side = Math.min((w - 200 - pad) / cw, (h - top - pad) / ch);
+  const bottom = Math.min((w - pad) / cw, (h - top - 150 - pad) / ch);
+  return side > bottom * 1.04 ? 'right' : 'bottom';
 }
 
 function textOn(hex: string) {

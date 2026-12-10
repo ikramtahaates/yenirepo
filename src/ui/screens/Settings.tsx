@@ -149,8 +149,8 @@ export function Settings() {
         <Col label="Yalnızca kalem" hint="Açıkken parmaklar boyamaz; yalnız kaydırır ve yakınlaştırır">
           <Segmented block label="Yalnızca kalem" value={settings.pencilOnly} onChange={(k) => setSettings({ pencilOnly: k })} options={[['auto', 'Otomatik'], ['on', 'Açık'], ['off', 'Kapalı']]} />
         </Col>
-        <Col label="Palet konumu" hint="Geniş ekranlarda (tablet yatay) sağ veya sol kenar">
-          <Segmented block label="Palet konumu" value={settings.paletteSide} onChange={(k) => setSettings({ paletteSide: k })} options={[['bottom', 'Alt'], ['left', 'Sol'], ['right', 'Sağ']]} />
+        <Col label="Palet konumu" hint="Otomatik: tablette eser hangi konumda daha büyük görünüyorsa palet oraya (alt ya da sağ) gelir">
+          <Segmented block label="Palet konumu" value={settings.paletteSide} onChange={(k) => setSettings({ paletteSide: k })} options={[['auto', 'Otomatik'], ['bottom', 'Alt'], ['left', 'Sol'], ['right', 'Sağ']]} />
         </Col>
         <Toggle k="bigPalette" label="Büyük palet" hint="Renk daireleri daha büyük" />
         <Toggle k="hideDoneColors" label="Biten renkleri gizle" hint="Tamamlanan renkler paletten kalkar" />

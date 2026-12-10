@@ -83,6 +83,7 @@ export function Home() {
         <button className="icon-btn ghost" onClick={() => go('ayarlar')} aria-label="Ayarlar"><Icon name="settings" /></button>
       </header>
 
+      <div className="home-main">
       <section className="greeting">
         <h1>{hi}{name ? `, ${name}` : ''}</h1>
         {personal.showGreeting !== false && personal.greeting?.trim() ? <p>{personal.greeting}</p> : null}
@@ -145,6 +146,8 @@ export function Home() {
 
       </div>
 
+      </div>
+      <div className="home-side">
       <section className="section">
         <SectionHead title="Dünyanı keşfet" />
         <div className="worlds">
@@ -180,6 +183,8 @@ export function Home() {
           <Icon name="chevron" className="go" />
         </button>
       </section>
+
+      </div>
 
       {implicitOpen && (
         <Dialog onClose={() => setImplicitOpen(null)} className="gift-modal">
