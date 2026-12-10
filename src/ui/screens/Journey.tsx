@@ -1,6 +1,7 @@
 /** Yolculuğum (v0.6.0; v0.8.0 üç bölüm: Genel, Rozetler, İlerleme). Hesaplama kuralları değişmedi. */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { BADGES, dayKey, summarize, type Goals, type Journey as J } from '../../core/journey';
+import { active, heatmap, lastDays, minutesText, trendReady, weeklyTrend, type ChartDay, type WeekStat } from '../../core/journeyCharts';
 import { CATEGORIES } from '../../content/categories';
 import { allTemplates, MINI_TEMPLATES } from '../../content/registry';
 import { categoryOf } from '../../content/categories';
@@ -39,10 +40,6 @@ export function Journey() {
   const miniDone = MINI_TEMPLATES.filter((t) => j.tp[t.id]?.done).length;
   const calDone = allTemplates().filter((t) => t.calendarDay && j.tp[t.id]?.done).length;
   const earned = BADGES.filter((b) => j.badges[b.id]).length;
-  const week7 = s.days.slice(-7);
-  const max7 = Math.max(60, ...week7.map((d) => d.s));
-  const active30 = s.days.filter((d) => d.on).length;
-  const min30 = s.days.reduce((a, d) => a + d.s, 0);
   const updateGoals = async (g: Goals) => { setJ({ ...j, goals: g }); await setGoals(g); setJ(await getJourney()); };
 
   const pctOf = (d: number, t: number) => (t ? (d / t) * 100 : 0);
@@ -54,41 +51,31 @@ export function Journey() {
 
       {tab === 'genel' && (
         <>
-          <section className="card section" style={{ marginTop: 16, padding: '18px 14px 14px' }}>
-            <div className="journey-hero" style={{ padding: 0 }}>
-              <div><b>{s.completed}</b><span>tamamlanan eser</span></div>
-              <div><b>{fmtTime(s.seconds)}</b><span>aktif boyama</span></div>
-              <div><b>{fmtInt(s.cells)}</b><span>boyanan hücre</span></div>
+          {/* v0.8.2 G3: tek öne çıkan değer (bu hafta) + seri; toplamlar ikincil satırda */}
+          <section className="card section week-hero" style={{ marginTop: 16 }}>
+            <div className="wh-main">
+              <span className="wh-k">Bu hafta</span>
+              <b className="wh-v">{minutesText(s.week.minutes * 60)}</b>
+              <span className="wh-sub">{fmtInt(s.week.cells)} hücre · {s.week.works} eser</span>
             </div>
-            <p className="journey-sub">{s.completedColor} renkli · {s.completedMono} siyah-beyaz</p>
+            <div className="wh-streak" aria-label={`Güncel seri ${s.streak.current} gün, en uzun seri ${s.streak.longest} gün`}>
+              <b>{s.streak.current}</b><span>gün seri</span><small>en uzun {s.streak.longest}</small>
+            </div>
           </section>
-          <div className="stat-grid section" style={{ marginTop: 12 }}>
-            <div className="stat"><b>{s.streak.current} gün</b><span>güncel seri</span></div>
-            <div className="stat"><b>{s.streak.longest} gün</b><span>en uzun seri</span></div>
+          <div className="journey-totals">
+            <div><b>{s.completed}</b><span>tamamlanan eser</span></div>
+            <div><b>{fmtTime(s.seconds)}</b><span>toplam boyama</span></div>
+            <div><b>{fmtInt(s.cells)}</b><span>boyanan hücre</span></div>
           </div>
           <p className="muted small journey-note">
+            {s.completedColor} renkli · {s.completedMono} siyah-beyaz.{' '}
             {s.streak.today ? 'Bugün de boyadın ✿' : s.streak.current ? `${s.streak.current} gündür boyuyorsun ✿` : 'Bir hücre boyayarak yeni bir seri başlatabilirsin; ara vermek hiçbir şeyi silmez.'}
           </p>
 
-          <section className="section">
-            <SectionHead title="Son 7 gün" aside={<span className="muted tiny">dakika</span>} />
-            <div className="card week-bars" role="img" aria-label={`Son 7 gün: ${week7.map((d) => `${Math.round(d.s / 60)} dakika`).join(', ')}`}>
-              {week7.map((d) => (
-                <div key={d.key} className={'wb' + (d.key === today ? ' today' : '')}>
-                  <span className="v">{d.s >= 30 ? Math.round(d.s / 60) : d.on ? '·' : ''}</span>
-                  <i style={{ height: `${Math.max(d.on ? 6 : 2, (d.s / max7) * 100)}%` }} className={d.on ? 'on' : ''} />
-                  <span className="l">{new Date(d.key + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'short' })}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="section">
-            <SectionHead title="Son 30 gün" aside={<span className="muted tiny">{active30} gün · {fmtTime(min30)}</span>} />
-            <div className="card month-dots" role="img" aria-label={`Son 30 günde ${active30} gün boyama`}>
-              {s.days.map((d) => <i key={d.key} className={d.on ? 'on' : ''} title={d.key} />)}
-            </div>
-            {j.legacySec > 0 && <p className="muted tiny journey-note">v0.6.0 öncesindeki {fmtTime(j.legacySec)} boyama süresi toplama eklendi; günü bilinmediği için grafiklerde görünmez.</p>}
-          </section>
+          <Week7 days={lastDays(j, today, 7)} today={today} />
+          <Month30 j={j} today={today} />
+          <Trend weeks={weeklyTrend(j, today, 8)} />
+          {j.legacySec > 0 && <p className="muted tiny journey-note">v0.6.0 öncesindeki {fmtTime(j.legacySec)} boyama süresi toplama eklendi; günü bilinmediği için grafiklerde görünmez.</p>}
 
           <Group title="Haftalık hedefler (isteğe bağlı)" foot={j.goals.on ? undefined : 'Süre, hücre veya eser için küçük bir haftalık hedef koyabilirsin. Ulaşamasan da hiçbir şey kaybetmezsin.'}>
             <label className="item">
@@ -175,5 +162,114 @@ function ProgRow({ label, r }: { label: string; r: { done: number; total: number
       <span className="muted tiny">{r.done}/{r.total}</span>
       <Bar pct={r.total ? (r.done / r.total) * 100 : 0} />
     </div>
+  );
+}
+
+// ---- v0.8.2 G3 grafikleri ------------------------------------------------------------------------
+const longDate = (key: string) => new Date(key + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+const shortDay = (key: string) => new Date(key + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'short' });
+const dayText = (d: ChartDay) => active(d)
+  ? `${longDate(d.key)}: ${minutesText(d.s)} · ${fmtInt(d.c)} hücre${d.d ? ` · ${d.d} eser tamamlandı` : ''}`
+  : `${longDate(d.key)}: boyama kaydı yok`;
+
+/** Son 7 gün: dakika ya da hücre çubukları; çubuğa dokununca o günün değerleri. */
+function Week7({ days, today }: { days: ChartDay[]; today: string }) {
+  const [metric, setMetric] = useSticky<'s' | 'c'>('journey:metric', 's');
+  const [sel, setSel] = useState(today);
+  const any = days.some(active);
+  const val = (d: ChartDay) => (metric === 's' ? d.s : d.c);
+  const max = Math.max(metric === 's' ? 600 : 50, ...days.map(val));
+  const cur = days.find((d) => d.key === sel) ?? days[days.length - 1];
+  return (
+    <section className="section">
+      <SectionHead title="Son 7 gün" aside={any ? <Segmented className="seg-small" label="Gösterilen değer" value={metric} onChange={setMetric} options={[['s', 'Dakika'], ['c', 'Hücre']]} /> : undefined} />
+      {!any ? (
+        <p className="card chart-empty">İlk boyamandan sonra burada günlerin görünecek: her gün kaç dakika boyadığın ve kaç hücre doldurduğun.</p>
+      ) : (
+        <div className="card chart-card">
+          <div className="bars7" role="group" aria-label={`Son 7 gün, ${metric === 's' ? 'dakika' : 'hücre'}`}>
+            {days.map((d) => {
+              const v = val(d), on = active(d);
+              const h = on ? Math.max(4, (v / max) * 100) : 0;
+              return (
+                <button key={d.key} type="button" className={'b7' + (d.key === today ? ' today' : '') + (d.key === cur.key ? ' sel' : '') + (on ? '' : ' none')}
+                  onClick={() => setSel(d.key)} aria-pressed={d.key === cur.key} aria-label={dayText(d)}>
+                  <span className="v" aria-hidden>{d.key === cur.key && on ? (metric === 's' ? Math.max(0, Math.round(d.s / 60)) || '<1' : fmtInt(d.c)) : ''}</span>
+                  <span className="col" aria-hidden>{on ? <i style={{ height: `${h}%` }} /> : <i className="tick" />}</span>
+                  <span className="l" aria-hidden>{shortDay(d.key)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="chart-cap" aria-live="polite">{dayText(cur)}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+/** Son 30 gün: pazartesi başlangıçlı yoğunluk takvimi (4 ton, hücre sayısına göre). */
+function Month30({ j, today }: { j: J; today: string }) {
+  const h = heatmap(j, today, 30);
+  const [sel, setSel] = useState<string | null>(null);
+  const cur = sel ? h.weeks.flat().find((c) => c.key === sel) : undefined;
+  return (
+    <section className="section">
+      <SectionHead title="Son 30 gün" aside={h.activeDays ? <span className="muted tiny">{h.activeDays} gün · {minutesText(h.seconds)}</span> : undefined} />
+      {!h.activeDays ? (
+        <p className="card chart-empty">Boyadığın günler bu takvimde renklenir; ne kadar çok hücre, o kadar koyu ton.</p>
+      ) : (
+        <div className="card chart-card">
+          <div className="heat" role="img" aria-label={`Son 30 günde ${h.activeDays} gün boyama, toplam ${minutesText(h.seconds)} ve ${fmtInt(h.cells)} hücre`}>
+            <span className="hm" />
+            {WEEKDAYS.map((w) => <span key={w} className="hd">{w}</span>)}
+            {h.weeks.map((wk) => (
+              <Fragment key={wk[0].key}>
+                <span className="hm">{wk.find((c) => c.monthStart) ? new Date(wk.find((c) => c.monthStart)!.key + 'T12:00:00').toLocaleDateString('tr-TR', { month: 'short' }) : ''}</span>
+                {wk.map((c) => (
+                  <span key={c.key} className={`hc l${c.level}` + (c.inRange ? '' : ' out') + (c.key === today ? ' today' : '') + (c.key === sel ? ' sel' : '')}
+                    onClick={c.inRange ? () => setSel(c.key === sel ? null : c.key) : undefined} title={c.inRange ? dayText(c) : undefined}>
+                    <small>{Number(c.key.slice(8))}</small>
+                  </span>
+                ))}
+              </Fragment>
+            ))}
+          </div>
+          <div className="heat-foot">
+            <p className="chart-cap" aria-live="polite">{cur ? dayText(cur) : 'Bir güne dokunarak ayrıntısını gör.'}</p>
+            <span className="heat-legend" aria-hidden>Az <i className="hc l1" /><i className="hc l2" /><i className="hc l3" /><i className="hc l4" /> Çok</span>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Haftalık eğilim: son 8 haftanın toplam dakikası; en az iki haftalık gerçek veri yoksa gösterilmez. */
+function Trend({ weeks }: { weeks: WeekStat[] }) {
+  const [sel, setSel] = useState(weeks.length - 1);
+  if (!trendReady(weeks)) {
+    return weeks.some((w) => w.has) ? <p className="muted tiny journey-note">İki farklı haftada boyadığında haftalık eğilim burada görünür.</p> : null;
+  }
+  const max = Math.max(600, ...weeks.map((w) => w.s));
+  const label = (w: WeekStat) => new Date(w.key + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  const cur = weeks[sel];
+  const txt = (w: WeekStat) => `${label(w)} haftası: ${w.has ? `${minutesText(w.s)} · ${fmtInt(w.c)} hücre · ${w.days} gün` : 'boyama kaydı yok'}`;
+  return (
+    <section className="section">
+      <SectionHead title="Haftalık eğilim" aside={<span className="muted tiny">son 8 hafta · dakika</span>} />
+      <div className="card chart-card">
+        <div className="bars8" role="group" aria-label="Son 8 haftanın boyama süresi">
+          {weeks.map((w, i) => (
+            <button key={w.key} type="button" className={'b8' + (i === sel ? ' sel' : '') + (w.has ? '' : ' none')} onClick={() => setSel(i)} aria-pressed={i === sel} aria-label={txt(w)}>
+              <span className="col" aria-hidden>{w.has ? <i style={{ height: `${Math.max(4, (w.s / max) * 100)}%` }} /> : <i className="tick" />}</span>
+              <span className="l" aria-hidden>{i === weeks.length - 1 ? 'Bu h.' : label(w)}</span>
+            </button>
+          ))}
+        </div>
+        <p className="chart-cap" aria-live="polite">{txt(cur)}</p>
+      </div>
+    </section>
   );
 }

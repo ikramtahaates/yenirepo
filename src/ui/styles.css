@@ -793,10 +793,6 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 32px
 .prepare .segmented.scroll { flex-wrap: wrap; overflow: visible; }
 
 /* ---------- 18. Yolculuğum ---------- */
-.journey-hero { padding: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
-.journey-hero div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.journey-hero b { font-family: var(--display); font-size: var(--fs-2xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.journey-hero span { font-size: var(--fs-xs); color: var(--ink-2); font-weight: 700; }
 .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 640px) { .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .stat { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-1); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -806,16 +802,6 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 32px
 .stat.wide { grid-column: 1 / -1; }
 .journey .bar { height: 7px; margin-top: 6px; }
 .journey-note { margin: 10px 4px 0; }
-.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 140px; padding: 14px 14px 10px; }
-.wb { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
-.wb i { width: 70%; max-width: 28px; border-radius: 8px 8px 4px 4px; background: var(--surface-3); }
-.wb i.on { background: var(--accent-ref); }
-.wb .v { font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; min-height: 1em; font-weight: 700; }
-.wb .l { font-size: 0.72rem; color: var(--ink-3); font-weight: 700; }
-.wb.today .l { color: var(--accent-ink); }
-.month-dots { display: grid; grid-template-columns: repeat(15, 1fr); gap: 6px; padding: 14px; }
-.month-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--surface-3); }
-.month-dots i.on { background: var(--accent-ref); }
 .item.goal, .item.prog-row { flex-wrap: wrap; }
 .item.goal .bar, .item.prog-row .bar { flex-basis: 100%; }
 .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
@@ -888,7 +874,6 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 32px
   .home-pair > .section { margin-top: var(--s-6); }
   .home-pair .continue-card, .home-pair .daily-card { height: 100%; }
 }
-.journey-sub { text-align: center; margin-top: 8px; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
 /* Dokunma hedefleri: her etkileşimli öğe en az 44×44 CSS pikseli */
 .chip { min-height: 44px; }
 .segmented button { min-height: 44px; }
@@ -1036,3 +1021,66 @@ html.wizard-open { scroll-padding-bottom: calc(var(--safe-bottom) + 112px); }
 /* Ay vurgusu metin olarak kullanıldığında koyu zeminde açılır (ayın rengi korunur, okunurluk ≥ 4.5:1) */
 :root[data-theme='dark'] .mh-title span,
 :root[data-theme='dark'] .today-card .meta small { color: color-mix(in srgb, var(--theme, var(--accent-ink)) 52%, #fff); filter: none; }
+
+/* =============================================================================
+ * v0.8.2 G3 — Yolculuğum grafikleri (tek seri: açıklama kutusu yok; tek ton, açıktan koyuya)
+ * ========================================================================== */
+.week-hero { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 18px; }
+.wh-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wh-k { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.wh-v { font-family: var(--display); font-size: 2.25rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.wh-sub { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+.wh-streak { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 88px; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); }
+.wh-streak b { font-family: var(--display); font-size: var(--fs-2xl); font-weight: 600; line-height: 1; }
+.wh-streak span { font-size: var(--fs-xs); font-weight: 800; color: var(--ink); }
+.wh-streak small { font-size: 0.7rem; color: var(--ink-2); margin-top: 2px; }
+.journey-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.journey-totals div { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-1); padding: 10px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; min-width: 0; }
+.journey-totals b { font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.journey-totals span { font-size: var(--fs-xs); color: var(--ink-2); font-weight: 700; line-height: 1.2; }
+.seg-small button { min-height: 36px; padding: 0 12px; font-size: var(--fs-sm); }
+.section-head .seg-small { margin-left: auto; }
+.chart-empty { padding: 16px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.chart-card { padding: 14px 12px 12px; }
+.chart-cap { margin-top: 8px; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; min-height: 1.4em; }
+/* Son 7 gün */
+.bars7, .bars8 { display: grid; gap: 4px; height: 150px; }
+.bars7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.bars8 { grid-template-columns: repeat(8, minmax(0, 1fr)); height: 120px; }
+.b7, .b8 { display: grid; grid-template-rows: auto 1fr auto; align-items: end; justify-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-xs); }
+.b7 .col, .b8 .col { position: relative; width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line-2); }
+.b7 .col i, .b8 .col i { display: block; width: 62%; max-width: 30px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent-ref) 70%, var(--surface)); transition: background var(--dur-1); }
+.b7.sel .col i, .b8.sel .col i { background: var(--accent-ref); }
+.b7 .col i.tick, .b8 .col i.tick { height: 0 !important; }
+.b7 .v { font-size: 0.75rem; font-weight: 800; color: var(--ink); min-height: 1.2em; font-variant-numeric: tabular-nums; }
+.b7 .l, .b8 .l { font-size: 0.72rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.b8 .l { font-size: 0.66rem; }
+.b7.today .l { color: var(--accent-ink); font-weight: 800; }
+.b7.sel .l, .b8.sel .l { color: var(--ink); }
+.b7:focus-visible, .b8:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Son 30 gün: yoğunluk takvimi */
+.heat { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.heat .hd { font-size: 0.68rem; font-weight: 800; color: var(--ink-2); text-align: center; }
+.heat .hm { font-size: 0.68rem; font-weight: 800; color: var(--ink-2); text-transform: capitalize; }
+.hc { position: relative; display: grid; place-items: center; aspect-ratio: 1; max-height: 44px; border-radius: 8px; cursor: pointer; }
+.hc small { font-size: 0.66rem; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hc.l0 { box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.hc.l1 { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.hc.l2 { background: color-mix(in srgb, var(--accent) 42%, var(--surface)); }
+.hc.l3 { background: color-mix(in srgb, var(--accent) 65%, var(--surface)); }
+.hc.l4 { background: var(--accent); }
+/* Gün numarası her tonda ≥ 4.5:1: açık ve orta tonda koyu mürekkep, en koyuda vurgu üstü yazı */
+.hc.l1 small, .hc.l2 small, .hc.l3 small { color: var(--ink); }
+.hc.l4 small { color: var(--on-accent); }
+:root[data-theme='dark'] .hc.l1 { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+:root[data-theme='dark'] .hc.l2 { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+:root[data-theme='dark'] .hc.l3 { background: color-mix(in srgb, var(--accent) 80%, var(--surface)); }
+:root[data-theme='dark'] .hc.l3 small { color: var(--on-accent); }
+.hc.out { box-shadow: none; cursor: default; opacity: 0.35; }
+.hc.today { box-shadow: 0 0 0 2px var(--accent-ink); }
+.hc.sel { box-shadow: 0 0 0 2px var(--ink); }
+.heat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.heat-legend { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 0.7rem; font-weight: 700; color: var(--ink-2); }
+.heat-legend .hc { width: 14px; height: 14px; border-radius: 4px; cursor: default; }
+.b8 { grid-template-rows: 1fr auto; }
+@media (max-width: 420px) { .b8:nth-child(even):not(:last-child) .l { visibility: hidden; } }

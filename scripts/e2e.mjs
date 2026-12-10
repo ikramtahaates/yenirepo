@@ -1476,7 +1476,8 @@ async function finishWork(page, cdp) {
   await tap(cdp, await cellPoint(page, await S(page, () => window.__last)));
   await page.waitForSelector('.modal', { timeout: 5000 });
 }
-const statOf = (page, label) => page.evaluate((label) => { const s = [...document.querySelectorAll('.stat, .journey-hero > div')].find((x) => x.textContent.includes(label)); return s ? Number(s.querySelector('b').textContent.replace(/\D/g, '')) : NaN; }, label);
+// v0.8.2 G3: seri öne çıkan kutuda (.wh-streak), toplamlar ikincil satırda (.journey-totals)
+const statOf = (page, label) => page.evaluate((label) => { const s = label === 'güncel seri' ? document.querySelector('.wh-streak') : [...document.querySelectorAll('.stat, .journey-totals > div')].find((x) => x.textContent.includes(label)); return s ? Number(s.querySelector('b').textContent.replace(/\D/g, '')) : NaN; }, label);
 /** v0.8.0 Yolculuğum bölümleri: Genel / Rozetler / İlerleme */
 const jTab = async (page, name) => { await page.click(`[aria-label="Yolculuğum bölümleri"] button:has-text("${name}")`); await page.waitForTimeout(150); };
 const dayParity = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000) % 2; };
@@ -1584,7 +1585,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   await dailyCard.waitFor({ timeout: 10000 });
   const offDaily = (await journeyOf(page)).daily?.id === d2.id;
   await page.goto(`${BASE}/#/yolculuk`);
-  const offJ = await page.waitForSelector('.stat', { timeout: 8000 }).then(() => true, () => false);
+  const offJ = await page.waitForSelector('.week-hero', { timeout: 8000 }).then(() => true, () => false);
   check('v0.6.0 Çevrimdışı: günün boyaması ve Yolculuğum çalışıyor', offDaily && offJ);
   await ctx.setOffline(false);
 
@@ -2307,6 +2308,60 @@ let giftFile = '';
     check('v0.8.2 Dikey iPad (834 px): Keşfet 3–4 sütun; kare eserde palet altta (eser orada daha büyük)', cols >= 3 && cols <= 4 && p.cls.includes('side-bottom'), `${cols} sütun · ${p.cls}`);
     await ctx.close();
   }
+}
+
+// ---------------------------------------------------------------------------
+// 17) v0.8.2 G3 — Yolculuğum grafikleri: yalnız günü kayıtlı veri, değerler defterle birebir
+// ---------------------------------------------------------------------------
+{
+  const NOW = new Date('2026-12-10T19:00:00').getTime();
+  const key = (back) => { const d = new Date(NOW - back * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const seed = async (page, j) => {
+    await page.evaluate(async (j) => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ ...j, migratedAt: 1 }, 'journey'); tx.oncomplete = ok; }); d.close(); }, j);
+    await page.goto(`${BASE}/#/yolculuk`); await page.reload(); await page.waitForSelector('.week-hero');
+  };
+  const base = () => ({ v: 1, tp: {}, days: {}, legacySec: 0, badges: {}, goals: { on: false }, goalHits: {}, dailyDone: [] });
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.goto(BASE); await page.waitForTimeout(800);
+  // Boş defter: büyük boş kutu yerine kısa açıklama; eğilim yok
+  await seed(page, base());
+  const empty = await page.evaluate(() => ({ notes: document.querySelectorAll('.chart-empty').length, bars: document.querySelectorAll('.b7').length, trend: !!document.querySelector('.bars8'), hero: document.querySelector('.wh-v').textContent }));
+  check('v0.8.2 Yolculuğum boş defter: 7 ve 30 gün için kısa açıklama, grafik ve eğilim yok', empty.notes === 2 && empty.bars === 0 && !empty.trend && empty.hero === '0 dk', JSON.stringify(empty));
+  // 10 gün veri (+ eski, günü bilinmeyen 57 dk): çubuk ve takvim değerleri defterle birebir
+  const j = base();
+  for (let i = 0; i < 10; i++) j.days[key(i)] = { c: (i + 1) * 11, s: (i + 1) * 120, d: i === 0 ? 1 : 0, on: 1 };
+  j.legacySec = 3420;
+  await seed(page, j);
+  const v = await page.evaluate(() => ({
+    bars: [...document.querySelectorAll('.b7')].map((b) => b.getAttribute('aria-label')),
+    heat: [...document.querySelectorAll('.hc:not(.out)')].filter((c) => !c.closest('.heat-legend')).map((c) => c.className.match(/l(\d)/)[1]),
+    aside: document.querySelector('.heat')?.getAttribute('aria-label'),
+    trend: document.querySelectorAll('.b8').length,
+    legacy: [...document.querySelectorAll('.journey-note')].some((n) => n.textContent.includes('57 dk')),
+  }));
+  const want = Array.from({ length: 7 }, (_, k) => 6 - k).map((i) => `${(i + 1) * 2} dk · ${(i + 1) * 11} hücre`);
+  check('v0.8.2 Son 7 gün çubukları defterle birebir (dakika ve hücre)', v.bars.length === 7 && v.bars.every((t, k) => t.includes(want[k])), v.bars[6]);
+  const active = v.heat.filter((l) => l !== '0').length;
+  check('v0.8.2 Son 30 gün: yalnız 10 kayıtlı gün renkli, kayıtsız günler boş; en yoğun gün en koyu', v.heat.length === 30 && active === 10 && v.heat[20] === '4' && v.aside.includes('10 gün') && v.aside.includes('1 sa 50 dk') && v.aside.includes('605 hücre'), `${active} renkli · ${v.aside}`);
+  check('v0.8.2 Eski (günü bilinmeyen) süre grafiklere dağıtılmıyor, notla açıklanıyor; 2 hafta veriyle eğilim görünüyor', v.legacy && !v.aside.includes('2 sa 47') && v.trend === 8);
+  // Çubuğa dokununca o günün değeri
+  await page.click('.b7:nth-child(3)');
+  const cap = await page.locator('.chart-card .chart-cap').first().textContent();
+  check('v0.8.2 Çubuğa dokununca o günün değerleri yazıyor', cap.includes('10 dk') && cap.includes('55 hücre'), cap);
+  // Tek hafta: eğilim gösterilmez
+  const one = base(); one.days[key(0)] = { c: 5, s: 60, d: 0, on: 1 };
+  await seed(page, one);
+  check('v0.8.2 Tek haftalık veride haftalık eğilim gösterilmiyor', (await page.locator('.bars8').count()) === 0);
+  await ctx.close();
+  // 320 px: grafiklerde yatay taşma yok
+  const n = await newCtx({ ...devices['iPhone SE'], viewport: { width: 320, height: 640 } });
+  await n.page.clock.setFixedTime(new Date(NOW));
+  await n.page.goto(BASE); await n.page.waitForTimeout(800);
+  await seed(n.page, j);
+  const ov = await n.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  check('v0.8.2 Yolculuğum 320 px: yatay taşma yok', ov[0] <= ov[1], ov.join(' / '));
+  await n.ctx.close();
 }
 
 await browser.close();
