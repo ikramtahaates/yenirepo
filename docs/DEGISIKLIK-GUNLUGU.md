@@ -2,6 +2,48 @@
 
 Önceki sürümlerin ayrıntılı geçmişi: [CHANGELOG.md](../CHANGELOG.md).
 
+## 0.8.2 — Aşama 2: deneyim, tablet, koyu tema, grafikler, hareket, erişilebilirlik (onay bekliyor)
+
+Dal `claude/v082-deneyim` (v0.8.1'den, `616f839`). v0.8.1 ve yayın dalı değişmedi. Boyama motoru,
+dönüştürme motorları, kayıt biçimi, yolculuk hesaplama kuralları, eser kimlikleri ve hücre haritaları
+değişmedi. Aşama 1 düzeltmeleri korunuyor. Plan: [PLAN-v082.md](PLAN-v082.md).
+
+### Eklendi
+- **Otomatik palet konumu** (yeni kullanıcı varsayılanı): yatay iPad'de eser yan palette daha büyük
+  görünüyorsa palet sağa, değilse alta. Ayarlar'da Otomatik / Alt / Sol / Sağ. Kayıtlı tercih (Alt,
+  Sol, Sağ) olduğu gibi korunur; eski kayıtlar tahminle değiştirilmez.
+- **Yolculuğum grafikleri:** "Bu hafta" öne çıkan değer + seri; son 7 gün dakika/hücre çubukları
+  (dokununca o günün değerleri); son 30 gün yoğunluk takvimi (pazartesi başlangıçlı, 4 ton); en az iki
+  haftalık veriyle 8 haftalık eğilim. Yalnız günü kayıtlı veri; günü bilinmeyen eski süre grafiklere
+  dağıtılmaz; kayıtsız gün boş görünür. Veri yoksa kısa açıklama.
+- **Alt panel aşağı sürükleyerek kapanır** (telefon); kaydırmayla çakışmaz.
+- Pencere ve alt panellerde odak tuzağı, Esc ile kapanış, kapanınca odak açan öğeye döner.
+
+### İyileştirildi
+- **iPad/tablet düzeni:** geniş ekranda ana sayfa iki sütun; Keşfet arama + filtre tek satır, kart
+  sütunları genişliğe göre (1366 px'te 6, dikey iPad'de 4); Atölye sonuç adımı iki sütun, zorluk iki
+  sütun; boyamada yan panel 216 px. Yön değişiminde boyama görünümü korunur (sığdırma konumundaysa
+  yeniden sığdırılır, yakınlaştırılmışsa bakılan nokta ortada kalır). Alçak yatay ekranda ince sekme
+  çubuğu.
+- **Koyu tema:** ay başlığı, madalya yuvaları, mektup kartı/zarfı/kâğıdı gece tonunda; gri ve çizgi
+  önizlemelerin kâğıt beyazı yumuşatıldı; ay vurgusu metin olarak koyu zeminde açılır; kutlama
+  ışıması koyuya uyarlandı. Bileşenlerdeki sabit renkler anlamsal belirteçlere taşındı (118 → 15
+  bilinçli sabit).
+- **Hareket:** ekran geçişi yöne göre (ileri sağdan, geri soldan, sekme yalnız saydamlık; 200 ms);
+  basma geri bildirimi tek tip; pencere/panel aynı eğri ailesi; tamamlanınca eser pencereye büyüyerek
+  yerleşir; mektup zarfı biraz kısaldı; ilerleme çubukları genişlik yerine kırpmayla (düzen değiştiren
+  animasyon kalmadı). Sistem "Hareketi Azalt" açıkken bütün süreler 0.
+- **Erişilebilirlik:** açık temada ikincil metin rengi 3,4 → 5,0:1; seçili bölüm düğmesinde ince vurgu
+  halkası; palet numarasında kontrastı yüksek mürekkep, orta tonlarda ince hale; ilerleme çubuklarına ad;
+  boyama bildirimi canlı bölge. Metin %130 büyütmede (320–390 px) taşma ve kesilme yok.
+- **Tasarım sistemi:** anlamsal renk, hareket (`--dur-*`, `--ease-*`) ve küçük/büyük yazı belirteçleri
+  (`--fs-2xs`, `--fs-3xl`); kırılım noktaları envanteri.
+
+### Testler ve araçlar
+- e2e 251 → 274 kontrol (bölüm 16–19: tablet ve yön, Yolculuğum değerleri, hareket, erişilebilirlik);
+  birim 250 → 257 (grafik toplamları). `scripts/contrast-audit.mjs` (iki tema, metin + arayüz
+  bileşeni). `ui-shots` koyu temada bütün ekranlar + yatay tablet.
+
 ## 0.8.1 — Aşama 1: temel kalite ve işlevsel iyileştirmeler (onay bekliyor)
 
 Dal `claude/v081-kalite` (v0.8.0'dan, `def5da2`). v0.8.0 `claude/v080-arayuz` dalında aynen duruyor.

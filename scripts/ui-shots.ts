@@ -78,7 +78,7 @@ const PHONE = devices['iPhone 13'];
 const TABLET = { viewport: { width: 1024, height: 1366 }, userAgent: devices['iPad Pro 11'].userAgent, hasTouch: true, isMobile: true };
 const TABLET_LAND = { ...TABLET, viewport: { width: 1366, height: 1024 } };
 // v0.8.2 G2: koyu tema bütün telefon ekranlarında (eskiden 4 ekran) ve yatay tablette
-const RUNS = ([['telefon', PHONE, 'light'], ['tablet', TABLET, 'light'], ['koyu', PHONE, 'dark'], ['koyu-tablet', TABLET_LAND, 'dark']] as const)
+const RUNS = ([['telefon', PHONE, 'light'], ['tablet', TABLET, 'light'], ['tablet-yatay', TABLET_LAND, 'light'], ['koyu', PHONE, 'dark'], ['koyu-tablet', TABLET_LAND, 'dark']] as const)
   .filter(([, , th]) => (ONLY_DARK ? th === 'dark' : OLD ? th === 'light' : true));
 for (const [tag, dev, theme] of RUNS) {
   const { ctx, page } = await session(dev, theme);

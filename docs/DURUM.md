@@ -1,15 +1,27 @@
 # Proje durumu
 
-**Sürüm:** 0.8.1 — **Aşama 1 tamam, onay bekliyor** (dal `claude/v081-kalite`; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-09 · **Genel ilerleme:** ≈ %82
+**Sürüm:** 0.8.2 — **Aşama 2 tamam, onay bekliyor** (dal `claude/v082-deneyim`; v0.8.1 `claude/v081-kalite` dalında ayrıca onay bekliyor; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-10 · **Genel ilerleme:** ≈ %88
 
-Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.7.0`; v0.8.0 tasarımı `claude/v080-arayuz` (`def5da2`) dalında değişmeden duruyor.
+Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.7.0`; v0.8.0 tasarımı `claude/v080-arayuz` (`def5da2`), v0.8.1 `claude/v081-kalite` (`616f839`) dallarında değişmeden duruyor.
 
 ## Yol haritası (iki aşama, K-41)
-- **v0.8.1 Aşama 1 (bu dal):** boyama ergonomisi, bölümlü eserler, Keşfet filtreleri, Atölye mobil uyum,
-  telefon taşma/kesilme, kayıt ve çevrimdışı güvencesi, kritik performans. ✓
-- **v0.8.2 Aşama 2 (onay bekliyor, ayrı dal):** iPad/tablet düzeni (yan palet, sütunlar, yönler),
-  koyu tema tutarlılığı, Yolculuğum grafik ve boş durumları, animasyonlar, tasarım sistemi denetimi,
-  son görsel geçiş, erişilebilirlik ve performans optimizasyonu.
+- **v0.8.1 Aşama 1:** boyama ergonomisi, bölümlü eserler, Keşfet filtreleri, Atölye mobil uyum,
+  telefon taşma/kesilme, kayıt ve çevrimdışı güvencesi, kritik performans. ✓ (gerçek cihaz testi kullanıcıda)
+- **v0.8.2 Aşama 2 (bu dal):** G0 tasarım belirteçleri · G1 iPad/tablet düzeni ve otomatik palet ·
+  G2 koyu tema · G3 Yolculuğum grafikleri · G4 hareket · G5 kontrast, odak, ekran okuyucu, metin %130. ✓
+  Her görev ayrı commit: `3076668` · `e91341b` · `9bdb882` · `0d602d9` · `570484c` · `93676b9`.
+- Yayın: v0.8.1 ve v0.8.2 için ayrı kullanıcı onayı gerekiyor.
+
+## v0.8.2 bilinen eksikler
+- Gerçek iPhone/iPad'de test **edilmedi** (Chromium emülasyonu). Liste: CIHAZ-TEST-LISTESI §X.
+- Ana JS 141,5 kB gzip; < 134 KB hedefi tutmadı (v0.8.1 de 140,5 kB'ydı; K-49).
+- Otomatik palet yalnız yeni kurulumda varsayılan; daha önce herhangi bir ayarı değiştirmiş
+  kullanıcıda kayıtlı "Alt" korunur (bilerek, K-45). İsteyen Ayarlar'dan "Otomatik"i seçebilir.
+- Alt panel yalnız sürüklemede çıkış animasyonuyla kapanır; arka plan/Esc/düğmeyle anında kapanır.
+- Palet numaralarının bir kısmı (orta tonlu eser renkleri) 4,5:1'e ulaşamaz; haleyle okunur (K-50).
+- Degrade zeminli metinler (ay başlığı, dünya kapakları) otomatik ölçülemiyor; gözle denetlendi.
+- iOS'ta "Metni Büyüt" sistem ayarı web içeriğini her zaman büyütmez; %130 testi kök yazı boyutuyla
+  yapıldı.
 
 ## v0.8.1 bilinen eksikler
 - Gerçek iPhone/iPad'de test edilmedi (CIHAZ-TEST-LISTESI §W).

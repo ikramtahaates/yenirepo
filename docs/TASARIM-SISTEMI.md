@@ -1,4 +1,4 @@
-# Renkli Anlar tasarım sistemi (v0.8.0)
+# Renkli Anlar tasarım sistemi (v0.8.0, v0.8.2 güncellemeleriyle)
 
 Bütün ekranlar tek bir sistemden beslenir: `src/ui/styles.css` (token'lar ve bileşen stilleri),
 `src/ui/kit.tsx` (ortak React bileşenleri), `src/ui/components/Icon.tsx` (ikon ailesi) ve
@@ -97,3 +97,39 @@ mühürlü kart.
 - **Bildirim** (`.toast-top`): güncelleme/çevrimdışı bildirimi ortak bileşene taşındı; boyamada üst
   çubuğun altında.
 
+
+## v0.8.2 güncellemeleri (Aşama 2)
+**Anlamsal renk belirteçleri.** Bileşenler sabit renk yerine anlamsal belirteç kullanır; her biri açık
+ve koyu temada ayrı tanımlıdır (koyu tema tersine çevrilmiş değil, ayrı seçilmiştir):
+`--shadow-rgb`, `--accent-glow(-strong)`, `--on-strong`, `--knob`, `--scrim(-soft/-strong)`,
+`--cover-{color,mono,mini,ours}-a/b` (dünya kapakları), `--hero-a/b/c/ink`, `--mono-paper/ink/line`
+(sembol kâğıdı, temadan bağımsız), `--month-ink(-2)/track/veil` (ay başlığı; koyuda pastel degradenin
+üstüne `--month-veil` örtüsü), `--medal-*`, `--letter-paper/ink(-2)/flap(-read)`, `--wax-read`,
+`--paper-btn(-ink)`, `--env-flap-a/b`, `--heart-1..3`, `--glow-1/2`, `--preview-dim` (koyuda gri/çizgi
+önizlemelere `brightness(0.8)`). Bilinçli sabitler (15): kırpma dikdörtgeni, maske `#000`, iç gölgeler.
+Açık temada ikincil metin `--ink-3` `#75677A` (5,0:1; önce `#8F8194`).
+
+**Yazı ölçeği.** 11,2 (`--fs-2xs`, yalnız küçük etiketler: grafik ekseni, gün numarası, rozet altı) ·
+12 · 14 · 16 · 18 · 22 · 28 · 36 px (`--fs-3xl`: "Bu hafta" değeri, geniş ekran karşılama). px
+değerler bilinçli: form alanları 16 px (iOS yakınlaştırmasın), süs glifleri.
+
+**Hareket.** `--dur-1` 120 ms (basma, renk), `--dur-2` 200 ms (ekran geçişi, pencere/panel zemini),
+`--dur-3` 320 ms (pencere, panel, tamamlanma); `--ease-out` varsayılan, `--ease-spring` yalnız eserin
+pencereye yerleşmesinde. Ekran geçişi: ileri sağdan 14 px, geri soldan, sekme yalnız saydamlık.
+Basma: kart ve düğme `scale(0.97)`, simge düğmesi `scale(0.92)`. Yalnız `transform`/`opacity`
+(çubuklar `clip-path`). Alt panel telefonda aşağı sürükleyerek kapanır (K-48).
+
+**Tablet.** Ölçek 768 / 900 / 1200. Telefonda sarmalayıcılar `display: contents` (telefon düzeni
+değişmez). ≥ 900: ana sayfa iki sütun (`.home-main` / `.home-side`), Keşfet arama 320 px + filtre
+satırı, Atölye sonuç iki sütun, zorluk iki sütun, boyamada yan panel 216 px. Kart ızgarası
+`auto-fill, minmax(180px, 1fr)` (sık ızgara 140 px). Otomatik palet: K-45.
+
+**Grafikler (Yolculuğum).** Tek seri, tek ton: çubuklar `--accent-ref` (seçili tam, diğerleri %70),
+yoğunluk takvimi `--accent`'in 4 karışımı (açıkta %20/42/65/100, koyuda %22/45/80/100; gün numarası her
+tonda ≥ 4,5:1). Kayıtsız gün: çubuksuz taban çizgisi / boş çerçeve. Değer etiketi yalnız seçili
+çubukta; ayrıntı alt satırda (`.chart-cap`, canlı bölge). Açıklama kutusu yok (tek seri).
+
+**Erişilebilirlik kalıpları.** `useFocusTrap(ref)` (kit): pencere, alt panel, mektup, görüntüleyici.
+Seçili bölüm düğmesi: beyaz kapsül + 1,5 px `--accent` halkası. Palet numarası: kontrastı yüksek mürekkep,
+yetmezse `.halo`. `Bar` her zaman adlı (`label`). Metin %130'da satır kırma: `.progress-strip` ve
+`.segmented.block` yalnız sığmayınca kırılır; dünya adları 3 satıra kadar.

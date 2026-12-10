@@ -374,3 +374,58 @@ ve çekip yenileme kapatıldı (`html.paint-open { overflow: hidden; overscroll-
 Safari sekmesinde kenardan geri kaydırma tarayıcıya aittir ve engellenemez; ana ekran uygulamasında bu
 hareket yoktur. İlerleme her durumda kaydedildiği için çıkış veri kaybettirmez.
 
+
+**K-45 · Otomatik palet konumu ve geri uyumluluk (v0.8.2).** `paletteSide` artık `'auto' | 'bottom' |
+'left' | 'right'`; yeni kurulumun varsayılanı `auto`. Otomatik: genişlik < 900 px ise alt; değilse eserin
+yan panelle (200 px) ve alt panelle (~150 px) sığma ölçekleri karşılaştırılır, yan panel %4'ten fazla
+büyütüyorsa sağ. Eski kayıtlar ayarların tamamını yazdığı için "Alt"ı bilerek seçen kullanıcıyla hiç
+dokunmamış kullanıcı ayırt edilemiyor; kullanıcı kararı gereği kayıtlı değer tahminle değiştirilmez
+(yalnız kaydı olmayan yeni kurulum otomatik başlar). Güncelleme testleri (v0.7.0 ve v0.8.1'den) kayıtlı
+"Alt"ın korunduğunu doğrular. Paletteki "taşı" düğmesi çözülen konumdan döngüye girer.
+
+**K-46 · Yön ve boyut değişiminde görünüm (v0.8.2).** Motor değiştirilmedi; Paint ekranındaki
+ResizeObserver mevcut `renderer.resize / vp.centerOn / clamp / viewMoved` çağrılarını kullanır:
+görünüm sığdırma konumundaysa (ölçek sığdırmanın %2'si içinde) yeniden sığdırılır, kullanıcı
+yakınlaştırmışsa ekranın ortasındaki hücre ortada kalır. Kamera animasyonu sürerken ve boyut aynıyken
+eski davranış. Yan etkisi: telefonda tuval yüksekliği değişince görünüm 2–3 px ortaya göre kayar
+(önce sol üste göreydi).
+
+**K-47 · Yolculuğum grafiklerinin veri ilkeleri (v0.8.2).** Toplamalar `core/journeyCharts.ts`'de saf
+işlevler; yalnız `j.days` (günü kayıtlı) okunur, journey.ts'deki hesaplama kuralları değişmez.
+`legacySec` (v0.6.0 öncesi, günü bilinmeyen süre) hiçbir güne/haftaya dağıtılmaz; toplam süreye
+eklenmeye devam eder ve grafiğin altında notla açıklanır. Kayıtsız gün çubuksuz / boş çerçeve.
+Yoğunluk tonu penceredeki en yoğun güne oranla (> %75, > %50, > %25, diğer); hücresiz ama tamamlama
+kaydı olan gün (eski kayıttan tamamlanma günü) en açık ton. Eğilim en az iki farklı haftada gerçek
+veri olmadan gösterilmez. Tek seri olduğundan açıklama kutusu yok; değerler dokununca alt satırda ve
+ekran okuyucu metninde.
+
+**K-48 · Hareket ilkeleri (v0.8.2).** Süreler `--dur-1/2/3` (120/200/320 ms), yalnız `transform` ve
+`opacity`; ilerleme çubukları genişlik yerine `clip-path` ile. Ekran geçişi yönü yönlendiricide
+(`data-nav`: fwd/back/tab; tarayıcı geri/ileri = geri). Mektup zarfı süre sınırının tek bilinçli
+istisnası (0,8 sn, etkileşimi beklettmez, kapatılabilir). Alt panel sürükleyerek kapatma yalnız
+telefon düzeninde, dokunma olaylarıyla: içerik en üstteyken ve hareket aşağı + ağırlıkla dikeyse
+sürükleme başlar (`preventDefault` yalnız o zaman); kaydırılmış içerikte, yukarı ya da yatay
+harekette tarayıcı kaydırır; bir hareket ortasında mod değişmez. Panelin kapanışı diğer yollarla
+(arka plan, Esc, düğme) anında; çıkış animasyonu testlerin ve etkileşimin beklemesini önlemek için
+yalnız sürüklemede. Hareketi Azalt: genel kural bütün süre ve gecikmeleri sıfırlar, JS kamera
+animasyonu da 0 ms.
+
+**K-49 · Ana paket boyutu (v0.8.2).** Plan hedefi "< 134 KB gzip" eski bir v0.8.0 değerine dayanıyordu;
+v0.8.1'in aynı yöntemle ölçümü 140,5 kB, v0.8.2 141,5 kB. Ana sayfa, Keşfet ve Yolculuğum ilk
+ekranda katalog/mini/takvim manifestlerine ihtiyaç duyduğundan bunları ayrı dosyaya almak yükleme
+sırasını değiştirir (ilk ekranda bekleme durumu gerekir). Açılış ve gezinme ölçümleri v0.8.1'le aynı
+ya da daha iyi olduğu için yapılmadı; v0.9 için aday.
+
+**K-50 · Erişilebilirlik yaklaşımı (v0.8.2).** Kontrast denetimi (`scripts/contrast-audit.mjs`, e2e
+bölüm 19) gerçek zemini üst öğelerin düz arka planlarını bindirerek hesaplar; degrade/resim zeminli
+metin ölçülemez sayılır ve gözle denetlenir. Palet numaraları eserin kendi renginde olduğundan renk
+değiştirilemez: daha yüksek kontrastlı mürekkep seçilir, yine de 4,5:1 altıysa zıt renkte hale
+eklenir ve denetimde ayrı raporlanır. Pencere/panel açılınca odak kutunun kendisine gider (ilk alana
+değil: telefonda klavye kendiliğinden açılmasın), Tab içeride döner, kapanınca odak açan öğeye döner;
+bütün pencereler Esc ile kapanır (işlem sürerken kapanmayanlar hariç). Seçili bölüm düğmesi yalnız
+beyaz kapsülle ayrışmıyordu (2,1:1); 1,5 px vurgu halkası eklendi.
+
+**K-51 · Kırılım noktaları (v0.8.2 G0).** 13 değer envanterlendi (styles.css başı). Kullanıcı kararı
+gereği sayı hedef değil; aynı değerdeki blokları birleştirmek kaskad sırasını bozduğu için (ör. 360 px'te
+`.ours-hero` geçersiz kılması temel kuraldan sonra gelmeli) bileşen yanında bırakıldı. Yeni tablet
+kuralları yalnız 768 / 900 / 1200 ölçeğini kullanır.

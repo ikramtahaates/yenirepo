@@ -291,3 +291,28 @@ verilerle dene" kişisel olmayan örnek ilerleme ekler.
       dokununca klavye açılıyor, alt düğmeler klavyenin üstünde alanı kapatmıyor.
 - [ ] W6 Güncelleme: v0.8.0 → v0.8.1 sonrası ilerleme, koleksiyonlar, mektuplar yerinde.
 
+
+## X. v0.8.2 — Aşama 2 (önizleme adresinde; Ayarlar'ın en altında 0.8.2)
+- [ ] X1 iPad yatay, yeni kurulum (ya da Ayarlar → Palet konumu → Otomatik): kare bir eser açınca
+      palet sağda, eser büyük. iPad'i dikey çevir: palet alta iniyor, eser ekranda kalıyor, ilerleme
+      yerinde. Yakınlaştırmışken çevir: baktığın yer ortada kalıyor.
+- [ ] X2 v0.8.1'den güncelleyen cihazda (daha önce bir ayar değiştirdiysen) palet eskisi gibi altta;
+      Ayarlar'dan Otomatik seçilebiliyor.
+- [ ] X3 iPad yatay: ana sayfa iki sütun, Keşfet'te arama ve filtreler tek satır, kartlar 5–6 sütun;
+      Atölye 5. adımda önizleme solda, ayarlar sağda. Apple Pencil ile bölümlü eserde çalışma ölçeği rahat.
+- [ ] X4 Koyu tema: Anı Takvimi ay başlığı, Bize Özel mektup kartı ve açılan mektup koyu tonda,
+      okunaklı; Keşfet gri önizlemeleri göz almıyor. Tamamlanma penceresi ve rozet bildirimi okunaklı.
+- [ ] X5 Yolculuğum: "Bu hafta" değeri ve seri; Son 7 gün çubuğuna dokununca altta o günün dakika ve
+      hücresi; Son 30 gün takviminde boyadığın günler renkli, boyamadığın günler boş; iki farklı haftada
+      boyadıysan Haftalık eğilim görünüyor.
+- [ ] X6 Ekran geçişleri: bir esere girerken sağdan, geri dönünce soldan kısa kayma; alt sekmeler
+      arasında yalnız yumuşak geçiş. Takılma yok.
+- [ ] X7 Keşfet → filtre paneli: panelin tutamacından ya da üstünden aşağı sürükleyince kapanıyor;
+      panel içeriğini kaydırırken (aşağı-yukarı) kapanmıyor; az sürükleyip bırakınca yerine dönüyor.
+- [ ] X8 iOS Ayarlar → Erişilebilirlik → Hareket → Hareketi Azalt açıkken geçişler ve panel açılışı
+      anında; zarf animasyonu yok.
+- [ ] X9 VoiceOver: alt panel ve pencere açılınca odak içeride; kapatınca açan düğmeye dönüyor;
+      Yolculuğum grafikleri özet cümleyle okunuyor; ilerleme çubukları adlı.
+- [ ] X10 iPad + klavye: Tab ile gezinirken odak halkası görünüyor; panelde Tab dışarı kaçmıyor, Esc kapatıyor.
+- [ ] X11 Ayarlar → Ekran ve Metin Boyutu (ya da Safari'de metni büyüt): ana sayfa ve Ayarlar'da taşma yok.
+- [ ] X12 Güncelleme: v0.8.1 → v0.8.2 sonrası ilerleme, koleksiyonlar, mektuplar ve yolculuk defteri yerinde.

@@ -1,5 +1,74 @@
 # Test raporu
 
+## v0.8.2 — Aşama 2
+
+**Tür denetimi ✓** · **Birim: 257/257 ✓** (7 yeni) · **Uçtan uca: 274/274 ✓** (23 yeni, bölüm 16–19) ·
+**Güncelleme v0.8.1 → v0.8.2: 11/11 ✓** · **v0.7.0 → v0.8.2: 11/11 ✓** (kişisel veriler, yolculuk
+defteri ve palet tercihi birebir) · **Öne geliş güncellemesi: 8/8 ✓** · **Kontrast denetimi: iki temada
+14 ekran, 0 hata ✓**
+
+> Chromium emülasyonu (iPhone 13, iPhone SE 320 px, iPad 834×1194 / 1194×834 / 1024×1366 / 1366×1024).
+> Gerçek iPhone veya iPad'de test **yapılmadı**. Dokunmatik sürükleme CDP dokunma olaylarıyla, Apple
+> Pencil davranışı yalnız basınçlı işaretçi olaylarıyla sınandı.
+
+**Yeni kontroller:**
+- *Bölüm 16 (tablet, G1):* yatay iPad'de yeni kullanıcıda palet sağda ve eser ≥ %15 büyük · 1194×834 →
+  834×1194 dönüşünde palet alta iner, eser görünür, ilerleme korunur · kayıtlı "Alt" tercihi korunur ·
+  1366 px'te ana sayfa iki sütun (genişliğin ≥ %85'i), Keşfet arama + filtre tek satır, 6 sütun · dikey
+  iPad'de 3–4 sütun, kare eserde palet altta.
+- *Bölüm 17 (Yolculuğum, G3):* boş defterde kısa açıklama, grafik ve eğilim yok · 10 günlük defterde 7
+  çubuk ve 30 günlük takvim değerleri defterle birebir (dakika, hücre, gün sayısı, toplam) · eski 57 dk
+  grafiklere girmiyor, notla açıklanıyor · çubuğa dokununca o günün değeri · tek haftada eğilim yok ·
+  320 px'te taşma yok.
+- *Bölüm 18 (hareket, G4):* geçiş yönü (sekme/ileri/geri) · alt panel aşağı sürükleyince kapanıyor,
+  kısa sürüklemede yerine dönüyor · içerik kaydırılmışken aşağı hareket kaydırıyor, paneli kapatmıyor ·
+  4× CPU yavaşlatmada geçiş sırasında en uzun kare aralığı 17–33 ms (< 50) · Hareketi Azalt'ta sayfa,
+  panel, çip, kart, çubuk süreleri 0.
+- *Bölüm 19 (erişilebilirlik, G5):* kontrast (metin 4.5:1 / büyük 3:1; simge, seçili durum, odak
+  halkası 3:1) iki temada · bütün düğme/bağlantı/alan/ilerleme göstergeleri adlandırılmış · alt panelde
+  Tab 40 adım içeride, Esc kapatır, odak açan düğmeye döner · onay penceresinde aynı · klavye odağında
+  ≥ 2 px halka · metin %130'da 320 ve 390 px'te 14 ekranda taşma/kesilme yok.
+- *Birim (tests/v082.test.ts):* boş, 1, 10, 60 günlük defter; eski süre dağıtılmıyor; yalnız tamamlanma
+  günü bilinen eski kayıt seviye 1.
+
+**Testlerde yapılan uyarlamalar (beklentiler zayıflatılmadı):**
+- v0.5 "iPad yatay: tuval ekranı dolduruyor" kontrolü palet altta varsayıyordu. Otomatik palette tuval
+  artık paletin bıraktığı genişliğin tamamını kullanıyor; kontrol "tuval + palet ≥ 1150 px ve tuval
+  > 900 px" (palet alttaysa eski eşik > 1100 px aynen) olarak güncellendi.
+- "Palet sağ kenara taşınabiliyor" kontrolü döngüye alttan başlıyor (otomatik konum zaten sağdaydı).
+- Atölye önizleme seçicisi yeni sarmalayıcıya (`.ws-preview`), Yolculuğum seçicileri yeni özet
+  kartlarına uyarlandı.
+- Kontrast denetimi `color-mix` sonuçlarını (`color(srgb …)`) da okuyor; ilk sürüm bunları saydam
+  sayıyordu.
+
+**Kontrast:** açık temada düzeltilen: ikincil metin (`--ink-3`, sekme etiketleri) 3,44 → 5,0:1;
+seçili bölüm düğmesi kapsülü çevresinden 2,14:1 ayrışıyordu → 1,5 px vurgu halkası (≈ 4:1); takvim
+"Bugün" etiketi 4,41 → ≥ 4,5. Koyu tema G2'den sonra 0 hata. Palet numaraları eserin kendi rengi
+üstünde (değiştirilemez): beyaz/koyu mürekkepten kontrastı yüksek olan seçiliyor (ör. pembe #F05A7A'da
+3,26 → 3,9:1); ikisi de 4,5'e ulaşmıyorsa zıt renkte ince hale var — denetimde "hale" olarak ayrı
+sayılıyor (örnek eserde 2). Degrade zeminli 24 metin (ay başlığı, kapaklar) ölçülemiyor; gözle
+denetlendi.
+
+**Görsel karşılaştırma:** her aşamada 46 → 128 ekran görüntüsü piksel düzeyinde karşılaştırıldı.
+G0 (belirteçler) ve G2 (koyu tema) açık temada piksel olarak aynı (yalnız rastlantısal mektup kalbi ve
+monokrom döşeme farkları). G1 telefonda yalnız Ayarlar (yeni seçenek) ve boyama tuvalinde 2–3 px
+(yükseklik değişince görünümün merkezi korunuyor; önceden sol üst köşe). Paftalar: `docs/tasarim/v082/`.
+
+**Performans** (aynı makine, 4× CPU, iPhone 13 emülasyonu, v0.8.1 ile dönüşümlü 6'şar ölçüm, medyan):
+
+| | v0.8.1 | v0.8.2 |
+|---|---|---|
+| İlk boyama (FCP) | 74 ms | 78 ms |
+| Ana sayfa hazır | 471 ms | 475 ms |
+| Renkli Dünya'ya geçiş | 417 ms | 303 ms |
+| Boyamayı açma | 86 ms | 81 ms |
+| Bellek (JS yığını) | 9,5 MB | 9,5 MB |
+| Ana JS (gzip, Vite) | 140,5 kB | 141,5 kB |
+
+Ana JS hedefi (< 134 KB) **tutmadı**: v0.8.1'in aynı yöntemle ölçülen boyutu 140,5 kB (DURUM'daki
+134 KB v0.8.0'a ait eski bir değerdi); v0.8.2 +1 kB. İçerik manifestlerini ayrı dosyaya almak ilk
+ekranın yükleme davranışını değiştireceğinden yapılmadı (KARARLAR K-49).
+
 ## v0.8.1 — Aşama 1
 
 **Tür denetimi ✓** · **Birim: 250/250 ✓** · **Uçtan uca: 251/251 ✓** (10 yeni, bölüm 15) ·
