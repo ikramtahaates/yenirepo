@@ -11,6 +11,7 @@ import { chromium, devices } from './lib/pw.mjs';
 
 const [BASE = 'http://localhost:4173', OUT = 'docs/screenshots/v080', MODE = 'yeni'] = process.argv.slice(2);
 const OLD = MODE === 'eski';
+const ONLY_DARK = MODE === 'koyu';   // v0.8.2 G2: yalnız koyu tema turu
 mkdirSync(OUT, { recursive: true });
 const mini = JSON.parse(readFileSync('src/content/generated/mini.json', 'utf8')).templates as Template[];
 const takvim = JSON.parse(readFileSync('src/content/generated/takvim.json', 'utf8')).templates as Template[];
@@ -44,6 +45,7 @@ const KV: [string, unknown][] = [
 const browser = await chromium.launch();
 const errors: string[] = [];
 async function session(device: Record<string, unknown>, theme: 'light' | 'dark' = 'light') {
+  device = { ...device };
   const ctx = await browser.newContext({ ...device, colorScheme: theme, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   page.on('pageerror', (e: Error) => errors.push(e.message));
@@ -55,6 +57,11 @@ async function session(device: Record<string, unknown>, theme: 'light' | 'dark' 
     await new Promise((ok) => { const tx = d.transaction(['progress', 'kv'], 'readwrite'); for (const p of P) tx.objectStore('progress').put(p); for (const [k, v] of KV) tx.objectStore('kv').put(v, k); tx.objectStore('kv').delete('journey'); tx.oncomplete = ok; });
     d.close();
   }, { P: PROGRESS, KV });
+  if (theme === 'dark') await page.evaluate(async () => {
+    const d: IDBDatabase = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
+    await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); const s = tx.objectStore('kv'); const g = s.get('settings'); g.onsuccess = () => { s.put({ ...(g.result ?? {}), theme: 'dark' }, 'settings'); }; tx.oncomplete = ok; });
+    d.close();
+  });
   await page.reload();
   await page.waitForTimeout(1500);
   return { ctx, page };
@@ -69,8 +76,12 @@ async function shot(page: any, name: string, route: string, prep?: () => Promise
 
 const PHONE = devices['iPhone 13'];
 const TABLET = { viewport: { width: 1024, height: 1366 }, userAgent: devices['iPad Pro 11'].userAgent, hasTouch: true, isMobile: true };
-for (const [tag, dev] of [['telefon', PHONE], ['tablet', TABLET]] as const) {
-  const { ctx, page } = await session(dev);
+const TABLET_LAND = { ...TABLET, viewport: { width: 1366, height: 1024 } };
+// v0.8.2 G2: koyu tema bütün telefon ekranlarında (eskiden 4 ekran) ve yatay tablette
+const RUNS = ([['telefon', PHONE, 'light'], ['tablet', TABLET, 'light'], ['koyu', PHONE, 'dark'], ['koyu-tablet', TABLET_LAND, 'dark']] as const)
+  .filter(([, , th]) => (ONLY_DARK ? th === 'dark' : OLD ? th === 'light' : true));
+for (const [tag, dev, theme] of RUNS) {
+  const { ctx, page } = await session(dev, theme);
   await shot(page, `${tag}-ana-sayfa`, '', undefined, true);
   if (!OLD) await shot(page, `${tag}-kesfet`, 'kesfet');
   await shot(page, `${tag}-renkli-dunya`, 'dunya/color');
@@ -92,6 +103,17 @@ for (const [tag, dev] of [['telefon', PHONE], ['tablet', TABLET]] as const) {
   await shot(page, `${tag}-albumum`, 'galeri', undefined, true);
   await shot(page, `${tag}-yolculugum`, 'yolculuk', undefined, true);
   await shot(page, `${tag}-ayarlar`, 'ayarlar', undefined, true);
+  if (!OLD) {
+    // Alt panel ve iletişim kutusu durumları
+    await shot(page, `${tag}-kesfet-filtre`, 'kesfet', async () => { const b = page.locator('.filter-btn').first(); if (await b.count()) await b.click(); });
+    await shot(page, `${tag}-boyama-bolumler`, 'boya/k-c-4237909', async () => {
+      await page.waitForTimeout(1500);
+      const b = page.locator('text=Bölüm Bölüm Boya'); if (await b.count()) await b.click();
+      await page.waitForTimeout(3800);
+      const s = page.locator('.minimap'); if (await s.count()) await s.first().click();
+    });
+    await shot(page, `${tag}-sifirla-onay`, 'ayarlar', async () => { const b = page.locator('.danger-zone .btn.danger'); if (await b.count()) { await b.first().click(); await page.waitForTimeout(400); } });
+  }
   // Atölye
   await shot(page, `${tag}-atolye-1`, 'atolye');
   await page.setInputFiles('input[type=file]', 'content-src/test-images/chelsea.png');
@@ -107,21 +129,6 @@ for (const [tag, dev] of [['telefon', PHONE], ['tablet', TABLET]] as const) {
     await page.waitForTimeout(6000);
     await page.screenshot({ path: `${OUT}/${tag}-atolye-2.png`, fullPage: true });
   }
-  await ctx.close();
-}
-// Karanlık tema
-{
-  const { ctx, page } = await session(PHONE, 'dark');
-  await page.evaluate(async () => {
-    const d: IDBDatabase = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); });
-    await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'); const s = tx.objectStore('kv'); const g = s.get('settings'); g.onsuccess = () => { s.put({ ...(g.result ?? {}), theme: 'dark' }, 'settings'); }; tx.oncomplete = ok; });
-    d.close();
-  });
-  await page.reload(); await page.waitForTimeout(1200);
-  await shot(page, 'koyu-ana-sayfa', '', undefined, true);
-  if (!OLD) await shot(page, 'koyu-kesfet', 'kesfet');
-  await shot(page, 'koyu-boyama', 'boya/n-romantik-kalpli-balon', async () => { await page.waitForTimeout(800); });
-  await shot(page, 'koyu-bize-ozel', 'surprizler', undefined, true);
   await ctx.close();
 }
 await browser.close();

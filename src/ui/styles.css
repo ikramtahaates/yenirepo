@@ -95,11 +95,14 @@
   --month-ink: #3b2f42; --month-ink-2: #574a60; --month-track: rgba(255, 255, 255, 0.7);
   --medal-ink: #4f3a58; --medal-ink-2: #5a4060;
   --medal-empty-ink: #7d7086; --medal-empty-bg: rgba(255, 255, 255, 0.6); --medal-empty-line: rgba(90, 70, 100, 0.25);
+  --letter-paper: var(--paper);
   --letter-ink: #3b2c41; --letter-ink-2: #6b5b70; --letter-flap: #f4e3ea; --letter-flap-read: #efe7ea; --wax-read: #d9c7cf;
   --paper-btn: #f3e6ee; --paper-btn-ink: #5f4570;
   --env-flap-a: #f6c6d6; --env-flap-b: #e8a6c0;
   --heart-1: #f6a8c4; --heart-2: #c9b2f2; --heart-3: #ffd0a8;
   --glow-1: rgba(249, 220, 233, 0.55); --glow-2: rgba(237, 218, 243, 0.25);
+  --month-veil: transparent;
+  --preview-dim: none;
   color-scheme: light;
 }
 
@@ -144,6 +147,16 @@
   --cover-mini-a: #263529;  --cover-mini-b: #3a3123;
   --cover-ours-a: #3d2732;  --cover-ours-b: #3b2e24;
   --hero-a: #3f2836; --hero-b: #35294a; --hero-c: #3d3024; --hero-ink: var(--ink);
+  /* v0.8.2 G2: koyu temada açık kalan yüzeyler (ay başlığı, madalyalar, mektuplar) gece tonuna alındı */
+  --month-ink: #f3ebf5; --month-ink-2: #d6c8db; --month-track: rgba(255, 238, 255, 0.16);
+  --month-veil: rgba(27, 21, 33, 0.8);   /* ayın pastel degradesi üstünde örtü: renk ipucu kalır, parlama gider */
+  --medal-empty-ink: #ab9db1; --medal-empty-bg: rgba(255, 238, 255, 0.05); --medal-empty-line: rgba(255, 238, 255, 0.2);
+  --letter-paper: #2f2535; --letter-ink: #f3ebf5; --letter-ink-2: #c4b6c9;
+  --letter-flap: #43324a; --letter-flap-read: #382e3e; --wax-read: #5d4d63;
+  --paper-btn: #43364c; --paper-btn-ink: #ecdcf5;
+  --env-flap-a: #9a5a78; --env-flap-b: #7a4560;
+  --glow-1: rgba(160, 90, 130, 0.22); --glow-2: rgba(120, 90, 160, 0.14);
+  --preview-dim: brightness(0.8) contrast(1.04);   /* gri/çizgi önizlemenin kağıt beyazı karanlıkta göz almasın */
   color-scheme: dark;
 }
 
@@ -665,7 +678,8 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 32px
 .my-works { margin-top: var(--s-6); }
 
 /* ---------- 16. Anı Takvimi ---------- */
-.month-head { position: relative; overflow: hidden; border-radius: var(--r-xl); padding: 18px 18px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; color: var(--month-ink); }
+.month-head { position: relative; overflow: hidden; border-radius: var(--r-xl); padding: 18px 18px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; color: var(--month-ink); box-shadow: inset 0 0 0 999px var(--month-veil); }
+.pv-gray, .pv-line { filter: var(--preview-dim); }
 .month-head .mh-art { position: absolute; right: -6px; bottom: -8px; width: 112px; height: 112px; image-rendering: pixelated; opacity: 0.9; pointer-events: none; }
 .mh-title { position: relative; }
 .mh-title b { display: block; font-family: var(--display); font-size: var(--fs-2xl); font-weight: 600; line-height: 1.1; }
@@ -721,7 +735,7 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 32px
 .ours-hero p { position: relative; font-size: var(--fs-sm); opacity: 0.85; max-width: 22em; margin-top: 4px; }
 .letter-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (min-width: 700px) { .letter-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.letter-item { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; aspect-ratio: 1.3; padding: 14px; border-radius: var(--r-md); border: 0; background: var(--paper); box-shadow: var(--shadow-1); font: inherit; color: var(--letter-ink); text-align: left; cursor: pointer; overflow: hidden; }
+.letter-item { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; aspect-ratio: 1.3; padding: 14px; border-radius: var(--r-md); border: 0; background: var(--letter-paper); box-shadow: var(--shadow-1); font: inherit; color: var(--letter-ink); text-align: left; cursor: pointer; overflow: hidden; }
 .letter-item::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 52%; background: var(--letter-flap); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .letter-item .wax { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%; background: var(--rose); color: var(--on-strong); display: grid; place-items: center; font-size: 13px; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.12), 0 2px 6px -2px rgba(120,40,70,0.5); }
 .letter-item b { position: relative; font-family: var(--display); font-weight: 600; font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -751,7 +765,7 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 32px
 .envelope { position: relative; width: min(520px, 100%); perspective: 900px; }
 .env-flap { position: absolute; left: 6%; right: 6%; top: -2px; height: 90px; background: linear-gradient(160deg, var(--env-flap-a), var(--env-flap-b)); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; animation: flap 0.9s ease forwards; z-index: 2; border-radius: 6px; }
 @keyframes flap { 0% { transform: rotateX(0); } 70% { transform: rotateX(178deg); opacity: 1; } 100% { transform: rotateX(180deg); opacity: 0; } }
-.letter-paper { background: var(--paper); color: var(--letter-ink); border-radius: var(--r-lg); box-shadow: var(--shadow-3); padding: 28px 24px 20px; max-height: calc(100vh - 80px); overflow: auto; text-align: left; }
+.letter-paper { background: var(--letter-paper); color: var(--letter-ink); border-radius: var(--r-lg); box-shadow: var(--shadow-3); padding: 28px 24px 20px; max-height: calc(100vh - 80px); overflow: auto; text-align: left; }
 .envelope.opening .letter-paper { animation: paper-up 0.9s 0.55s var(--ease) backwards; }
 @keyframes paper-up { from { transform: translateY(40px); opacity: 0; } }
 .letter-paper h2 { font-family: var(--display); font-weight: 500; font-size: var(--fs-2xl); margin-bottom: 14px; }
@@ -1015,3 +1029,10 @@ html.wizard-open { scroll-padding-bottom: calc(var(--safe-bottom) + 112px); }
   .continue-card .thumb { width: 180px; height: 180px; }
   .daily-card .thumb { width: 104px; height: 104px; }
 }
+
+/* =============================================================================
+ * v0.8.2 G2 — koyu tema düzeltmeleri (renk değerleri token'larda; burada yalnız tokenla çözülemeyenler)
+ * ========================================================================== */
+/* Ay vurgusu metin olarak kullanıldığında koyu zeminde açılır (ayın rengi korunur, okunurluk ≥ 4.5:1) */
+:root[data-theme='dark'] .mh-title span,
+:root[data-theme='dark'] .today-card .meta small { color: color-mix(in srgb, var(--theme, var(--accent-ink)) 52%, #fff); filter: none; }

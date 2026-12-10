@@ -136,7 +136,8 @@ export function Thumb({ t, p, sealed, kind: forced }: { t: Template; p?: Progres
     return () => { alive = false; };
   }, [t, p?.paintedCount, p?.updatedAt, p?.completedAt, kind, near]); // eslint-disable-line
   if (kind === 'sealed') return <SealedArt />;
-  return <img ref={ref} alt="" draggable={false} style={ok ? undefined : { visibility: 'hidden' }} />;
+  // pv-*: koyu temada gri/çizgi önizlemelerin kağıt beyazı yumuşatılır (styles.css)
+  return <img ref={ref} className={'pv-' + kind} alt="" draggable={false} style={ok ? undefined : { visibility: 'hidden' }} />;
 }
 
 /** Önceki sürümle uyum: canvas'a gerek olmadan önizleme adresi (galeri paylaşımı vb.). */
