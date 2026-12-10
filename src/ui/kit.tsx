@@ -26,8 +26,37 @@ export function SectionHead({ title, more, onMore, aside }: { title: ReactNode; 
   );
 }
 
-export function Bar({ pct, thick }: { pct: number; thick?: boolean }) {
-  return <div className={'bar' + (thick ? ' thick' : '')} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ ['--p' as string]: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+export function Bar({ pct, thick, label = 'İlerleme' }: { pct: number; thick?: boolean; label?: string }) {
+  return <div className={'bar' + (thick ? ' thick' : '')} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ ['--p' as string]: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+}
+
+/**
+ * v0.8.2 G5: pencere ve alt panel odak yönetimi. Açılınca odak kutunun kendisine taşınır (ekran okuyucu
+ * pencereyi duyurur; telefonda klavye kendiliğinden açılmaz), Tab/Shift+Tab kutunun içinde döner,
+ * kapanınca odak açan öğeye geri döner.
+ */
+export function useFocusTrap(ref: { current: HTMLElement | null }, active = true) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!active || !el) return;
+    const prev = document.activeElement as HTMLElement | null;
+    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    const sel = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const items = [...el.querySelectorAll<HTMLElement>(sel)].filter((x) => x.offsetParent !== null || x === document.activeElement);
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === el)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('keydown', key);
+      if (prev && prev.isConnected && typeof prev.focus === 'function') prev.focus({ preventScroll: true });
+    };
+  }, [ref, active]);
 }
 
 /** Açılır alt panel. Esc ve arka plana dokunuş kapatır; telefonda alttan, tablette ortada.
@@ -37,6 +66,7 @@ export function Bar({ pct, thick }: { pct: number; thick?: boolean }) {
 export function Sheet({ open, onClose, title, children, label }: { open: boolean; onClose(): void; title?: ReactNode; children: ReactNode; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, open);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -98,7 +128,7 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
   return createPortal(
     <>
       <div className="sheet-scrim" ref={scrim} onClick={onClose} />
-      <div className="sheet" ref={ref} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
+      <div className="sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
         <div className="grab" aria-hidden />
         {title ? <h3>{title}</h3> : null}
         {children}
@@ -110,13 +140,21 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
 
 /** Ortada pencere (onay, bilgi). */
 export function Dialog({ onClose, children, role = 'dialog', labelledBy, className }: { onClose?: () => void; children: ReactNode; role?: 'dialog' | 'alertdialog'; labelledBy?: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
+  useEffect(() => {
+    if (!onClose) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [onClose]);
   useEffect(() => {
     document.documentElement.classList.add('has-modal');
     return () => document.documentElement.classList.remove('has-modal');
   }, []);
   return (
     <div className="overlay" onClick={() => onClose?.()}>
-      <div className={'modal' + (className ? ' ' + className : '')} role={role} aria-modal="true" aria-labelledby={labelledBy} onClick={(e) => e.stopPropagation()}>{children}</div>
+      <div ref={ref} tabIndex={-1} className={'modal' + (className ? ' ' + className : '')} role={role} aria-modal="true" aria-labelledby={labelledBy} onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>
   );
 }

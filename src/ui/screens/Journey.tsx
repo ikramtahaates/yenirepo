@@ -91,7 +91,7 @@ export function Journey() {
                     <option value="">Kapalı</option>
                     {o.values.map((x) => <option key={x} value={x}>{fmtInt(x)} {o.unit}</option>)}
                   </select>
-                  {target ? <Bar pct={Math.min(100, (v / target) * 100)} /> : null}
+                  {target ? <Bar label={`${o.label} hedefi`} pct={Math.min(100, (v / target) * 100)} /> : null}
                 </div>
               );
             })}
@@ -136,11 +136,11 @@ export function Journey() {
             <div className="stat wide">
               <span>Ana koleksiyon · {s.collectionDone}/{s.collectionTotal}</span>
               <b>%{s.collectionTotal ? Math.floor((s.collectionDone / s.collectionTotal) * 100) : 0}</b>
-              <Bar pct={pctOf(s.collectionDone, s.collectionTotal)} />
+              <Bar label="Ana koleksiyon" pct={pctOf(s.collectionDone, s.collectionTotal)} />
             </div>
           </div>
           <div className="stat-grid" style={{ marginTop: 10 }}>
-            <div className="stat"><b>{miniDone}/{MINI_TEMPLATES.length}</b><span>Mini Boyama Dünyası</span><Bar pct={pctOf(miniDone, MINI_TEMPLATES.length)} /></div>
+            <div className="stat"><b>{miniDone}/{MINI_TEMPLATES.length}</b><span>Mini Boyama Dünyası</span><Bar label="Mini Boyama Dünyası" pct={pctOf(miniDone, MINI_TEMPLATES.length)} /></div>
             <div className="stat"><b>{calDone}</b><span>Anı Takvimi eseri</span><small>madalyalar Rozetler’de</small></div>
           </div>
           <Group title="Kategoriler">
@@ -160,7 +160,7 @@ function ProgRow({ label, r }: { label: string; r: { done: number; total: number
     <div className="item prog-row">
       <span className="lbl"><b>{label}</b></span>
       <span className="muted tiny">{r.done}/{r.total}</span>
-      <Bar pct={r.total ? (r.done / r.total) * 100 : 0} />
+      <Bar label={label} pct={r.total ? (r.done / r.total) * 100 : 0} />
     </div>
   );
 }

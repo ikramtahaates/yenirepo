@@ -3,7 +3,7 @@
  * seyretme, kaydetme/paylaşma, kolaj) ve ayrı sekmede yarım kalan eserler. Yolculuğum'a buradan da
  * ulaşılır.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { collectionById } from '../../content/collections';
 import { allTemplates, ensureTemplate } from '../../content/registry';
 import { categoryById, categoryOf } from '../../content/categories';
@@ -16,7 +16,7 @@ import { cleanTitle, Thumb } from '../components/Thumb';
 import { go } from '../router';
 import { useApp } from '../store';
 import { formatDate, formatDuration, shareOrDownload, slug } from '../util';
-import { Chips, Dialog, Empty, Segmented, Sheet, TopBar, useSticky } from '../kit';
+import { Chips, Dialog, Empty, Segmented, Sheet, TopBar, useFocusTrap, useSticky } from '../kit';
 import { art } from '../art';
 
 type Filter = 'all' | 'color' | 'monochrome' | 'mini' | 'own' | 'fav';
@@ -147,11 +147,13 @@ function Viewer({ t, p, fav, gray, onFav, onClose, onRepaint }: { t: Template; p
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [onClose]);
+  const trap = useRef<HTMLDivElement>(null);
+  useFocusTrap(trap);
   const name = titleOf(t);
   const save = async () => shareOrDownload(await canvasToBlob(renderFinalCanvas(await ensureTemplate(t), p, 2400, gray && t.kind === 'monochrome')), `${slug(name)}.png`);
   const where = collectionById(t.collection)?.private ? collectionById(t.collection)!.name : t.miniCategory ? 'Mini Boyama Dünyası' : t.calendarDay ? 'Anı Takvimi' : (categoryById(categoryOf(t) ?? '')?.name ?? 'Bize Özel');
   return (
-    <div className="viewer" role="dialog" aria-modal="true" aria-label={name}>
+    <div ref={trap} tabIndex={-1} className="viewer" role="dialog" aria-modal="true" aria-label={name}>
       <TopBar title={name} onBack={onClose} actions={<button className={'icon-btn' + (fav ? ' on' : '')} onClick={onFav} aria-label="Favori" aria-pressed={fav}><Icon name="heart" filled={fav} /></button>} />
       <div className="stage">{url && <img src={url} alt={name} />}</div>
       <div className="info">

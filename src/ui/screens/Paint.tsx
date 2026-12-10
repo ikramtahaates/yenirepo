@@ -234,7 +234,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
       <div className="canvas-wrap" ref={wrap}>
         <canvas ref={canvas} aria-label="Boyama alanı" className={st.panMode ? 'pan-mode' : ''} />
         {st.panMode && <div className="pan-hint">Kaydırma modu · tek parmakla resmi taşı</div>}
-        {toast && <div className="toast" key={toast.k}>{toast.text}</div>}
+        {toast && <div className="toast" role="status" aria-live="polite" key={toast.k}>{toast.text}</div>}
         {st.sections?.message && <div className="section-banner" key={st.sections.message}>{st.sections.message}</div>}
         {focus && <button className="btn small focus-exit" onClick={() => setFocus(false)}><Icon name="focus" /> Odaktan çık</button>}
         {!focus && (
@@ -287,7 +287,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
                   {isMono && t.kind === 'monochrome' ? (
                     <span className="dot"><SymbolGlyph system={t.symbolSet} id={(entry as { symbol: string }).symbol} /><span className="num">{i}</span></span>
                   ) : (
-                    <span className="dot" style={{ background: (entry as { hex: string }).hex, color: textOn((entry as { hex: string }).hex) }}>{i + 1}</span>
+                    <ColorDot hex={(entry as { hex: string }).hex} n={i + 1} />
                   )}
                   <span className="left">{left ? left.toLocaleString('tr-TR') : ''}</span>
                 </button>
@@ -345,7 +345,7 @@ function PaintInner({ t, onReset }: { t: Template; onReset(): void }) {
               <div key={k} className={'sec-row' + (k === st.sections!.active ? ' on' : '') + (st.sections!.done[k] ? ' done' : '')}>
                 <span className="sec-num">{st.sections!.done[k] ? <Icon name="check" /> : k + 1}</span>
                 <span className="lbl"><b>{k + 1}. bölüm</b><small>{state} · %{tot ? Math.floor((done / tot) * 100) : 0}</small></span>
-                <Bar pct={tot ? (done / tot) * 100 : 0} />
+                <Bar label={`${k + 1}. bölüm`} pct={tot ? (done / tot) * 100 : 0} />
               </div>
             );
           })}
@@ -426,8 +426,19 @@ export function autoSide(w: number, h: number, cw: number, ch: number): 'right' 
   return side > bottom * 1.04 ? 'right' : 'bottom';
 }
 
-function textOn(hex: string) {
+function ColorDot({ hex, n }: { hex: string; n: number }) {
+  const c = textOn(hex);
+  return <span className={'dot' + (c.halo ? ' halo' : '')} style={{ background: hex, color: c.color, ...(c.halo ? { ['--halo' as string]: c.halo } : {}) }}>{n}</span>;
+}
+
+/** Renk numarasının yazı rengi: eser rengi değişmez; beyaz ve koyu mürekkepten kontrastı yüksek olan seçilir.
+ *  v0.8.2 G5: ikisi de 4.5:1'e ulaşamıyorsa (orta tonlar) numara zıt renkte ince bir haleyle okunur. */
+function textOn(hex: string): { color: string; halo?: string } {
   const n = parseInt(hex.slice(1), 16);
-  const l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return l > 150 ? '#2a2230' : '#ffffff';
+  const ch = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+  const onWhite = 1.05 / (L + 0.05), onInk = (L + 0.05) / 0.0617; // #2a2230 göreli parlaklığı ≈ 0.0117
+  const white = onWhite >= onInk;
+  const best = Math.max(onWhite, onInk);
+  return { color: white ? '#ffffff' : '#2a2230', halo: best < 4.5 ? (white ? 'rgba(42, 34, 48, 0.85)' : 'rgba(255, 255, 255, 0.85)') : undefined };
 }

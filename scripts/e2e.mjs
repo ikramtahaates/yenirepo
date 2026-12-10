@@ -6,6 +6,7 @@
 // Gerçek iOS Safari, gerçek Apple Pencil ve gerçek cihaz performansı burada ölçülemez.
 import { chromium, devices } from './lib/pw.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { runAudit } from './contrast-audit.mjs';
 
 const CATALOG = JSON.parse(readFileSync('src/content/generated/catalog.json', 'utf8'));
 const CATALOG_TITLES = new Set(CATALOG.map((t) => t.title));
@@ -2435,6 +2436,68 @@ let giftFile = '';
   });
   check('v0.8.2 Hareketi Azalt: sayfa, alt panel, çip, kart ve çubuk geçişleri 0 ms', Object.values(dur).every((v) => v <= 0.02), JSON.stringify(dur));
   await r.ctx.close();
+}
+
+// ---------------------------------------------------------------------------
+// 19) v0.8.2 G5 — erişilebilirlik: kontrast (iki tema), erişilebilir adlar, odak, metin %130
+// ---------------------------------------------------------------------------
+{
+  const A11Y_ROUTES = ['', 'kesfet', 'dunya/color', 'mini', 'takvim', 'surprizler', 'hazirla', 'galeri', 'yolculuk', 'ayarlar', 'atolye', 'boya/n-romantik-kalpli-balon', 'boya/m-baykus', 'boya/k-c-4237909'];
+  const audit = await runAudit(browser, BASE, { log: () => {} });
+  const bad = Object.entries(audit.report).flatMap(([k, r]) => [...r.fails.map((f) => `${k} ${f.sel} ${f.ratio}`), ...r.ui.map((f) => `${k} ${f.kind} ${f.sel} ${f.ratio}`)]);
+  check('v0.8.2 Kontrast: iki temada bütün ekranlarda metin ≥ 4.5:1 (büyük 3:1), simge/seçili durum/odak ≥ 3:1', bad.length === 0, bad.length ? bad.slice(0, 4).join(' | ') : `hale ile okunan palet numarası ${audit.halo}, degrade zeminli metin ${audit.unknown} (gözle denetlendi)`);
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  // Erişilebilir ad: her düğme, bağlantı, alan ve seçim kutusu adlandırılmış
+  const unnamed = [];
+  for (const r of A11Y_ROUTES) {
+    await page.goto(`${BASE}/#/${r}`); await page.waitForTimeout(1100);
+    if (r.startsWith('boya/k-')) { const b = page.locator('text=Bölüm Bölüm Boya'); if (await b.count()) { await b.click(); await page.waitForTimeout(1500); } }
+    unnamed.push(...(await page.evaluate((r) => [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=radio], [role=option], [role=progressbar]')].filter((el) => {
+      if (el.closest('[aria-hidden="true"]') || el.hidden || (el.type === 'file')) return false;
+      const lab = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || (el.labels && el.labels.length) || el.textContent.trim() || el.querySelector('img[alt]:not([alt=""])');
+      return !lab;
+    }).map((el) => `${r || 'ana'}:${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`), r)));
+  }
+  check('v0.8.2 Ekran okuyucu: bütün düğme, bağlantı, alan ve ilerleme göstergeleri adlandırılmış', unnamed.length === 0, unnamed.slice(0, 5).join(', '));
+  // Odak: alt panel açılınca odak içeri taşınır, Tab içeride döner, Esc ile kapanır ve odak açan düğmeye döner
+  await page.goto(`${BASE}/#/kesfet`); await page.waitForSelector('.filter-btn');
+  await page.focus('.filter-btn'); await page.keyboard.press('Enter'); await page.waitForSelector('.sheet');
+  const inside = [];
+  for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); inside.push(await page.evaluate(() => !!document.activeElement.closest('.sheet'))); }
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  const back = await page.evaluate(() => ({ closed: !document.querySelector('.sheet'), focus: document.activeElement.classList.contains('filter-btn') }));
+  check('v0.8.2 Odak: alt panelde Tab içeride döner (40 adım), Esc kapatır, odak açan düğmeye döner', inside.every(Boolean) && back.closed && back.focus, JSON.stringify(back));
+  // Pencere (Ayarlar → sıfırla): odak içeride, Esc ile kapanır, odak geri döner
+  await page.goto(`${BASE}/#/ayarlar`); await page.waitForSelector('.danger-zone .btn.danger');
+  await page.focus('.danger-zone .btn.danger'); await page.keyboard.press('Enter'); await page.waitForSelector('.modal');
+  const inModal = await page.evaluate(() => !!document.activeElement.closest('.modal'));
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
+  const stillIn = await page.evaluate(() => !!document.activeElement.closest('.modal'));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  const mBack = await page.evaluate(() => ({ closed: !document.querySelector('.modal'), focus: document.activeElement.matches('.danger-zone .btn.danger') }));
+  check('v0.8.2 Odak: onay penceresinde odak içeride kalır, Esc kapatır, odak geri döner', inModal && stillIn && mBack.closed && mBack.focus, JSON.stringify({ inModal, stillIn, ...mBack }));
+  // Görünür odak halkası (klavye)
+  await page.goto(`${BASE}/#/`); await page.waitForTimeout(800);
+  await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+  const ring = await page.evaluate(() => { const cs = getComputedStyle(document.activeElement); return { tag: document.activeElement.tagName, style: cs.outlineStyle, w: parseFloat(cs.outlineWidth) }; });
+  check('v0.8.2 Klavye odağında görünür halka (≥ 2 px)', ring.style !== 'none' && ring.w >= 2, JSON.stringify(ring));
+  await ctx.close();
+  // Metin %130: taşma ve kesilme yok (320 ve 390 px)
+  const over = [];
+  for (const dev of [devices['iPhone 13'], { ...devices['iPhone SE'], viewport: { width: 320, height: 640 } }]) {
+    const t = await newCtx(dev);
+    await t.page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '130%'; }); });
+    for (const r of A11Y_ROUTES) {
+      await t.page.goto(`${BASE}/#/${r}`); await t.page.waitForTimeout(1100);
+      over.push(...(await t.page.evaluate(([r, w]) => [...document.querySelectorAll('body *')].filter((el) => {
+        const rc = el.getBoundingClientRect(), cs = getComputedStyle(el);
+        if (!rc.width || cs.visibility === 'hidden' || el.closest('.hscroll, .chips, .palette, .lib-row, canvas, .canvas-wrap')) return false;
+        return rc.right > innerWidth + 1 || (el.children.length === 0 && el.textContent.trim() && el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible' && cs.textOverflow !== 'ellipsis');
+      }).slice(0, 2).map((el) => `${w}:${r || 'ana'}:${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`), [r, dev.viewport.width])));
+    }
+    await t.ctx.close();
+  }
+  check('v0.8.2 Metin %130 (320 ve 390 px): 14 ekranda yatay taşma ve kesilme yok', over.length === 0, over.slice(0, 5).join(', '));
 }
 
 await browser.close();

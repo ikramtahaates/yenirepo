@@ -22,7 +22,7 @@ export function PersonalCollectionView({ id }: { id: string }) {
     <div className="page">
       <TopBar title={c.name} sub={`${c.date ? formatDay(c.date) + ' · ' : ''}${pr.done}/${pr.total} boyama`} backTo="surprizler" />
       {c.description ? <p className="muted pcol-desc">{c.description}</p> : null}
-      <Bar thick pct={pr.total ? (pr.done / pr.total) * 100 : 0} />
+      <Bar thick label={c.name} pct={pr.total ? (pr.done / pr.total) * 100 : 0} />
       {pr.complete && c.completionMessage ? (
         <div className={'card pcol-done' + (celebrate ? ' celebrate' : '')} role="status">
           <span aria-hidden>♡</span>

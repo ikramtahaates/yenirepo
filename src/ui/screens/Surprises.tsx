@@ -15,7 +15,7 @@ import { LetterView } from '../components/LetterView';
 import { TemplateCard } from '../components/TemplateCard';
 import { go } from '../router';
 import { art } from '../art';
-import { Bar, Empty, Group, Row, SectionHead, TopBar } from '../kit';
+import { Bar, Empty, Group, Row, SectionHead, TopBar, useFocusTrap } from '../kit';
 import { useApp } from '../store';
 
 export function Surprises({ openLetterId }: { openLetterId?: string }) {
@@ -111,7 +111,7 @@ export function Surprises({ openLetterId }: { openLetterId?: string }) {
                   <b>{c.name}</b>
                   {c.date ? <small>{formatDay(c.date)}</small> : null}
                   {c.description ? <span className="muted small">{c.description}</span> : null}
-                  <Bar pct={pr.total ? (pr.done / pr.total) * 100 : 0} />
+                  <Bar label={c.name} pct={pr.total ? (pr.done / pr.total) * 100 : 0} />
                   <small>{pr.complete ? 'Tamamlandı ♡' : `${pr.done}/${pr.total} boyama`}{c.sequential ? ' · sırayla açılır' : ''}</small>
                 </button>
               );
@@ -154,9 +154,16 @@ function DayView({ d, onClose }: { d: DueDay; onClose(): void }) {
   const t = d.day.templateId ? templateById(d.day.templateId) : undefined;
   const c = d.day.collectionId ? pdata.collections.find((x) => x.id === d.day.collectionId) : undefined;
   const l = d.day.letterId ? pdata.letters.find((x) => x.id === d.day.letterId) : undefined;
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [onClose]);
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal gift-modal" role="dialog" aria-modal="true" aria-labelledby="day-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} tabIndex={-1} className="modal gift-modal" role="dialog" aria-modal="true" aria-labelledby="day-title" onClick={(e) => e.stopPropagation()}>
         <img className="gift-bow" src={art.envelope()} alt="" />
         <h2 id="day-title">{d.day.title}</h2>
         <p className="muted tiny">{formatDay(d.occ)}</p>
@@ -202,10 +209,17 @@ function ImportGift({ onClose, onDone }: { onClose(): void; onDone(): Promise<vo
     } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   };
+  const trap = useRef<HTMLDivElement>(null);
+  useFocusTrap(trap);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [onClose, busy]);
   const personalKeys = pack?.personal ? Object.keys(pack.personal).filter((k) => String(pack.personal![k] ?? '').trim()) : [];
   return (
     <div className="overlay" onClick={() => !busy && onClose()}>
-      <div className="modal form-modal" role="dialog" aria-modal="true" aria-labelledby="imp-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={trap} tabIndex={-1} className="modal form-modal" role="dialog" aria-modal="true" aria-labelledby="imp-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="imp-title">Hediye paketi</h2>
         <p className="muted tiny">Sana gönderilen <b>.renkli.json</b> dosyasını seç. Mevcut boyamaların ve kayıtların silinmez.</p>
         <button className="btn soft" onClick={() => file.current?.click()}><Icon name="upload" /> Dosya seç</button>

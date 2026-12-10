@@ -3,11 +3,20 @@
  * okumalarda sade görünüm. Boyama ekranının üstünde değil, Bize Özel'de açılır. "Hareketi Azalt"
  * açıkken animasyon yok (genel kural + aşağıdaki stil).
  */
+import { useEffect, useRef } from 'react';
 import type { Letter } from '../../core/personal';
+import { useFocusTrap } from '../kit';
 
 export function LetterView({ letter, first, signature, onClose }: { letter: Letter; first: boolean; signature?: string; onClose(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [onClose]);
   return (
-    <div className="overlay letter-overlay" role="dialog" aria-modal="true" aria-labelledby="letter-title" onClick={onClose}>
+    <div ref={ref} tabIndex={-1} className="overlay letter-overlay" role="dialog" aria-modal="true" aria-labelledby="letter-title" onClick={onClose}>
       {first && (
         <div className="letter-hearts" aria-hidden>
           {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ left: `${8 + i * 10.5}%`, animationDelay: `${0.5 + (i % 4) * 0.35}s` }}>♥</i>)}

@@ -121,7 +121,7 @@ export function Home() {
               <div className="info">
                 <small>Kaldığın yerden</small>
                 <b>{cardTitle(resume.t, resume.p, sealed)}</b>
-                <div className="pct"><Bar pct={pct} /><span className="num">%{pct}</span></div>
+                <div className="pct"><Bar label="Kaldığın eserin ilerlemesi" pct={pct} /><span className="num">%{pct}</span></div>
                 <span className="btn primary small"><Icon name="brush" /> Devam et</span>
               </div>
             </button>
@@ -177,7 +177,7 @@ export function Home() {
             <span><b>{st?.current ? `${st.current} gün` : 'Yeni seri'}</b><small>{st?.current ? 'boyama serisi' : 'bugün bir kare yeter'}</small></span>
           </span>
           <span className="sep" />
-          <span className="pill" style={{ minWidth: 0, flex: 1 }}>
+          <span className="pill" style={{ minWidth: 0, flex: '1 1 auto' }}>
             <span style={{ minWidth: 0 }}><b>{badge ? badge.name : 'Yolculuğum'}</b><small>{badge ? 'son rozet' : 'rozetler ve istatistikler'}</small></span>
           </span>
           <Icon name="chevron" className="go" />

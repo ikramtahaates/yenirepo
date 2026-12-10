@@ -32,7 +32,7 @@ export function TemplateCard({ t, p, wide, locked: seqLocked }: { t: Template; p
       </div>
       <div className="meta">
         <b>{title}</b>
-        {p && !done && p.paintedCount > 0 ? <Bar pct={pct} /> : null}
+        {p && !done && p.paintedCount > 0 ? <Bar label={`${title} ilerlemesi`} pct={pct} /> : null}
       </div>
     </button>
   );
