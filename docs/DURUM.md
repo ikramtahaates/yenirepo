@@ -1,16 +1,19 @@
 # Proje durumu
 
-**Sürüm:** 0.8.2 — **Aşama 2 tamam, onay bekliyor** (dal `claude/v082-deneyim`; v0.8.1 `claude/v081-kalite` dalında ayrıca onay bekliyor; yayın dalı `claude/akilli-boyama-motoru` hâlâ v0.7.0'da) · **Tarih:** 2026-12-10 · **Genel ilerleme:** ≈ %88
+**Sürüm:** 0.8.2 — **yayında** (2026-12-10; yayın dalı `claude/akilli-boyama-motoru` → https://renkli-anlar.pages.dev) · **Genel ilerleme:** ≈ %88
 
-Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.7.0`; v0.8.0 tasarımı `claude/v080-arayuz` (`def5da2`), v0.8.1 `claude/v081-kalite` (`616f839`) dallarında değişmeden duruyor.
+v0.8.1 ayrıca yayımlanmadı (bütün iyileştirmeleri v0.8.2'de). v0.9.0 geliştirmesi başlamadı.
+Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.7.0`, `claude/surum-v0.8.0` (`def5da2`, yayımlanmadı),
+`claude/surum-v0.8.1` (`616f839`, yayımlanmadı), `claude/surum-v0.8.2` (yayındaki sürüm). Geliştirme dalları
+`claude/v080-arayuz`, `claude/v081-kalite`, `claude/v082-deneyim` olduğu gibi duruyor.
 
 ## Yol haritası (iki aşama, K-41)
 - **v0.8.1 Aşama 1:** boyama ergonomisi, bölümlü eserler, Keşfet filtreleri, Atölye mobil uyum,
   telefon taşma/kesilme, kayıt ve çevrimdışı güvencesi, kritik performans. ✓ (gerçek cihaz testi kullanıcıda)
-- **v0.8.2 Aşama 2 (bu dal):** G0 tasarım belirteçleri · G1 iPad/tablet düzeni ve otomatik palet ·
+- **v0.8.2 Aşama 2 (yayında):** G0 tasarım belirteçleri · G1 iPad/tablet düzeni ve otomatik palet ·
   G2 koyu tema · G3 Yolculuğum grafikleri · G4 hareket · G5 kontrast, odak, ekran okuyucu, metin %130. ✓
   Her görev ayrı commit: `3076668` · `e91341b` · `9bdb882` · `0d602d9` · `570484c` · `93676b9`.
-- Yayın: v0.8.1 ve v0.8.2 için ayrı kullanıcı onayı gerekiyor.
+- Yayın: v0.8.2 kullanıcı onayıyla 2026-12-10'da yayımlandı; v0.8.1 ayrıca yayımlanmadı.
 
 ## v0.8.2 bilinen eksikler
 - Gerçek iPhone/iPad'de test **edilmedi** (Chromium emülasyonu). Liste: CIHAZ-TEST-LISTESI §X.

@@ -1,5 +1,25 @@
 # Test raporu
 
+## v0.8.2 yayın doğrulaması (2026-12-10)
+
+**Yayın öncesi son çalıştırma (`c833ec8`):** tür denetimi ✓ · birim 257/257 ✓ · uçtan uca 274/274 ✓ ·
+**v0.7.0 → v0.8.2 doğrudan güncelleme 11/11 ✓** (tema ayarı, boyanmış hücreler 12 → 12, yarım boyanmış
+hücre maskesi %33, kayıtlı "Alt" palet tercihi, koleksiyon/mektup/özel gün/favori/rozet ve yolculuk
+defteri birebir; eski önbellek temizlendi, tek precache; güncelleme sonrası çevrimdışı çalışıyor) ·
+v0.8.1 → v0.8.2 11/11 ✓ · öne geliş güncellemesi 8/8 ✓.
+
+**Yayın:** `claude/akilli-boyama-motoru` `b6953db` → `c833ec8` (hızlı ileri, zorlama yok). Cloudflare
+Pages production dağıtımı başarılı; canlı paket `assets/index-CVAAg2Om.js`, yerelde test edilen
+derlemeyle aynı karma.
+
+**Canlı adreste (https://renkli-anlar.pages.dev, Chromium iPhone 13 emülasyonu):** service worker etkin ·
+Ayarlar'da 0.8.2 · dokuz ana ekran sayfa hatasız açılıyor · boyanan hücre yeniden açılışta korunuyor ·
+çevrimdışı ana sayfa ve boyama açılıyor · "Denetle" → "Uygulama güncel ✓" · `sw.js` yeni paketi
+önbelleğe alıyor ve `Cache-Control: no-cache` ile sunuluyor (v0.7.0 kullanan cihazlar uygulamayı açınca
+ya da öne getirince yeni sürümü bulur ve "Yeni sürüm hazır" bildirimi çıkar).
+
+> Gerçek iPhone veya iPad'de test **yapılmadı**; kullanıcı ayrıca yapacak (CIHAZ-TEST-LISTESI §X).
+
 ## v0.8.2 — Aşama 2
 
 **Tür denetimi ✓** · **Birim: 257/257 ✓** (7 yeni) · **Uçtan uca: 274/274 ✓** (23 yeni, bölüm 16–19) ·

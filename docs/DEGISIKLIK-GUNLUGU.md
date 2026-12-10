@@ -2,7 +2,9 @@
 
 Önceki sürümlerin ayrıntılı geçmişi: [CHANGELOG.md](../CHANGELOG.md).
 
-## 0.8.2 — Aşama 2: deneyim, tablet, koyu tema, grafikler, hareket, erişilebilirlik (onay bekliyor)
+## 0.8.2 — Aşama 2: deneyim, tablet, koyu tema, grafikler, hareket, erişilebilirlik (yayında, 2026-12-10)
+
+v0.7.0'dan doğrudan v0.8.2'ye geçildi; v0.8.1'in bütün iyileştirmeleri bu sürümde (v0.8.1 ayrıca yayımlanmadı).
 
 Dal `claude/v082-deneyim` (v0.8.1'den, `616f839`). v0.8.1 ve yayın dalı değişmedi. Boyama motoru,
 dönüştürme motorları, kayıt biçimi, yolculuk hesaplama kuralları, eser kimlikleri ve hücre haritaları
@@ -44,7 +46,7 @@ değişmedi. Aşama 1 düzeltmeleri korunuyor. Plan: [PLAN-v082.md](PLAN-v082.md
   birim 250 → 257 (grafik toplamları). `scripts/contrast-audit.mjs` (iki tema, metin + arayüz
   bileşeni). `ui-shots` koyu temada bütün ekranlar + yatay tablet.
 
-## 0.8.1 — Aşama 1: temel kalite ve işlevsel iyileştirmeler (onay bekliyor)
+## 0.8.1 — Aşama 1: temel kalite ve işlevsel iyileştirmeler (ayrıca yayımlanmadı; v0.8.2'ye dahil)
 
 Dal `claude/v081-kalite` (v0.8.0'dan, `def5da2`). v0.8.0 `claude/v080-arayuz` dalında aynen duruyor.
 Motor algoritmaları, kayıt biçimi ve eser verileri değişmedi.
