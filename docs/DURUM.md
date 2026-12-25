@@ -2,7 +2,8 @@
 
 **Sürüm:** 0.8.2 — **yayında** (2026-12-10; yayın dalı `claude/akilli-boyama-motoru` → https://renkli-anlar.pages.dev) · **Genel ilerleme:** ≈ %88
 
-v0.8.1 ayrıca yayımlanmadı (bütün iyileştirmeleri v0.8.2'de). v0.9.0 geliştirmesi başlamadı.
+v0.8.1 ayrıca yayımlanmadı (bütün iyileştirmeleri v0.8.2'de). v0.9.0 `claude/v090-gelistirme` dalında;
+iş paketlerini ayrı bir değerlendirici oturumu seçer ve denetler ([DEGERLENDIRICI.md](DEGERLENDIRICI.md)). Yayın yalnız proje sahibinin onayıyla.
 Korunan sürümler: `claude/surum-v0.1.0` … `claude/surum-v0.7.0`, `claude/surum-v0.8.0` (`def5da2`, yayımlanmadı),
 `claude/surum-v0.8.1` (`616f839`, yayımlanmadı), `claude/surum-v0.8.2` (yayındaki sürüm). Geliştirme dalları
 `claude/v080-arayuz`, `claude/v081-kalite`, `claude/v082-deneyim` olduğu gibi duruyor.
