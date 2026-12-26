@@ -49,26 +49,49 @@ export function startUpdates() {
 /** Bekleyen yeni sürümü etkinleştir ve sayfayı yenile. */
 export function applyUpdate() { void updateFn?.(true); }
 
-export type CheckResult = 'ready' | 'current' | 'offline' | 'unsupported' | 'error';
+export type CheckResult = 'ready' | 'current' | 'slow' | 'stuck' | 'offline' | 'unsupported' | 'error';
 
-/** Elle denetim (Ayarlar): sınırlama yok; yeni sürüm bulunursa indirilmesini bekler. */
-export async function checkForUpdates(): Promise<CheckResult> {
-  if (!reg) return 'unsupported';
-  if (reg.waiting) { notifyNeed(); return 'ready'; }
-  if (!navigator.onLine) return 'offline';
+/** Söz verilen sürede bitmezse 'zaman' (iOS'ta registration.update() bazen hiç sonuçlanmıyor). */
+const within = <T,>(p: Promise<T>, ms: number): Promise<T | 'zaman'> =>
+  Promise.race([p, new Promise<'zaman'>((ok) => setTimeout(() => ok('zaman'), ms))]);
+
+/** Sunucudaki sürüm; service worker'dan bağımsız ikinci kaynak. Okunamazsa null. */
+async function serverVersion(): Promise<string | null> {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
   try {
-    last = Date.now();
-    await reg.update();
-  } catch {
-    return navigator.onLine ? 'error' : 'offline';
-  }
-  const sw = reg.installing;
-  if (sw) {
-    await new Promise<void>((ok) => {
-      const t = setTimeout(ok, 30_000);
-      sw.addEventListener('statechange', () => { if (sw.state === 'installed' || sw.state === 'redundant') { clearTimeout(t); ok(); } });
-    });
-  }
-  if (reg.waiting) { notifyNeed(); return 'ready'; }
-  return 'current';
+    const r = await fetch(`./surum.json?t=${Date.now()}`, { cache: 'no-store', signal: c.signal });
+    return r.ok ? String((await r.json()).surum) : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+/**
+ * Elle denetim (Ayarlar). v0.9.1: her adımın süre sınırı var, düğme "Denetleniyor…"da kalamaz; "güncel"
+ * yalnız sunucudaki sürüm gerçekten aynıysa denir. 'stuck': yeni sürüm var ama tarayıcı indirmiyor.
+ */
+export async function checkForUpdates(): Promise<CheckResult> {
+  if (!('serviceWorker' in navigator)) return 'unsupported';
+  if (!navigator.onLine) return reg?.waiting ? (notifyNeed(), 'ready') : 'offline';
+  if (!reg) { const r = await within(navigator.serviceWorker.getRegistration(), 4000); if (r && r !== 'zaman') reg = r; }
+  if (reg?.waiting) { notifyNeed(); return 'ready'; }
+  last = Date.now();
+  if (reg) await within(reg.update().catch(() => undefined), 12_000);
+  for (const end = Date.now() + 40_000; reg?.installing && Date.now() < end;) await new Promise((ok) => setTimeout(ok, 300));
+  if (reg?.waiting) { notifyNeed(); return 'ready'; }
+  if (reg?.installing) return 'slow';
+  const v = await serverVersion();
+  if (reg?.waiting) { notifyNeed(); return 'ready'; }
+  if (v === null) return navigator.onLine ? 'error' : 'offline';
+  return v === __APP_VERSION__ ? 'current' : 'stuck';
+}
+
+/**
+ * Takılan güncelleme için son çare: service worker kaydı kaldırılıp sayfa ağdan yüklenir. Boyamalar,
+ * mektuplar ve ayarlar IndexedDB'dedir, dokunulmaz. Sunucuya ulaşılamıyorsa hiçbir şey kaldırılmaz.
+ */
+export async function forceUpdate(): Promise<boolean> {
+  if ((await serverVersion()) === null) return false;
+  const r = reg ?? (await within(navigator.serviceWorker.getRegistration(), 4000));
+  if (r && r !== 'zaman') await within(r.unregister(), 4000);
+  location.reload();
+  return true;
 }

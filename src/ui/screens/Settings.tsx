@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AUTO_FILL_LEVELS, type Settings as S } from '../../core/types';
 import { dataSummary, exportBackup, importBackup, requestPersistence, resetAllData, type DataSummary } from '../../storage/db';
 import { collectionTemplates } from '../../content/registry';
-import { applyUpdate, checkForUpdates, type CheckResult } from '../../pwa/update';
+import { applyUpdate, checkForUpdates, forceUpdate, type CheckResult } from '../../pwa/update';
 import { Icon } from '../components/Icon';
 import { go } from '../router';
 import { useApp } from '../store';
@@ -57,7 +57,7 @@ export function Settings() {
   const [resetting, setResetting] = useState(false);
   const [upd, setUpd] = useState<CheckResult | 'checking' | null>(null);
   const UPD_TEXT: Record<CheckResult | 'checking', string> = {
-    checking: 'Denetleniyor…', current: 'Uygulama güncel ✓', ready: 'Yeni bir sürüm hazır ♡',
+    checking: 'Denetleniyor…', slow: 'Yeni sürüm iniyor; bağlantı yavaş. Biraz sonra yeniden dene.', stuck: 'Yeni sürüm var ama inmedi. Yenileyince boyamaların silinmez.', current: 'Uygulama güncel ✓', ready: 'Yeni bir sürüm hazır ♡',
     offline: 'İnternet bağlantısı yok; bağlanınca yeniden dene.', unsupported: 'Bu açılışta güncelleme denetlenemiyor.', error: 'Denetlenemedi; biraz sonra yeniden dene.',
   };
   const builtIn = collectionTemplates().length;
@@ -183,6 +183,7 @@ export function Settings() {
           <span className="lbl"><b>Güncellemeler</b><small role="status" aria-live="polite">{upd ? UPD_TEXT[upd] : 'Yeni sürüm varsa hemen bul'}</small></span>
           {upd === 'ready'
             ? <button className="btn small primary" onClick={applyUpdate}>Şimdi güncelle</button>
+            : upd === 'stuck' ? <button className="btn small primary" onClick={async () => { setUpd('checking'); if (!(await forceUpdate())) setUpd('error'); }}>Yenile</button>
             : <button className="btn small soft" disabled={upd === 'checking'} onClick={async () => { setUpd('checking'); setUpd(await checkForUpdates()); }}>Denetle</button>}
         </div>
         <Row icon="sparkle" label="Sürüm notları" onClick={() => setInfo('notes')} chevron />

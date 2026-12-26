@@ -9,6 +9,8 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
+    // Sunucudaki sürüm: takılan güncellemeyi ayırt etmek için (önbelleğe alınmaz)
+    { name: 'surum', generateBundle() { this.emitFile({ type: 'asset', fileName: 'surum.json', source: JSON.stringify({ surum: pkg.version }) }); } },
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,

@@ -2541,6 +2541,33 @@ let giftFile = '';
   await b.ctx.close();
 }
 
+// ---------------------------------------------------------------------------
+// 21) v0.9.1 — "Denetle" takılmıyor: tarayıcının güncelleme isteği hiç sonuçlanmasa da
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  await page.goto(`${BASE}/#/boya/n-dostlar-uyuyan-kedi`); await page.waitForFunction(() => window.__paintSession);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await S(page, () => { const s = window.__paintSession, b = s.board, i = b.cells.findIndex((c) => c !== 255); b.beginStroke(); b.tryPaint(i, b.cells[i]); b.endStroke(); return s.flush(); });
+  await page.addInitScript(() => { ServiceWorkerRegistration.prototype.update = () => new Promise(() => {}); });
+  const ayar = async () => { await page.goto(`${BASE}/#/ayarlar`); await page.reload(); await page.click('button:has-text("Denetle")'); };
+  await ayar();
+  const guncel = await page.waitForSelector('text=Uygulama güncel', { timeout: 25000 }).then(() => true, () => false);
+  await page.route('**/surum.json*', (r) => r.fulfill({ json: { surum: '9.9.9' } }));
+  await ayar();
+  const takili = await page.waitForSelector('text=Yeni sürüm var ama inmedi', { timeout: 25000 }).then(() => true, () => false);
+  check('v0.9.1 Güncelleme isteği yanıtsız kalsa da "Denetle" sonuç veriyor (güncel / takılan sürüm)', guncel && takili, `${guncel}/${takili}`);
+  await page.evaluate(() => { window.__eski = 1; }); await page.click('button:has-text("Yenile")');
+  await page.waitForFunction(() => !window.__eski && document.querySelector('.page'), null, { timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.goto(`${BASE}/#/boya/n-dostlar-uyuyan-kedi`); await page.waitForFunction(() => window.__paintSession); await page.waitForTimeout(500);
+  const kalan = (await state(page)).painted;
+  await page.unroute('**/surum.json*'); await page.route('**/surum.json*', (r) => r.abort());
+  await ayar(); const hata = await page.waitForSelector('text=Denetlenemedi', { timeout: 25000 }).then(() => true, () => false);
+  check('v0.9.1 "Yenile" sayfayı ağdan açıyor, boyama korunuyor; sunucuya ulaşılamazsa açık hata', kalan === 1 && hata, `${kalan} hücre · ${hata}`);
+  await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} kontrol başarılı.`);
