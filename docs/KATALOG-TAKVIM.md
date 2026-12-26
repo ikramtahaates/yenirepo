@@ -52,13 +52,13 @@
 | 2027-01-12 | Portakal Dilimleri | Renkli | 32×32 | 9 | 603 / 1024 |
 | 2027-01-13 | Pamuk Dalı | Siyah-beyaz | 32×32 | 4 | 518 / 1024 |
 | 2027-01-14 | Kürklü Kar Botu | Renkli | 32×32 | 8 | 597 / 1024 |
-| 2027-01-15 | Kuyrukları Kalp İki Kedi | Siyah-beyaz | 34×30 | 5 | 654 / 1020 |
+| 2027-01-15 | Kuyrukları Kalp İki Kedi | Siyah-beyaz | 38×30 | 4 | 705 / 1140 |
 | 2027-01-16 | Kutup Işığı Çadırı | Renkli | 40×28 | 15 | 1120 / 1120 |
 | 2027-01-17 | Örgü Deseni | Siyah-beyaz | 25×25 | 5 | 625 / 625 |
 | 2027-01-18 | Mavi Gözlü Husky | Renkli | 32×32 | 9 | 626 / 1024 |
-| 2027-01-19 | Bal Kavanozu | Siyah-beyaz | 30×32 | 5 | 639 / 960 |
+| 2027-01-19 | Bal Kavanozu | Siyah-beyaz | 26×32 | 5 | 630 / 832 |
 | 2027-01-20 | Kırmızı Kokina | Renkli | 32×32 | 8 | 533 / 1024 |
-| 2027-01-21 | Kayaklar ve Batonlar | Siyah-beyaz | 32×32 | 5 | 557 / 1024 |
+| 2027-01-21 | Kayaklar ve Batonlar | Siyah-beyaz | 32×32 | 5 | 597 / 1024 |
 | 2027-01-22 | Bir Atkıda İki Serçe | Renkli | 36×26 | 13 | 647 / 936 |
 | 2027-01-23 | Teleferik | Siyah-beyaz | 40×28 | 5 | 1120 / 1120 |
 | 2027-01-24 | Selçuklu Yıldızı | Renkli | 33×33 | 6 | 1089 / 1089 |

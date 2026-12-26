@@ -2519,6 +2519,18 @@ let giftFile = '';
   const subId = (await journeyOf(page)).cal.assign['2027-02-01'], subT = ALL_META.find((t) => t.id === subId), surpriz = SURPRISE.has(subId);
   check('v0.6.1 Şubat 2027: içerik hazır değil notu; koleksiyondan seçim önizleme kuralına uyuyor', /henüz hazırlanmadı/.test(sub.not) && !!subT && !subT.calendarDay && (surpriz ? sub.q && sub.ad !== subT.title : !sub.q && sub.ad === subT.title), `${subId} · ${sub.ad}`);
   await ctx.close();
+  // Gün numarası çizimin üstüne binmez, çizim karttan taşmaz (320/390 px, iki tema); çevrimdışı bildirimi başlığı örtmez
+  const cak = [];
+  for (const w of [320, 390]) for (const tema of ['light', 'dark']) {
+    const n = await newCtx({ ...devices['iPhone 13'], viewport: { width: w, height: 844 }, colorScheme: tema });
+    await n.page.clock.setFixedTime(new Date('2027-01-31T10:00:00')); await n.page.goto(`${BASE}/#/takvim`); await n.page.waitForSelector('.month-block .day');
+    const bil = await n.page.waitForSelector('.toast-top', { timeout: 15000 }).then(() => n.page.evaluate(() => document.querySelector('.toast-top').getBoundingClientRect().top > document.querySelector('.month-head').getBoundingClientRect().top), () => null);
+    if (bil === false) cak.push(`${w} bildirim başlığın üstünde`);
+    await n.page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })); await n.page.waitForTimeout(900);
+    cak.push(...(await n.page.evaluate((w) => [...document.querySelectorAll('.day')].filter((d) => { const i = d.querySelector('.thumb img'); if (!i) return false; const g = document.createRange(); g.selectNodeContents(d.querySelector('.dnum')); const a = g.getBoundingClientRect(), t = i.getBoundingClientRect(), k = d.getBoundingClientRect(); return (t.top < a.bottom - 3 && t.left < a.right) || t.bottom > k.bottom - 4; }).map((d) => `${w}:${d.querySelector('.dnum').textContent}`), w)));
+    await n.ctx.close();
+  }
+  check('v0.9.0 Takvim kartı: numara çizime binmiyor, çizim taşmıyor; bildirim başlığı örtmüyor (320/390 px, açık/koyu)', cak.length === 0, cak.slice(0, 8).join(', '));
   // Ocak içeriği gelmeden yedek eser atanmış gün: atama korunur
   const b = await newCtx(devices['iPhone 13']);
   await b.page.clock.setFixedTime(new Date('2027-01-01T10:00:00')); await b.page.goto(`${BASE}/#/takvim`); await b.page.waitForSelector('.today-card');

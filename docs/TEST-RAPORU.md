@@ -1,5 +1,17 @@
 # Test raporu
 
+## v0.9.0 — Ocak 2027
+
+Birim 260/260 · uçtan uca: bütün bölümler parça parça koştu, düzeltmelerden sonra takvim, metin %130 ve ilgili
+bölümler yeniden (27/27, 40/40) · v0.7.0 → v0.9.0 11/11 · v0.8.2 → v0.9.0 11/11 · öne geliş 8/8 ·
+Aralık'ın 31 şablonu birebir aynı.
+
+**Geçmeyen kontrol:** "4× CPU'da kare aralığı < 50 ms" 50 / 43 / 17 ms çıktı; eşik değiştirilmedi. Aynı
+makinede v0.8.2 ile dönüşümlü 5'er ölçümün ortancası: v0.8.2 83 / 55 / 33 ms, v0.9.0 100 / 38 / 43 ms.
+Tutarlı bir gerileme görülmedi, ama eşik iki sürümde de güvenilir biçimde sağlanmıyor.
+
+> Chromium emülasyonu. Gerçek iPhone veya iPad'de test **yapılmadı**.
+
 ## v0.8.2 yayın doğrulaması (2026-12-10)
 
 **Yayın öncesi son çalıştırma (`c833ec8`):** tür denetimi ✓ · birim 257/257 ✓ · uçtan uca 274/274 ✓ ·
