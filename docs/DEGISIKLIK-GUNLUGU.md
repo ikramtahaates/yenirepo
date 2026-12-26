@@ -2,7 +2,7 @@
 
 Önceki sürümlerin ayrıntılı geçmişi: [CHANGELOG.md](../CHANGELOG.md).
 
-## 0.9.1 (yayın onayı bekliyor)
+## 0.9.1 (2026-12-26)
 - **Güncellemeleri denetle** "Denetleniyor…"da kalmıyor: tarayıcının isteği yanıtsız kalsa da süre sınırı var.
   Proje sahibinin iPhone'unda görüldü (0.8.2). "Güncel" yalnız sunucudaki sürüm (`surum.json`) aynıysa denir.
 - Yeni sürüm inmiyorsa "Yenile" düğmesi uygulamayı ağdan açar; boyamalar ve mektuplar korunur.

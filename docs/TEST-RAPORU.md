@@ -1,5 +1,14 @@
 # Test raporu
 
+## v0.9.1 — güncelleme denetimi
+
+Birim 260/260 · uçtan uca 280/281 · v0.9.0 → v0.9.1 11/11 · öne geliş 8/8. Yeni bölüm 21: tarayıcının
+güncelleme isteği hiç sonuçlanmazsa "Denetle" yine sonuç veriyor; "Yenile" boyamayı koruyor.
+Gerçek iPhone'da denenmedi.
+
+**Geçmeyen kontrol:** "120.000 hücre monokrom < 33 ms" tek başına da 38–63 ms. Eşik değiştirilmedi. Aynı makinede
+dönüşümlü 4'er ölçümün en kötüsü: v0.9.0 50,7 ms, v0.9.1 42,8 ms; çizim kodu değişmedi, fark test makinesinden.
+
 ## v0.9.0 — Ocak 2027
 
 Birim 260/260 · uçtan uca: bütün bölümler parça parça koştu, düzeltmelerden sonra takvim, metin %130 ve ilgili
