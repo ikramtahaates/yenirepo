@@ -37,7 +37,7 @@ export async function loadCustom() {
   return custom;
 }
 
-/** Yerleşik eserler (100 koleksiyon + 31 takvim + 100 mini = 231) ve cihazdaki kişisel eserler. */
+/** Yerleşik eserler (100 koleksiyon + 62 takvim + 100 mini = 262) ve cihazdaki kişisel eserler. */
 export function allTemplates(): Template[] {
   return [...BUILT_IN, ...CALENDAR_TEMPLATES, ...MINI_TEMPLATES, ...custom];
 }

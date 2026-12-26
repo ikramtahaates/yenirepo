@@ -63,10 +63,10 @@ describe('Mini Boyama Dünyası içeriği', () => {
     }
     expect(withBlank).toBeGreaterThanOrEqual(95); // neredeyse hepsinde saydam (boyanmaz) arka plan
   });
-  it('231 yerleşik eser: 100 koleksiyon + 31 takvim + 100 mini; adlar ve kimlikler benzersiz; Aralık eserleri tekrar edilmedi', () => {
+  it('262 yerleşik eser: 100 koleksiyon + 62 takvim (Aralık, Ocak) + 100 mini; adlar ve kimlikler benzersiz; Aralık eserleri tekrar edilmedi', () => {
     const builtIn = allTemplates().filter((t) => !t.custom);
-    expect(builtIn).toHaveLength(231);
-    expect(new Set(builtIn.map((t) => t.id)).size).toBe(231);
+    expect(builtIn).toHaveLength(262);
+    expect(new Set(builtIn.map((t) => t.id)).size).toBe(262);
     const calTitles = new Set(CALENDAR_TEMPLATES.map((t) => t.title));
     expect(MINI.filter((t) => calTitles.has(t.title))).toEqual([]);
     expect(new Set(MINI.map((t) => t.title)).size).toBe(100);

@@ -1698,7 +1698,7 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   const st10 = await page.evaluate(() => ({ started: !!document.querySelector('.month-block .day[aria-label^="9. gün"] .bar'), fut: document.querySelectorAll('.month-block .day.future').length }));
   check('v0.6.1 Ertesi gün: bugün 10 Aralık; dünkü yarım boyama korunuyor', t10 === 'Mum Işığı' && st10.started && st10.fut === 21 && (await progOf(page, 't-2026-12-09'))?.paintedCount === 2, `${t10} ${JSON.stringify(st10)}`);
 
-  // Ay ve yıl değişti: Ocak 2027 (içeriği henüz hazırlanmamış ay)
+  // Ay ve yıl değişti: Ocak 2027 (v0.9.0: özgün içeriği var; hazırlanmamış ay denetimi bölüm 20'de Şubat ile)
   await page.clock.setFixedTime(new Date('2027-01-02T09:00:00'));
   await page.reload();
   await page.waitForSelector('.today-card');
@@ -1716,10 +1716,8 @@ const ALL_META = [...LEGACY, ...CATALOG, ...TAKVIM.templates];
   const todayTitle = await page.locator('.today-card b').textContent();
   const janId = (await journeyOf(page)).cal.assign['2027-01-02'];
   const janT = ALL_META.find((t) => t.id === janId);
-  check('v0.6.1 Ocak 2027 · Karlar Ülkesi; içerik hazır değil notu; 31 gün, 2 geçmiş', /Ocak 2027/.test(jan.head) && /Karlar Ülkesi/.test(jan.head) && /henüz hazırlanmadı/.test(jan.note) && jan.days === 31 && jan.past === 2, JSON.stringify(jan));
-  // v0.8.0: koleksiyondan seçilen normal eser gri önizleme ve gerçek adıyla; seçilmiş sürpriz eserse mühürlü ve gizemli adıyla
-  const janSurprise = SURPRISE.has(janId);
-  check('v0.8.0 Koleksiyondan seçilen eser önizleme kuralına uyuyor (normal: gerçek ad, gri; sürpriz: mühürlü, gizemli ad)', !!janT && !janT.calendarDay && (janSurprise ? jan.todayQ && todayTitle !== janT.title : !jan.todayQ && todayTitle === janT.title), `${janId} · ${todayTitle} · sürpriz=${janSurprise}`);
+  check('v0.9.0 Ocak 2027 · Karlar Ülkesi; "henüz hazırlanmadı" notu yok; 31 gün, 2 geçmiş', /Ocak 2027/.test(jan.head) && /Karlar Ülkesi/.test(jan.head) && !/henüz hazırlanmadı/.test(jan.note) && jan.days === 31 && jan.past === 2, JSON.stringify(jan));
+  check('v0.9.0 2 Ocak: günün özgün eseri manifestten', janId === 't-2027-01-02' && todayTitle === janT?.title, `${janId} · ${todayTitle}`);
   check('v0.6.1 Aralık önceki aylar arasında, daraltılmış', jan.folds === 1 && jan.foldOpen === false);
   await page.click('details.month-fold > summary');
   await page.waitForTimeout(400);
@@ -2498,6 +2496,37 @@ let giftFile = '';
     await t.ctx.close();
   }
   check('v0.8.2 Metin %130 (320 ve 390 px): 14 ekranda yatay taşma ve kesilme yok', over.length === 0, over.slice(0, 5).join(', '));
+}
+
+// ---------------------------------------------------------------------------
+// 20) v0.9.0 — Ocak 2027 içeriği; hazırlanmamış ay (Şubat); önceden atanmış gün değişmez
+// ---------------------------------------------------------------------------
+{
+  const { ctx, page } = await newCtx(devices['iPhone 13']);
+  const git = async (iso) => {
+    await page.clock.setFixedTime(new Date(iso)); await page.goto(`${BASE}/#/takvim`); await page.reload();
+    await page.waitForSelector('.today-card'); await page.waitForTimeout(400);
+    return page.evaluate(() => ({ ad: document.querySelector('.today-card b').textContent, not: document.querySelector('.cal-note')?.textContent ?? '', gelecek: [...document.querySelectorAll('.month-block .day.future')].map((d) => (d.getAttribute('aria-label') ?? '') + d.textContent).join(' '), n: document.querySelectorAll('.month-block .day.future').length, q: !!document.querySelector('.today-card .q') }));
+  };
+  const ocak = ALL_META.filter((t) => t.id.startsWith('t-2027-01-'));
+  const g3 = await git('2027-01-03T10:00:00');
+  check('v0.9.0 3 Ocak: "Buz Çinisi"; gelecek 28 günün adı görünmüyor', g3.ad === 'Buz Çinisi' && g3.n === 28 && !ocak.slice(3).some((t) => g3.gelecek.includes(t.title)), `${g3.ad} · ${g3.n}`);
+  await page.screenshot({ path: `${SHOTS}/v090-ocak-takvim.png`, fullPage: true });
+  const g31 = await git('2027-01-31T10:00:00');
+  check('v0.9.0 31 Ocak: "Hayat Ağacı", not yok', g31.ad === 'Hayat Ağacı' && g31.n === 0 && !/henüz hazırlanmadı/.test(g31.not), g31.ad);
+  // Hazırlanmamış ay (Ocak'tan taşındı): not görünür, koleksiyondan seçim önizleme kuralına uyar
+  const sub = await git('2027-02-01T10:00:00');
+  const subId = (await journeyOf(page)).cal.assign['2027-02-01'], subT = ALL_META.find((t) => t.id === subId), surpriz = SURPRISE.has(subId);
+  check('v0.6.1 Şubat 2027: içerik hazır değil notu; koleksiyondan seçim önizleme kuralına uyuyor', /henüz hazırlanmadı/.test(sub.not) && !!subT && !subT.calendarDay && (surpriz ? sub.q && sub.ad !== subT.title : !sub.q && sub.ad === subT.title), `${subId} · ${sub.ad}`);
+  await ctx.close();
+  // Ocak içeriği gelmeden yedek eser atanmış gün: atama korunur
+  const b = await newCtx(devices['iPhone 13']);
+  await b.page.clock.setFixedTime(new Date('2027-01-01T10:00:00')); await b.page.goto(`${BASE}/#/takvim`); await b.page.waitForSelector('.today-card');
+  await b.page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open('renkli-anlar'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const tx = d.transaction('kv', 'readwrite'), k = tx.objectStore('kv'), c = k.openCursor(); c.onsuccess = () => { const u = c.result; if (!u) return; if (u.value?.assign) u.update({ ...u.value, assign: { ...u.value.assign, '2027-01-01': 'k-m-3382147' } }); u.continue(); }; tx.oncomplete = ok; }); d.close(); });
+  await b.page.reload(); await b.page.waitForSelector('.today-card'); await b.page.waitForTimeout(400);
+  const kal = (await journeyOf(b.page)).cal.assign['2027-01-01'], kalAd = await b.page.locator('.today-card b').textContent();
+  check('v0.9.0 Önceden yedek eser atanmış 1 Ocak değişmiyor', kal === 'k-m-3382147' && kalAd !== 'Yılın İlk Sabahı', `${kal} · ${kalAd}`);
+  await b.ctx.close();
 }
 
 await browser.close();

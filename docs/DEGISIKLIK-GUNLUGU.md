@@ -2,6 +2,16 @@
 
 Önceki sürümlerin ayrıntılı geçmişi: [CHANGELOG.md](../CHANGELOG.md).
 
+## 0.9.0 (geliştiriliyor, yayımlanmadı)
+
+### Anı Takvimi · Ocak 2027 "Karlar Ülkesi"
+- 31 özgün eser (15 renkli, 16 siyah-beyaz). Haftanın her gününün bir konusu var: dostlar, sofra, bahçe,
+  eşya, ikimiz, manzara, motif. Aralık'taki hiçbir nesne tekrar edilmedi.
+- Daha ayrıntılı: hafta içi 494–660, hafta sonu 625–1.200 boyanır hücre (Aralık 83–574). 700 hücreyi aşanlar "kolay".
+- Çizimler ortak kitle üretiliyor (`scripts/lib/cizim.mjs`, `scripts/takvim-cizim/2027-01.mjs`).
+- Aralık'ın 31 şablonu birebir aynı; önceden yedek eser atanmış gün değişmiyor.
+- Bilinen maliyet: ana JS 141,5 → 152,1 kB gzip. Şubat eklenmeden takvim içeriği ay ay ayrı yüklenmeli.
+
 ## 0.8.2 — Aşama 2: deneyim, tablet, koyu tema, grafikler, hareket, erişilebilirlik (yayında, 2026-12-10)
 
 v0.7.0'dan doğrudan v0.8.2'ye geçildi; v0.8.1'in bütün iyileştirmeleri bu sürümde (v0.8.1 ayrıca yayımlanmadı).

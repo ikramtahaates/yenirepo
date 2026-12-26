@@ -3,6 +3,7 @@
 `npx tsx scripts/build-calendar.ts` ile üretildi. Kaynak: `content-src/takvim/<YYYY-AA>/eserler.txt` (Renkli Anlar için hedef çözünürlükte çizilmiş özgün mini piksel çizimler; telif/lisans sorunu yok). Motor: Doğal Piksel (değiştirilmedi). Saydam alan boyanmaz; ilerlemeye yalnız boyanabilir hücreler girer.
 
 ![2026-12](katalog/takvim-2026-12.png)
+![2027-01](katalog/takvim-2027-01.png)
 
 | Gün | Eser | Tür | Izgara | Renk/ton | Boyanır / toplam hücre |
 |---|---|---|---|---|---|
@@ -37,3 +38,34 @@
 | 2026-12-29 | Emaye Çaydanlık | Renkli | 24×13 | 7 | 176 / 312 |
 | 2026-12-30 | Peluş Ayıcık | Siyah-beyaz | 24×15 | 5 | 232 / 360 |
 | 2026-12-31 | Yılbaşı Süsü | Renkli | 24×21 | 7 | 306 / 504 |
+| 2027-01-01 | Yılın İlk Sabahı | Siyah-beyaz | 30×22 | 5 | 660 / 660 |
+| 2027-01-02 | Karlı Kasaba Gecesi | Renkli | 40×30 | 16 | 1200 / 1200 |
+| 2027-01-03 | Buz Çinisi | Siyah-beyaz | 25×25 | 5 | 625 / 625 |
+| 2027-01-04 | Bereli Fok | Renkli | 32×32 | 14 | 588 / 1024 |
+| 2027-01-05 | Buharı Üstünde Çorba | Siyah-beyaz | 32×32 | 5 | 494 / 1024 |
+| 2027-01-06 | Kardelen | Renkli | 32×32 | 10 | 527 / 1024 |
+| 2027-01-07 | Yün Yumağı ve Şişler | Siyah-beyaz | 32×32 | 6 | 515 / 1024 |
+| 2027-01-08 | Camdaki Kalp | Renkli | 24×26 | 9 | 624 / 624 |
+| 2027-01-09 | Kar Altında Köprü | Siyah-beyaz | 40×28 | 5 | 1120 / 1120 |
+| 2027-01-10 | Kış Kilimi | Renkli | 33×33 | 5 | 1089 / 1089 |
+| 2027-01-11 | Kar Leoparı | Siyah-beyaz | 32×32 | 5 | 628 / 1024 |
+| 2027-01-12 | Portakal Dilimleri | Renkli | 32×32 | 9 | 603 / 1024 |
+| 2027-01-13 | Pamuk Dalı | Siyah-beyaz | 32×32 | 4 | 518 / 1024 |
+| 2027-01-14 | Kürklü Kar Botu | Renkli | 32×32 | 8 | 597 / 1024 |
+| 2027-01-15 | Kuyrukları Kalp İki Kedi | Siyah-beyaz | 34×30 | 5 | 654 / 1020 |
+| 2027-01-16 | Kutup Işığı Çadırı | Renkli | 40×28 | 15 | 1120 / 1120 |
+| 2027-01-17 | Örgü Deseni | Siyah-beyaz | 25×25 | 5 | 625 / 625 |
+| 2027-01-18 | Mavi Gözlü Husky | Renkli | 32×32 | 9 | 626 / 1024 |
+| 2027-01-19 | Bal Kavanozu | Siyah-beyaz | 30×32 | 5 | 639 / 960 |
+| 2027-01-20 | Kırmızı Kokina | Renkli | 32×32 | 8 | 533 / 1024 |
+| 2027-01-21 | Kayaklar ve Batonlar | Siyah-beyaz | 32×32 | 5 | 557 / 1024 |
+| 2027-01-22 | Bir Atkıda İki Serçe | Renkli | 36×26 | 13 | 647 / 936 |
+| 2027-01-23 | Teleferik | Siyah-beyaz | 40×28 | 5 | 1120 / 1120 |
+| 2027-01-24 | Selçuklu Yıldızı | Renkli | 33×33 | 6 | 1089 / 1089 |
+| 2027-01-25 | Minik Mamut | Siyah-beyaz | 32×32 | 5 | 650 / 1024 |
+| 2027-01-26 | Sahanda Yumurta | Renkli | 34×28 | 12 | 632 / 952 |
+| 2027-01-27 | Cam Fanusta Kaktüs | Siyah-beyaz | 32×32 | 5 | 614 / 1024 |
+| 2027-01-28 | Gramofon | Renkli | 32×32 | 11 | 628 / 1024 |
+| 2027-01-29 | Bacadan Kalp | Siyah-beyaz | 32×32 | 5 | 502 / 1024 |
+| 2027-01-30 | Donmuş Göl | Renkli | 40×28 | 12 | 1120 / 1120 |
+| 2027-01-31 | Hayat Ağacı | Siyah-beyaz | 29×29 | 5 | 841 / 841 |

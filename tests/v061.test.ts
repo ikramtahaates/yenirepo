@@ -12,7 +12,8 @@ import { decodeTemplate } from '../src/core/codec';
 import { BLANK, type Progress, type Template } from '../src/core/types';
 
 const POOL = collectionTemplates();
-const CAL = takvim.templates as unknown as Template[];
+// Aralık 2026 (v0.6.1). Ocak 2027'nin ölçütleri tests/v090.test.ts'te.
+const CAL = (takvim.templates as unknown as Template[]).filter((t) => t.calendarDay?.startsWith('2026-12'));
 const info = (id: string): TplInfo | undefined => {
   const t = allTemplates().find((x) => x.id === id);
   return t ? { kind: t.kind, difficulty: t.difficulty, custom: !!t.custom, builtIn: !t.custom && !t.calendarDay } : undefined;
@@ -74,8 +75,9 @@ describe('takvim hesapları: ay/yıl geçişi, şubat, artık yıl', () => {
   });
   it('manifestli ayda gün = manifest; manifestsiz aylarda koleksiyondan, aynı ayda tekrar yok, uzun seviye ve kişisel yok', () => {
     expect(assignmentFor('2026-12-05', {}, POOL)).toBe('t-2026-12-05');
-    expect(hasManifest('2027-01')).toBe(false);
-    for (const m of monthsBetween('2027-01', '2028-12')) {
+    expect(assignmentFor('2027-01-05', {}, POOL)).toBe('t-2027-01-05');
+    expect(hasManifest('2027-02')).toBe(false);
+    for (const m of monthsBetween('2027-02', '2028-12')) {
       const ids = monthAssignments(m, {}, POOL).map((x) => x.id!);
       expect(ids.every(Boolean), m).toBe(true);
       expect(new Set(ids).size, m).toBe(ids.length);
@@ -92,7 +94,9 @@ describe('takvim hesapları: ay/yıl geçişi, şubat, artık yıl', () => {
   });
   it('kayıtlı atama her şeyin önüne geçer (önceden atanmış gün değişmez)', () => {
     expect(assignmentFor('2026-12-09', { '2026-12-09': 'k-c-2936496' }, POOL)).toBe('k-c-2936496');
-    expect(fallbackFor('2027-01-01', POOL)).toBe(assignmentFor('2027-01-01', {}, POOL));
+    expect(fallbackFor('2027-02-01', POOL)).toBe(assignmentFor('2027-02-01', {}, POOL));
+    // v0.9.0: Ocak içeriği gelmeden önce yedek eser atanmış gün değişmez
+    expect(assignmentFor('2027-01-01', { '2027-01-01': 'k-m-3382147' }, POOL)).toBe('k-m-3382147');
   });
 });
 

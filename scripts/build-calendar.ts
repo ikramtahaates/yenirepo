@@ -46,7 +46,8 @@ for (const m of readdirSync(SRC).filter((x) => /^\d{4}-\d{2}$/.test(x)).sort()) 
     const id = `t-${m}-${String(s.day).padStart(2, '0')}`;
     let t = spriteTemplate(s, id, 'takvim');
     const paintable = paintableCount(t);
-    t = { ...t, difficulty: 'cok-kolay', calendarDay: `${m}-${String(s.day).padStart(2, '0')}`, credit: 'Renkli Anlar özgün mini piksel çizim' } as Template;
+    // Hafta sonu sahneleri ve motifler daha uzun: 700 hücre üstü "kolay"
+    t = { ...t, difficulty: paintable > 700 ? 'kolay' : 'cok-kolay', calendarDay: `${m}-${String(s.day).padStart(2, '0')}`, credit: 'Renkli Anlar özgün mini piksel çizim' } as Template;
     templates.push(t);
     ids.push(id);
     const f = `${TMP}${id}.png`;
